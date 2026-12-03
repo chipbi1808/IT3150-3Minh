@@ -1,398 +1,85 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+    "id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "size": {
+      "type": "object", "properties": {"width": {"type": "integer", "minimum": 1}, "height": {"type": "integer", "minimum": 1}},
+      "required": ["width", "height"], "additionalProperties": false
+    },
+    "bbox": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 4, "maxItems": 4},
     "ref": {
-      "type": "object",
-      "properties": {
-        "exam_id": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "\\S"
-        },
-        "page_id": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "\\S"
-        },
-        "line_id": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "\\S"
-        }
-      },
-      "required": [
-        "exam_id",
-        "page_id",
-        "line_id"
-      ],
-      "additionalProperties": false
+      "type": "object", "properties": {"type": {"enum": ["page", "image", "formula", "line", "segment", "mask", "revision"]}, "id": {"$ref": "#/$defs/id"}},
+      "required": ["type", "id"], "additionalProperties": false
     },
     "issue": {
-      "type": "object",
-      "properties": {
-        "code": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "\\S"
-        },
-        "stage": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "\\S"
-        },
-        "severity": {
-          "enum": [
-            "warning",
-            "error"
-          ]
-        },
-        "message": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "\\S"
-        },
-        "refs": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/ref"
-          }
-        }
-      },
-      "required": [
-        "code",
-        "stage",
-        "severity",
-        "message",
-        "refs"
-      ],
-      "additionalProperties": false
-    },
-    "size": {
-      "type": "object",
-      "properties": {
-        "width": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "height": {
-          "type": "integer",
-          "minimum": 1
-        }
-      },
-      "required": [
-        "width",
-        "height"
-      ],
-      "additionalProperties": false
+      "type": "object", "properties": {"code": {"$ref": "#/$defs/id"}, "stage": {"$ref": "#/$defs/id"}, "severity": {"enum": ["warning", "error"]}, "message": {"$ref": "#/$defs/id"}, "refs": {"type": "array", "items": {"$ref": "#/$defs/ref"}, "uniqueItems": true}},
+      "required": ["code", "stage", "severity", "message", "refs"], "additionalProperties": false
     },
     "page": {
-      "type": "object",
-      "properties": {
-        "schema_version": {
-          "const": 1,
-          "type": "integer"
-        },
-        "exam_id": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "\\S"
-        },
-        "page_id": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "\\S"
-        },
-        "page_index": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "original_image_path": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "\\S"
-        },
-        "processed_image_path": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "\\S"
-        },
-        "original_size": {
-          "$ref": "#/$defs/size"
-        },
-        "processed_size": {
-          "$ref": "#/$defs/size"
-        },
-        "original_to_processed": {
-          "type": "array",
-          "items": {
-            "type": "array",
-            "items": {
-              "type": "number"
-            },
-            "minItems": 3,
-            "maxItems": 3
-          },
-          "minItems": 3,
-          "maxItems": 3
-        },
-        "preprocessing_sha256": {
-          "type": "string",
-          "pattern": "^[a-f0-9]{64}$"
-        },
-        "original_sha256": {
-          "type": "string",
-          "pattern": "^[a-f0-9]{64}$"
-        },
-        "status": {
-          "enum": [
-            "ok",
-            "blank",
-            "failed",
-            "review_required"
-          ]
-        },
-        "issues": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/issue"
-          }
-        }
-      },
-      "required": [
-        "schema_version",
-        "exam_id",
-        "page_id",
-        "page_index",
-        "original_image_path",
-        "processed_image_path",
-        "original_size",
-        "processed_size",
-        "original_to_processed",
-        "preprocessing_sha256",
-        "original_sha256",
-        "status",
-        "issues"
-      ],
-      "additionalProperties": false
+      "type": "object", "properties": {"page_id": {"$ref": "#/$defs/id"}, "page_index": {"type": "integer", "minimum": 1}, "status": {"enum": ["ok", "blank", "review_required", "failed"]}, "issues": {"type": "array", "items": {"$ref": "#/$defs/issue"}}},
+      "required": ["page_id", "page_index", "status", "issues"], "additionalProperties": false
     },
-    "line": {
-      "type": "object",
-      "properties": {
-        "schema_version": {
-          "const": 1,
-          "type": "integer"
-        },
-        "exam_id": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "\\S"
-        },
-        "page_id": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "\\S"
-        },
-        "line_id": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "\\S"
-        },
-        "bbox": {
-          "type": "array",
-          "items": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "minItems": 4,
-          "maxItems": 4
-        },
-        "reading_order": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "image_path": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "\\S"
-        },
-        "source_detection_id": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "\\S"
-        }
+    "image": {
+      "type": "object", "properties": {
+        "image_id": {"$ref": "#/$defs/id"}, "revision_id": {"$ref": "#/$defs/id"}, "page_id": {"$ref": "#/$defs/id"},
+        "role": {"enum": ["original", "edited", "normalized", "masked", "text_crop", "formula_crop"]},
+        "path": {"type": "string", "minLength": 1}, "status": {"enum": ["ready", "failed"]}, "size": {"$ref": "#/$defs/size"},
+        "sha256": {"$ref": "#/$defs/hash"}, "source_image_id": {"$ref": "#/$defs/id"}, "source_bbox": {"$ref": "#/$defs/bbox"},
+        "transform": {"type": "array", "items": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}, "minItems": 3, "maxItems": 3},
+        "mask_ids": {"type": "array", "items": {"$ref": "#/$defs/id"}, "uniqueItems": true}
       },
-      "required": [
-        "schema_version",
-        "exam_id",
-        "page_id",
-        "line_id",
-        "bbox",
-        "reading_order",
-        "image_path"
-      ],
-      "additionalProperties": false
+      "required": ["image_id", "revision_id", "page_id", "role", "path", "status"], "additionalProperties": false
     },
-    "recognized": {
-      "type": "object",
-      "properties": {
-        "schema_version": {
-          "const": 1,
-          "type": "integer"
-        },
-        "exam_id": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "\\S"
-        },
-        "page_id": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "\\S"
-        },
-        "line_id": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "\\S"
-        },
-        "bbox": {
-          "type": "array",
-          "items": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "minItems": 4,
-          "maxItems": 4
-        },
-        "reading_order": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "image_path": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "\\S"
-        },
-        "source_detection_id": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "\\S"
-        },
-        "text": {
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "ok",
-            "empty_prediction",
-            "failed"
-          ]
-        },
-        "issues": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/issue"
-          }
-        }
-      },
-      "required": [
-        "schema_version",
-        "exam_id",
-        "page_id",
-        "line_id",
-        "bbox",
-        "reading_order",
-        "image_path",
-        "text",
-        "status",
-        "issues"
-      ],
-      "additionalProperties": false
+    "stage_outcome": {
+      "type": "object", "properties": {"page_id": {"$ref": "#/$defs/id"}, "stage": {"enum": ["preprocessing", "mfd", "formula_recognition", "masking", "segmentation", "ocr", "reconstruction", "review"]}, "status": {"enum": ["success", "partial", "failed", "not_run", "review_required"]}, "result_count": {"type": "integer", "minimum": 0}, "config_sha256": {"$ref": "#/$defs/hash"}, "model_id": {"$ref": "#/$defs/id"}, "model_version": {"$ref": "#/$defs/id"}, "issues": {"type": "array", "items": {"$ref": "#/$defs/issue"}}},
+      "required": ["page_id", "stage", "status", "issues"], "additionalProperties": false
+    },
+    "formula_region": {
+      "type": "object", "properties": {"formula_id": {"$ref": "#/$defs/id"}, "page_id": {"$ref": "#/$defs/id"}, "image_id": {"$ref": "#/$defs/id"}, "bbox": {"$ref": "#/$defs/bbox"}, "kind": {"enum": ["inline", "display", "unknown"]}, "crop_image_id": {"$ref": "#/$defs/id"}, "disposition": {"enum": ["include", "excluded"]}, "exclusion_reason": {"$ref": "#/$defs/id"}, "issues": {"type": "array", "items": {"$ref": "#/$defs/issue"}}},
+      "required": ["formula_id", "page_id", "image_id", "bbox", "kind", "crop_image_id", "disposition", "issues"], "additionalProperties": false
+    },
+    "formula_prediction": {
+      "type": "object", "properties": {"formula_id": {"$ref": "#/$defs/id"}, "status": {"enum": ["ok", "empty_prediction", "uncertain", "failed"]}, "raw_output": {"type": "string"}, "format": {"enum": ["latex", "asciimath", "mathml", "plain_text", "unknown"]}, "confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1}, "issues": {"type": "array", "items": {"$ref": "#/$defs/issue"}}},
+      "required": ["formula_id", "status", "raw_output", "format", "confidence", "issues"], "additionalProperties": false
+    },
+    "mask_region": {
+      "type": "object", "properties": {"formula_id": {"$ref": "#/$defs/id"}, "bbox": {"$ref": "#/$defs/bbox"}, "mask_bbox": {"$ref": "#/$defs/bbox"}, "padding": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 4, "maxItems": 4}},
+      "required": ["formula_id", "bbox", "mask_bbox", "padding"], "additionalProperties": false
+    },
+    "mask": {
+      "type": "object", "properties": {"mask_id": {"$ref": "#/$defs/id"}, "page_id": {"$ref": "#/$defs/id"}, "source_image_id": {"$ref": "#/$defs/id"}, "masked_image_id": {"$ref": "#/$defs/id"}, "safety_status": {"enum": ["safe", "review_required", "unverified"]}, "safety_evidence": {"$ref": "#/$defs/id"}, "regions": {"type": "array", "items": {"$ref": "#/$defs/mask_region"}}, "issues": {"type": "array", "items": {"$ref": "#/$defs/issue"}}},
+      "required": ["mask_id", "page_id", "source_image_id", "masked_image_id", "safety_status", "regions"], "additionalProperties": false
+    },
+    "text_line": {
+      "type": "object", "properties": {"line_id": {"$ref": "#/$defs/id"}, "page_id": {"$ref": "#/$defs/id"}, "image_id": {"$ref": "#/$defs/id"}, "bbox": {"$ref": "#/$defs/bbox"}, "crop_image_id": {"$ref": "#/$defs/id"}, "reading_order": {"type": "integer", "minimum": 1}, "text": {"type": "string"}, "status": {"enum": ["ok", "empty_prediction", "uncertain", "failed"]}, "confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1}, "issues": {"type": "array", "items": {"$ref": "#/$defs/issue"}}},
+      "required": ["line_id", "page_id", "image_id", "bbox", "crop_image_id", "reading_order", "text", "status", "confidence", "issues"], "additionalProperties": false
+    },
+    "text_segment": {
+      "type": "object", "properties": {"segment_id": {"$ref": "#/$defs/id"}, "line_id": {"$ref": "#/$defs/id"}, "text": {"type": "string"}, "issues": {"type": "array", "items": {"$ref": "#/$defs/issue"}}},
+      "required": ["segment_id", "line_id", "text", "issues"], "additionalProperties": false
+    },
+    "layout_item": {
+      "oneOf": [
+        {"type": "object", "properties": {"item_id": {"$ref": "#/$defs/id"}, "kind": {"const": "text"}, "segment_id": {"$ref": "#/$defs/id"}}, "required": ["item_id", "kind", "segment_id"], "additionalProperties": false},
+        {"type": "object", "properties": {"item_id": {"$ref": "#/$defs/id"}, "kind": {"const": "formula"}, "formula_id": {"$ref": "#/$defs/id"}, "resolution": {"enum": ["recognized", "unresolved"]}}, "required": ["item_id", "kind", "formula_id", "resolution"], "additionalProperties": false}
+      ]
+    },
+    "layout_block": {"type": "object", "properties": {"block_id": {"$ref": "#/$defs/id"}, "block_order": {"type": "integer", "minimum": 1}, "items": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/layout_item"}}}, "required": ["block_id", "block_order", "items"], "additionalProperties": false},
+    "layout": {"type": "object", "properties": {"page_id": {"$ref": "#/$defs/id"}, "blocks": {"type": "array", "items": {"$ref": "#/$defs/layout_block"}}}, "required": ["page_id", "blocks"], "additionalProperties": false},
+    "revision": {
+      "type": "object", "properties": {"revision_id": {"$ref": "#/$defs/id"}, "target_type": {"enum": ["line", "formula"]}, "target_id": {"$ref": "#/$defs/id"}, "action": {"enum": ["corrected", "approved", "rejected"]}, "parent_revision_id": {"type": ["string", "null"]}, "input_snapshot_sha256": {"$ref": "#/$defs/hash"}, "actor": {"$ref": "#/$defs/id"}, "created_at": {"type": "string", "format": "date-time"}, "reason": {"$ref": "#/$defs/id"}, "value": {"type": "string"}},
+      "required": ["revision_id", "target_type", "target_id", "action", "parent_revision_id", "input_snapshot_sha256", "actor", "created_at", "reason"], "additionalProperties": false,
+      "allOf": [{"if": {"properties": {"action": {"const": "corrected"}}, "required": ["action"]}, "then": {"required": ["value"]}}]
+    },
+    "migration": {
+      "type": "object", "properties": {"source_schema_version": {"const": 1}, "source_exam_id": {"$ref": "#/$defs/id"}, "source_run_id": {"$ref": "#/$defs/id"}, "source_stage": {"enum": ["segmentation", "ocr"]}, "status": {"const": "needs_review"}, "source_bundle": {"type": "object"}},
+      "required": ["source_schema_version", "source_exam_id", "source_run_id", "source_stage", "status", "source_bundle"], "additionalProperties": false
     },
     "bundle": {
-      "type": "object",
-      "properties": {
-        "schema_version": {
-          "type": "integer",
-          "const": 1
-        },
-        "exam_id": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "\\S"
-        },
-        "run_id": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "\\S"
-        },
-        "stage": {
-          "enum": [
-            "segmentation",
-            "ocr"
-          ]
-        },
-        "pages": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "$ref": "#/$defs/page"
-          }
-        },
-        "lines": {
-          "type": "array"
-        },
-        "metadata": {
-          "type": "object"
-        }
-      },
-      "required": [
-        "schema_version",
-        "exam_id",
-        "run_id",
-        "stage",
-        "pages",
-        "lines",
-        "metadata"
-      ],
-      "additionalProperties": false,
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "stage": {
-                "const": "segmentation"
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "lines": {
-                "items": {
-                  "$ref": "#/$defs/line"
-                }
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "stage": {
-                "const": "ocr"
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "lines": {
-                "items": {
-                  "$ref": "#/$defs/recognized"
-                }
-              }
-            }
-          }
-        }
-      ]
+      "type": "object", "properties": {"schema_version": {"const": 2}, "exam_id": {"anyOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]}, "submission_id": {"$ref": "#/$defs/id"}, "run_id": {"$ref": "#/$defs/id"}, "input_snapshot_sha256": {"$ref": "#/$defs/hash"}, "stage": {"enum": ["preprocessing", "mfd", "formula_recognition", "masking", "segmentation", "ocr", "reconstruction", "review"]}, "migration": {"$ref": "#/$defs/migration"}, "pages": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/page"}}, "images": {"type": "array", "items": {"$ref": "#/$defs/image"}}, "stage_outcomes": {"type": "array", "items": {"$ref": "#/$defs/stage_outcome"}}, "formula_regions": {"type": "array", "items": {"$ref": "#/$defs/formula_region"}}, "formula_predictions": {"type": "array", "items": {"$ref": "#/$defs/formula_prediction"}}, "masks": {"type": "array", "items": {"$ref": "#/$defs/mask"}}, "text_lines": {"type": "array", "items": {"$ref": "#/$defs/text_line"}}, "text_segments": {"type": "array", "items": {"$ref": "#/$defs/text_segment"}}, "layouts": {"type": "array", "items": {"$ref": "#/$defs/layout"}}, "revisions": {"type": "array", "items": {"$ref": "#/$defs/revision"}}},
+      "required": ["schema_version", "exam_id", "submission_id", "run_id", "input_snapshot_sha256", "stage", "pages", "images", "stage_outcomes", "formula_regions", "formula_predictions", "masks", "text_lines", "text_segments", "layouts", "revisions"], "additionalProperties": false,
+      "allOf": [{"if": {"properties": {"exam_id": {"type": "null"}}, "required": ["exam_id"]}, "then": {"required": ["migration"]}}, {"if": {"required": ["migration"]}, "then": {"properties": {"exam_id": {"type": "null"}}}}]
     }
   }
 }

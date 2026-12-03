@@ -1,1 +1,1 @@
-"""OCR metadata formats and validation, version 1."""
+"""OCR metadata schemas and validation."""

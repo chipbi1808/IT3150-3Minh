@@ -1,0 +1,1113 @@
+{
+  "schema_version": 2,
+  "exam_id": "exam_demo",
+  "submission_id": "submission_demo",
+  "run_id": "run_v2_demo",
+  "input_snapshot_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "stage": "review",
+  "pages": [
+    {
+      "page_id": "p01",
+      "page_index": 1,
+      "status": "ok",
+      "issues": []
+    },
+    {
+      "page_id": "p02",
+      "page_index": 2,
+      "status": "ok",
+      "issues": []
+    },
+    {
+      "page_id": "p03",
+      "page_index": 3,
+      "status": "review_required",
+      "issues": [
+        {
+          "code": "MFD_FAILED",
+          "stage": "mfd",
+          "severity": "error",
+          "message": "Formula detection failed; zero formulas cannot be inferred.",
+          "refs": [
+            {
+              "type": "page",
+              "id": "p03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "page_id": "p04",
+      "page_index": 4,
+      "status": "ok",
+      "issues": []
+    },
+    {
+      "page_id": "p05",
+      "page_index": 5,
+      "status": "blank",
+      "issues": []
+    },
+    {
+      "page_id": "p06",
+      "page_index": 6,
+      "status": "failed",
+      "issues": [
+        {
+          "code": "IMAGE_DECODE_FAILED",
+          "stage": "preprocessing",
+          "severity": "error",
+          "message": "Synthetic image decode failure.",
+          "refs": [
+            {
+              "type": "page",
+              "id": "p06"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "images": [
+    {
+      "image_id": "p01_original",
+      "revision_id": "p01_original_rev1",
+      "page_id": "p01",
+      "role": "original",
+      "path": "images/p01/original.png",
+      "status": "ready",
+      "size": {
+        "width": 800,
+        "height": 1200
+      },
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "image_id": "p01_normalized",
+      "revision_id": "p01_normalized_rev1",
+      "page_id": "p01",
+      "role": "normalized",
+      "path": "images/p01/normalized.png",
+      "status": "ready",
+      "size": {
+        "width": 800,
+        "height": 1200
+      },
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "source_image_id": "p01_original",
+      "transform": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "image_id": "p01_formula_crop",
+      "revision_id": "p01_formula_crop_rev1",
+      "page_id": "p01",
+      "role": "formula_crop",
+      "path": "crops/p01/formula.png",
+      "status": "ready",
+      "size": {
+        "width": 200,
+        "height": 60
+      },
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "source_image_id": "p01_normalized",
+      "source_bbox": [
+        200,
+        300,
+        400,
+        360
+      ]
+    },
+    {
+      "image_id": "p01_masked",
+      "revision_id": "p01_masked_rev1",
+      "page_id": "p01",
+      "role": "masked",
+      "path": "images/p01/masked.png",
+      "status": "ready",
+      "size": {
+        "width": 800,
+        "height": 1200
+      },
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "source_image_id": "p01_normalized",
+      "mask_ids": [
+        "p01_mask1"
+      ],
+      "transform": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "image_id": "p01_text_crop",
+      "revision_id": "p01_text_crop_rev1",
+      "page_id": "p01",
+      "role": "text_crop",
+      "path": "crops/p01/text.png",
+      "status": "ready",
+      "size": {
+        "width": 500,
+        "height": 60
+      },
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "source_image_id": "p01_masked",
+      "source_bbox": [
+        100,
+        300,
+        600,
+        360
+      ]
+    },
+    {
+      "image_id": "p02_original",
+      "revision_id": "p02_original_rev1",
+      "page_id": "p02",
+      "role": "original",
+      "path": "images/p02/original.png",
+      "status": "ready",
+      "size": {
+        "width": 800,
+        "height": 1200
+      },
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "image_id": "p02_normalized",
+      "revision_id": "p02_normalized_rev1",
+      "page_id": "p02",
+      "role": "normalized",
+      "path": "images/p02/normalized.png",
+      "status": "ready",
+      "size": {
+        "width": 800,
+        "height": 1200
+      },
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "source_image_id": "p02_original",
+      "transform": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "image_id": "p02_formula_crop",
+      "revision_id": "p02_formula_crop_rev1",
+      "page_id": "p02",
+      "role": "formula_crop",
+      "path": "crops/p02/formula.png",
+      "status": "ready",
+      "size": {
+        "width": 200,
+        "height": 60
+      },
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "source_image_id": "p02_normalized",
+      "source_bbox": [
+        200,
+        300,
+        400,
+        360
+      ]
+    },
+    {
+      "image_id": "p02_masked",
+      "revision_id": "p02_masked_rev1",
+      "page_id": "p02",
+      "role": "masked",
+      "path": "images/p02/masked.png",
+      "status": "ready",
+      "size": {
+        "width": 800,
+        "height": 1200
+      },
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "source_image_id": "p02_normalized",
+      "mask_ids": [
+        "p02_mask1"
+      ],
+      "transform": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "image_id": "p03_original",
+      "revision_id": "p03_original_rev1",
+      "page_id": "p03",
+      "role": "original",
+      "path": "images/p03/original.png",
+      "status": "ready",
+      "size": {
+        "width": 800,
+        "height": 1200
+      },
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "image_id": "p03_normalized",
+      "revision_id": "p03_normalized_rev1",
+      "page_id": "p03",
+      "role": "normalized",
+      "path": "images/p03/normalized.png",
+      "status": "ready",
+      "size": {
+        "width": 800,
+        "height": 1200
+      },
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "source_image_id": "p03_original",
+      "transform": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "image_id": "p04_original",
+      "revision_id": "p04_original_rev1",
+      "page_id": "p04",
+      "role": "original",
+      "path": "images/p04/original.png",
+      "status": "ready",
+      "size": {
+        "width": 800,
+        "height": 1200
+      },
+      "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    {
+      "image_id": "p04_normalized",
+      "revision_id": "p04_normalized_rev1",
+      "page_id": "p04",
+      "role": "normalized",
+      "path": "images/p04/normalized.png",
+      "status": "ready",
+      "size": {
+        "width": 800,
+        "height": 1200
+      },
+      "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_image_id": "p04_original",
+      "transform": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "image_id": "p04_text_crop",
+      "revision_id": "p04_text_crop_rev1",
+      "page_id": "p04",
+      "role": "text_crop",
+      "path": "crops/p04/text.png",
+      "status": "ready",
+      "size": {
+        "width": 400,
+        "height": 60
+      },
+      "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_image_id": "p04_normalized",
+      "source_bbox": [
+        100,
+        400,
+        500,
+        460
+      ]
+    },
+    {
+      "image_id": "p05_original",
+      "revision_id": "p05_original_rev1",
+      "page_id": "p05",
+      "role": "original",
+      "path": "images/p05/original.png",
+      "status": "ready",
+      "size": {
+        "width": 800,
+        "height": 1200
+      },
+      "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    },
+    {
+      "image_id": "p05_normalized",
+      "revision_id": "p05_normalized_rev1",
+      "page_id": "p05",
+      "role": "normalized",
+      "path": "images/p05/normalized.png",
+      "status": "ready",
+      "size": {
+        "width": 800,
+        "height": 1200
+      },
+      "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "source_image_id": "p05_original",
+      "transform": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "image_id": "p06_original",
+      "revision_id": "p06_original_rev1",
+      "page_id": "p06",
+      "role": "original",
+      "path": "images/p06/original.png",
+      "status": "failed"
+    }
+  ],
+  "stage_outcomes": [
+    {
+      "page_id": "p01",
+      "stage": "preprocessing",
+      "status": "success",
+      "issues": [],
+      "result_count": 1,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "page_id": "p01",
+      "stage": "mfd",
+      "status": "success",
+      "issues": [],
+      "result_count": 1,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "model_id": "synthetic-mfd",
+      "model_version": "fixture-v1"
+    },
+    {
+      "page_id": "p01",
+      "stage": "formula_recognition",
+      "status": "success",
+      "issues": [],
+      "result_count": 1,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "model_id": "synthetic-formula-recognizer",
+      "model_version": "fixture-v1"
+    },
+    {
+      "page_id": "p01",
+      "stage": "masking",
+      "status": "success",
+      "issues": [],
+      "result_count": 1,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "page_id": "p01",
+      "stage": "segmentation",
+      "status": "success",
+      "issues": [],
+      "result_count": 1,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "page_id": "p01",
+      "stage": "ocr",
+      "status": "success",
+      "issues": [],
+      "result_count": 1,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "model_id": "synthetic-text-recognizer",
+      "model_version": "fixture-v1"
+    },
+    {
+      "page_id": "p01",
+      "stage": "reconstruction",
+      "status": "success",
+      "issues": [],
+      "result_count": 1,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "page_id": "p01",
+      "stage": "review",
+      "status": "not_run",
+      "issues": []
+    },
+    {
+      "page_id": "p02",
+      "stage": "preprocessing",
+      "status": "success",
+      "issues": [],
+      "result_count": 1,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "page_id": "p02",
+      "stage": "mfd",
+      "status": "success",
+      "issues": [],
+      "result_count": 1,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "model_id": "synthetic-mfd",
+      "model_version": "fixture-v1"
+    },
+    {
+      "page_id": "p02",
+      "stage": "formula_recognition",
+      "status": "failed",
+      "issues": [
+        {
+          "code": "RECOGNIZER_ERROR",
+          "stage": "formula_recognition",
+          "severity": "error",
+          "message": "Synthetic recognition failure.",
+          "refs": [
+            {
+              "type": "formula",
+              "id": "p02_f1"
+            }
+          ]
+        }
+      ],
+      "result_count": 0,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "model_id": "synthetic-formula-recognizer",
+      "model_version": "fixture-v1"
+    },
+    {
+      "page_id": "p02",
+      "stage": "masking",
+      "status": "success",
+      "issues": [],
+      "result_count": 1,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "page_id": "p02",
+      "stage": "segmentation",
+      "status": "success",
+      "issues": [],
+      "result_count": 0,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "page_id": "p02",
+      "stage": "ocr",
+      "status": "success",
+      "issues": [],
+      "result_count": 0,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "model_id": "synthetic-text-recognizer",
+      "model_version": "fixture-v1"
+    },
+    {
+      "page_id": "p02",
+      "stage": "reconstruction",
+      "status": "success",
+      "issues": [],
+      "result_count": 1,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "page_id": "p02",
+      "stage": "review",
+      "status": "not_run",
+      "issues": []
+    },
+    {
+      "page_id": "p03",
+      "stage": "preprocessing",
+      "status": "success",
+      "issues": [],
+      "result_count": 1,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "page_id": "p03",
+      "stage": "mfd",
+      "status": "failed",
+      "issues": [
+        {
+          "code": "DETECTOR_ERROR",
+          "stage": "mfd",
+          "severity": "error",
+          "message": "Synthetic detector failure.",
+          "refs": [
+            {
+              "type": "page",
+              "id": "p03"
+            }
+          ]
+        }
+      ],
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "model_id": "synthetic-mfd",
+      "model_version": "fixture-v1"
+    },
+    {
+      "page_id": "p03",
+      "stage": "formula_recognition",
+      "status": "not_run",
+      "issues": []
+    },
+    {
+      "page_id": "p03",
+      "stage": "masking",
+      "status": "not_run",
+      "issues": []
+    },
+    {
+      "page_id": "p03",
+      "stage": "segmentation",
+      "status": "not_run",
+      "issues": []
+    },
+    {
+      "page_id": "p03",
+      "stage": "ocr",
+      "status": "not_run",
+      "issues": []
+    },
+    {
+      "page_id": "p03",
+      "stage": "reconstruction",
+      "status": "not_run",
+      "issues": []
+    },
+    {
+      "page_id": "p03",
+      "stage": "review",
+      "status": "not_run",
+      "issues": []
+    },
+    {
+      "page_id": "p04",
+      "stage": "preprocessing",
+      "status": "success",
+      "issues": [],
+      "result_count": 1,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "page_id": "p04",
+      "stage": "mfd",
+      "status": "success",
+      "issues": [],
+      "result_count": 0,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "model_id": "synthetic-mfd",
+      "model_version": "fixture-v1"
+    },
+    {
+      "page_id": "p04",
+      "stage": "formula_recognition",
+      "status": "success",
+      "issues": [],
+      "result_count": 0,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "model_id": "synthetic-formula-recognizer",
+      "model_version": "fixture-v1"
+    },
+    {
+      "page_id": "p04",
+      "stage": "masking",
+      "status": "success",
+      "issues": [],
+      "result_count": 0,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "page_id": "p04",
+      "stage": "segmentation",
+      "status": "success",
+      "issues": [],
+      "result_count": 1,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "page_id": "p04",
+      "stage": "ocr",
+      "status": "success",
+      "issues": [],
+      "result_count": 1,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "model_id": "synthetic-text-recognizer",
+      "model_version": "fixture-v1"
+    },
+    {
+      "page_id": "p04",
+      "stage": "reconstruction",
+      "status": "success",
+      "issues": [],
+      "result_count": 1,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "page_id": "p04",
+      "stage": "review",
+      "status": "not_run",
+      "issues": []
+    },
+    {
+      "page_id": "p05",
+      "stage": "preprocessing",
+      "status": "success",
+      "issues": [],
+      "result_count": 1,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "page_id": "p05",
+      "stage": "mfd",
+      "status": "success",
+      "issues": [],
+      "result_count": 0,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "model_id": "synthetic-mfd",
+      "model_version": "fixture-v1"
+    },
+    {
+      "page_id": "p05",
+      "stage": "formula_recognition",
+      "status": "success",
+      "issues": [],
+      "result_count": 0,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "model_id": "synthetic-formula-recognizer",
+      "model_version": "fixture-v1"
+    },
+    {
+      "page_id": "p05",
+      "stage": "masking",
+      "status": "success",
+      "issues": [],
+      "result_count": 0,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "page_id": "p05",
+      "stage": "segmentation",
+      "status": "success",
+      "issues": [],
+      "result_count": 0,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "page_id": "p05",
+      "stage": "ocr",
+      "status": "success",
+      "issues": [],
+      "result_count": 0,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "model_id": "synthetic-text-recognizer",
+      "model_version": "fixture-v1"
+    },
+    {
+      "page_id": "p05",
+      "stage": "reconstruction",
+      "status": "success",
+      "issues": [],
+      "result_count": 0,
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "page_id": "p05",
+      "stage": "review",
+      "status": "not_run",
+      "issues": []
+    },
+    {
+      "page_id": "p06",
+      "stage": "preprocessing",
+      "status": "failed",
+      "issues": [
+        {
+          "code": "IMAGE_DECODE_FAILED",
+          "stage": "preprocessing",
+          "severity": "error",
+          "message": "Synthetic image decode failure.",
+          "refs": [
+            {
+              "type": "page",
+              "id": "p06"
+            }
+          ]
+        }
+      ],
+      "config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "page_id": "p06",
+      "stage": "mfd",
+      "status": "not_run",
+      "issues": []
+    },
+    {
+      "page_id": "p06",
+      "stage": "formula_recognition",
+      "status": "not_run",
+      "issues": []
+    },
+    {
+      "page_id": "p06",
+      "stage": "masking",
+      "status": "not_run",
+      "issues": []
+    },
+    {
+      "page_id": "p06",
+      "stage": "segmentation",
+      "status": "not_run",
+      "issues": []
+    },
+    {
+      "page_id": "p06",
+      "stage": "ocr",
+      "status": "not_run",
+      "issues": []
+    },
+    {
+      "page_id": "p06",
+      "stage": "reconstruction",
+      "status": "not_run",
+      "issues": []
+    },
+    {
+      "page_id": "p06",
+      "stage": "review",
+      "status": "not_run",
+      "issues": []
+    }
+  ],
+  "formula_regions": [
+    {
+      "formula_id": "p01_f1",
+      "page_id": "p01",
+      "image_id": "p01_normalized",
+      "bbox": [
+        200,
+        300,
+        400,
+        360
+      ],
+      "kind": "inline",
+      "crop_image_id": "p01_formula_crop",
+      "disposition": "include",
+      "issues": []
+    },
+    {
+      "formula_id": "p02_f1",
+      "page_id": "p02",
+      "image_id": "p02_normalized",
+      "bbox": [
+        200,
+        300,
+        400,
+        360
+      ],
+      "kind": "display",
+      "crop_image_id": "p02_formula_crop",
+      "disposition": "include",
+      "issues": []
+    }
+  ],
+  "formula_predictions": [
+    {
+      "formula_id": "p01_f1",
+      "status": "ok",
+      "raw_output": "x^2 + 1",
+      "format": "latex",
+      "confidence": null,
+      "issues": []
+    },
+    {
+      "formula_id": "p02_f1",
+      "status": "failed",
+      "raw_output": "",
+      "format": "latex",
+      "confidence": null,
+      "issues": [
+        {
+          "code": "RECOGNIZER_ERROR",
+          "stage": "formula_recognition",
+          "severity": "error",
+          "message": "Synthetic recognition failure.",
+          "refs": [
+            {
+              "type": "formula",
+              "id": "p02_f1"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "masks": [
+    {
+      "mask_id": "p01_mask1",
+      "page_id": "p01",
+      "source_image_id": "p01_normalized",
+      "masked_image_id": "p01_masked",
+      "safety_status": "unverified",
+      "regions": [
+        {
+          "formula_id": "p01_f1",
+          "bbox": [
+            200,
+            300,
+            400,
+            360
+          ],
+          "padding": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "mask_bbox": [
+            198,
+            298,
+            402,
+            362
+          ]
+        }
+      ]
+    },
+    {
+      "mask_id": "p02_mask1",
+      "page_id": "p02",
+      "source_image_id": "p02_normalized",
+      "masked_image_id": "p02_masked",
+      "safety_status": "unverified",
+      "regions": [
+        {
+          "formula_id": "p02_f1",
+          "bbox": [
+            200,
+            300,
+            400,
+            360
+          ],
+          "padding": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "mask_bbox": [
+            198,
+            298,
+            402,
+            362
+          ]
+        }
+      ]
+    }
+  ],
+  "text_lines": [
+    {
+      "line_id": "p01_l1",
+      "page_id": "p01",
+      "image_id": "p01_masked",
+      "bbox": [
+        100,
+        300,
+        600,
+        360
+      ],
+      "crop_image_id": "p01_text_crop",
+      "reading_order": 1,
+      "text": "Tính  sau đó.",
+      "status": "ok",
+      "confidence": null,
+      "issues": []
+    },
+    {
+      "line_id": "p04_l1",
+      "page_id": "p04",
+      "image_id": "p04_normalized",
+      "bbox": [
+        100,
+        400,
+        500,
+        460
+      ],
+      "crop_image_id": "p04_text_crop",
+      "reading_order": 1,
+      "text": "Không có công thức.",
+      "status": "ok",
+      "confidence": null,
+      "issues": []
+    }
+  ],
+  "text_segments": [
+    {
+      "segment_id": "s1",
+      "line_id": "p01_l1",
+      "text": "Tính ",
+      "issues": []
+    },
+    {
+      "segment_id": "s2",
+      "line_id": "p01_l1",
+      "text": " sau đó.",
+      "issues": []
+    },
+    {
+      "segment_id": "p04_s1",
+      "line_id": "p04_l1",
+      "text": "Không có công thức.",
+      "issues": []
+    }
+  ],
+  "layouts": [
+    {
+      "page_id": "p01",
+      "blocks": [
+        {
+          "block_id": "p01_b1",
+          "block_order": 1,
+          "items": [
+            {
+              "item_id": "p01_i1",
+              "kind": "text",
+              "segment_id": "s1"
+            },
+            {
+              "item_id": "p01_i2",
+              "kind": "formula",
+              "formula_id": "p01_f1",
+              "resolution": "recognized"
+            },
+            {
+              "item_id": "p01_i3",
+              "kind": "text",
+              "segment_id": "s2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "page_id": "p02",
+      "blocks": [
+        {
+          "block_id": "p02_b1",
+          "block_order": 1,
+          "items": [
+            {
+              "item_id": "p02_i1",
+              "kind": "formula",
+              "formula_id": "p02_f1",
+              "resolution": "unresolved"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "page_id": "p04",
+      "blocks": [
+        {
+          "block_id": "p04_b1",
+          "block_order": 1,
+          "items": [
+            {
+              "item_id": "p04_p04_i1",
+              "kind": "text",
+              "segment_id": "p04_s1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "page_id": "p05",
+      "blocks": []
+    }
+  ],
+  "revisions": []
+}

@@ -178,12 +178,14 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); đã được c
 **Mô tả:** Wrapper `/ocr` nhận ảnh, xác thực Bearer key environment, validate input và gọi pipeline dùng chung.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Multipart `image` hợp lệ trả JSON Construct giữ predictions/mapping, không trả ảnh/crop và không dùng envelope Hunyuan cũ.
-- [ ] Test thiếu/sai key, rỗng, giả MIME, ảnh lỗi/truncated, format ngoài allowlist, bytes/pixels vượt giới hạn; response theo mã lỗi trong plan.
-- [ ] Không ghi secret/ảnh/nội dung bài thi vào log hoặc disk bền mặc định; upload handle được đóng khi xong/lỗi.
+- [x] Multipart `image` hợp lệ trả JSON Construct giữ predictions/mapping, không trả ảnh/crop và không dùng envelope Hunyuan cũ.
+- [x] Test thiếu/sai key, rỗng, giả MIME, ảnh lỗi/truncated, format ngoài allowlist, bytes/pixels vượt giới hạn; response theo mã lỗi trong plan.
+- [x] Không ghi secret/ảnh/nội dung bài thi vào log hoặc disk bền mặc định; upload handle được đóng khi xong/lỗi.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_ocr_api_upload.py tests/test_ocr_api_health.py -q`; kiểm schema response, log capture và cleanup.
 **Phụ thuộc:** T09, T10. **File dự kiến:** `src/ocr_server/app.py`, `src/ocr_server/uploads.py`, `tests/test_ocr_api_upload.py` (hai file sau mới). **Cỡ:** M.
+
+**Evidence:** 10 API upload/health tests pass: auth, body cap trước multipart spool, format/MIME/bytes/pixels/truncated, JSON Construct, không log nội dung/key và cleanup. Wrapper chỉ gọi pipeline.
 
 ## T12 — Xử lý inference tuần tự cho demo
 

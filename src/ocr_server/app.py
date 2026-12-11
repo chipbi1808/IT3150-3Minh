@@ -2,11 +2,15 @@
 from contextlib import asynccontextmanager
 import os
 
-from fastapi import FastAPI
+from fastapi import FastAPI, File, UploadFile, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from src.ocr_pipeline import OCRPipeline
 from src.ocr_pipeline.config import load_config
+from src.ocr_pipeline.errors import PipelineError
+from .uploads import UploadLimitMiddleware, UploadError, validate_image, api_error
 
 
 def create_app(config=None, *, pipeline_factory=OCRPipeline):
@@ -31,6 +35,34 @@ def create_app(config=None, *, pipeline_factory=OCRPipeline):
     app=FastAPI(title='OCR demo',lifespan=lifespan)
     app.state.pipeline=None
     app.state.config=configuration
+
+    app.add_middleware(UploadLimitMiddleware,state=app.state,limit=configuration['server']['max_bytes'])
+
+    @app.middleware('http')
+    async def response_headers(request,call_next):
+        response=await call_next(request)
+        response.headers['Cache-Control']='no-store'
+        response.headers['X-Content-Type-Options']='nosniff'
+        return response
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request,error):
+        return api_error('INVALID_REQUEST','Expected multipart image upload',400)
+
+    @app.post('/ocr')
+    async def ocr(image: UploadFile=File(...)):
+        try:
+            data=await image.read(configuration['server']['max_bytes']+1)
+            validate_image(data,image.content_type,configuration['server'])
+            return await run_in_threadpool(app.state.pipeline.run,data)
+        except UploadError as error:
+            return api_error(error.code,str(error),error.status)
+        except PipelineError as error:
+            return api_error(error.code,str(error),502,error.diagnostics)
+        except Exception:
+            return api_error('OCR_INTERNAL_ERROR','OCR execution failed',500)
+        finally:
+            await image.close()
 
     @app.get('/health')
     def health():

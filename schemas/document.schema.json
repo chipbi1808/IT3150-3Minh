@@ -15,6 +15,7 @@
       "type": "object",
       "required": ["svtr_review_threshold", "comparison", "image_bytes_checked"],
       "properties": {
+        "selection_policy": {"enum": ["legacy", "preserve_predictions"]},
         "svtr_review_threshold": {"type": "number", "minimum": 0, "maximum": 1},
         "comparison": {"const": "unicode_nfc_exact"},
         "image_bytes_checked": {"const": false}

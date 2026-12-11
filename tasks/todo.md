@@ -87,24 +87,26 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); đã được c
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_document_construct_mfr.py tests/test_document_construct_optional.py -q`; import guard trong subprocess kiểm nhánh mặc định.
 **Phụ thuộc:** T01. **File dự kiến:** `src/document_construct/pipeline.py`, `tests/test_document_construct_optional.py` (mới). **Cỡ:** S.
 
-**Evidence:** RED import guard xác nhận MFR bị import mặc định; chuyển import vào nhánh mfr_manifest. 17 tests optional/MFR legacy pass.
+**Evidence:** RED import guard xác nhận MFR bị import mặc định; chuyển import vào nhánh mfr_manifest. 20 tests optional/MFR legacy pass.
 
 ## T06 — Construct giữ hai prediction theo policy mới
 
 **Mô tả:** Thêm `selection_policy="preserve_predictions"` cho `construct_document` để runner mới gọi tường minh; giữ default legacy cho API/CLI Construct cũ. Thread policy qua assembly/resolver/validator, mở rộng schema có kiểm soát.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Policy mới không tự chọn SVTR thắng, không tạo final/verified; giữ Hunyuan/SVTR/LaTeX/IDs/order/transforms/inventory.
-- [ ] Schema và semantic validator kiểm đúng policy tạo artifact, artifact legacy vẫn xác thực và tái dựng được.
-- [ ] Formula/mixed không bị SVTR thay toàn dòng; Construct không gọi LLM hoặc model.
+- [x] Policy mới không tự chọn SVTR thắng, không tạo final/verified; giữ Hunyuan/SVTR/LaTeX/IDs/order/transforms/inventory.
+- [x] Schema và semantic validator kiểm đúng policy tạo artifact, artifact legacy vẫn xác thực và tái dựng được.
+- [x] Formula/mixed không bị SVTR thay toàn dòng; Construct không gọi LLM hoặc model.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_document_construct.py tests/test_document_construct_pipeline.py tests/test_document_construct_mfr.py -q`; thêm ca policy mới và giữ assertion legacy có ý nghĩa.
 **Phụ thuộc:** T05. **File dự kiến:** `src/document_construct/resolver.py`, `src/document_construct/assembly.py`, `src/document_construct/validation.py`, `schemas/document.schema.json`, `tests/test_document_construct.py`. **Cỡ:** M.
 
+**Evidence:** 148 tests Construct/pipeline/MFR/optional pass tại checkpoint C. Policy mới preserve_predictions giữ originals, legacy/schema/semantic validation vẫn pass.
+
 ### Checkpoint C — Contract tương thích
 
-- [ ] Artifact legacy và policy mới cùng có test; không hạ mức xác thực schema.
-- [ ] MFR độc lập với luồng mặc định; không có prediction nào bị ghi đè.
+- [x] Artifact legacy và policy mới cùng có test; không hạ mức xác thực schema.
+- [x] MFR độc lập với luồng mặc định; không có prediction nào bị ghi đè.
 
 ## T07 — SVTR routing và cấu hình device
 

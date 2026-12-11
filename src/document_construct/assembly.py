@@ -109,12 +109,15 @@ def refresh_summary(document):
     document["status"] = "failed" if failed or upstream_failed else ("review_required" if warnings else "success")
 
 
-def construct_document(pages, *, source_inventory=None, svtr_review_threshold=DEFAULT_REVIEW_THRESHOLD):
+def construct_document(pages, *, source_inventory=None, svtr_review_threshold=DEFAULT_REVIEW_THRESHOLD,
+                       selection_policy="legacy"):
     """Build an independent document. Inputs are JSON values and remain unchanged.
 
     source_inventory is a list of page entries with optional line_count and
     expected_lines [{line_id, reading_order}]. Missing records are gaps, never text.
     """
+    if selection_policy not in ("legacy", "preserve_predictions"):
+        raise ValueError("Unknown selection policy")
     ensure_json_value(pages)
     check_threshold(svtr_review_threshold)
     page_inventory(pages)
@@ -153,6 +156,8 @@ def construct_document(pages, *, source_inventory=None, svtr_review_threshold=DE
            "policy": {"svtr_review_threshold": svtr_review_threshold, "comparison": "unicode_nfc_exact",
                       "image_bytes_checked": False},
            "source_inventory": inventory, "pages": [], "gaps": [], "unresolved": [], "issues": []}
+    if selection_policy != "legacy":
+        doc["policy"]["selection_policy"] = selection_policy
     for entry in sorted(inventory, key=lambda item: item["page_index"]):
         pid = entry["page_id"]
         source = actual.get(pid)
@@ -179,7 +184,7 @@ def construct_document(pages, *, source_inventory=None, svtr_review_threshold=DE
                 doc["unresolved"].append({"page_id": pid, "record": line, "reason": error})
                 doc["issues"].append(issue("UNRESOLVED_LINE", error, "error", page_id=pid))
                 continue
-            line["construct"] = resolve_content(line, svtr_review_threshold=svtr_review_threshold)
+            line["construct"] = resolve_content(line, svtr_review_threshold=svtr_review_threshold, selection_policy=selection_policy)
             page["lines"].append(line)
         page["lines"].sort(key=lambda line: line["reading_order"])
         present_orders = {line["reading_order"] for line in page["lines"]}

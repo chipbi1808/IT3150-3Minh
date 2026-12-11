@@ -26,4 +26,8 @@ RED trước implementation; 12 focused tests pass, full checkpoint A: 637 tests
 
 ## T05
 
-RED import guard xác nhận MFR bị import mặc định; chuyển import vào nhánh mfr_manifest. 17 tests optional/MFR legacy pass.
+RED import guard xác nhận MFR bị import mặc định; chuyển import vào nhánh mfr_manifest. 20 tests optional/MFR legacy pass.
+
+## T06
+
+148 tests Construct/pipeline/MFR/optional pass tại checkpoint C. Policy mới preserve_predictions giữ originals, legacy/schema/semantic validation vẫn pass.

@@ -225,14 +225,18 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); đã được c
 **Mô tả:** Tạo `deploy_ocr_colab.ipynb` dùng source repo; tái dùng Drive archive/cache, bổ sung SVTR weights, secrets và tunnel demo.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Có đủ bước GPU → Drive → clone/checkout → dependencies → weights → env → server → tunnel → health → upload/check JSON; không có class/parser/inference/API logic chép vào notebook.
-- [ ] In HEAD/branch để kiểm source; hỗ trợ branch remote hoặc clone rồi fetch Git bundle local khi chưa push; không tự push hoặc tải weights vào Git.
-- [ ] Paths/tokens cấu hình lúc chạy, không ghi secret vào output được commit; có stop server/tunnel và cleanup artifacts; weights/cache checksum được kiểm.
+- [x] Có đủ bước GPU → Drive → clone/checkout → dependencies → weights → env → server → tunnel → health → upload/check JSON; không có class/parser/inference/API logic chép vào notebook.
+- [x] In HEAD/branch để kiểm source; hỗ trợ branch remote hoặc clone rồi fetch Git bundle local khi chưa push; không tự push hoặc tải weights vào Git.
+- [x] Paths/tokens cấu hình lúc chạy, không ghi secret vào output được commit; có stop server/tunnel và cleanup artifacts; weights/cache checksum được kiểm.
 
 **Kiểm chứng:** Đọc lại notebook JSON, compile code cells sau khi xử lý notebook magics; kiểm không chứa secret/output/model logic. Chạy thứ tự từ runtime sạch trong T17; notebook validation không thay smoke test thật.
-**Phụ thuộc:** T02, T12. **File dự kiến:** `notebooks/deploy_ocr_colab.ipynb`, `scripts/prepare_ocr_colab_weights.py` (chỉ nếu cần tách thao tác cache dùng lại) (mới). **Cỡ:** S.
+**Phụ thuộc:** T02, T12. **File thực tế:** `notebooks/deploy_ocr_colab.ipynb`, `scripts/prepare_ocr_colab_weights.py`, `src/hunyuan_ocr/smoke.py`, `tests/test_ocr_deployment.py`. **Cỡ:** M (4 file code/test, không tính cập nhật tiến độ).
+
+**Evidence:** 6 deployment/preset tests pass: ZIP cache checksums Hunyuan/SVTR, traversal refusal, source smoke report raw/precision/VRAM, notebook 14 cells syntax/no outputs/no copied OCR logic. Chưa chạy notebook trên Colab.
 
 ## T17 — Smoke test model thật trên Colab
+
+**Pending:** chưa có runtime Colab GPU kết nối. Source smoke CLI và notebook đã sẵn sàng, không đánh dấu model thật/VRAM/formula separation đã kiểm. Tiếp tục T18/T19 local như plan cho phép.
 
 **Mô tả:** Chạy notebook triển khai từ runtime sạch trên baseline Hunyoan đã chốt, xác minh model và HTTP bằng ảnh mẫu được phép sử dụng. Ghi evidence thực; không tự đổi prompt/config cũ để vượt lỗi.
 

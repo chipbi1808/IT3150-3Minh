@@ -59,3 +59,7 @@ CLI/lifecycle 5 tests pass; full checkpoint D: 682 tests + 63 subtests (23.78s).
 ## T15
 
 3 preset/CLI tests pass. base/base_svtr chỉ đổi SVTR, cùng Hunyuan config/prompt, giữ originals/timings/hash và call counts. Không tạo LLM hoặc strong-VLM adapter/metric giả.
+
+## T16
+
+6 deployment/preset tests pass: ZIP cache checksums Hunyuan/SVTR, traversal refusal, source smoke report raw/precision/VRAM, notebook 14 cells syntax/no outputs/no copied OCR logic. Chưa chạy notebook trên Colab.

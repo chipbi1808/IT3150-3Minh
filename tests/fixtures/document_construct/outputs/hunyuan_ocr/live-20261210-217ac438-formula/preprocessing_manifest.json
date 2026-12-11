@@ -1,0 +1,23 @@
+{
+  "artifact_format_version": 1,
+  "module_version": "1.0.0",
+  "run_id": "live-20261210-217ac438-formula",
+  "status": "review_required",
+  "bundle_path": "outputs/preprocessing/live-20261210-217ac438-formula/bundle.json",
+  "bundle_sha256": "000b681f26fcf22c1e2a190fa401c1b063ef52e8016505e8de9fb3e9e2ae1303",
+  "config_sha256": "451f3f35d951558fa9d613c28207b831083d523fc18be96ba4ff740778d54e84",
+  "input_snapshot_sha256": "97611ff133484ca3e8438b32376b225f1e3b6307557a98c4a5a126b0a06cd67c",
+  "pages": [
+    {
+      "page_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa",
+      "page_index": 1,
+      "status": "review_required",
+      "sidecar_path": "outputs/preprocessing/live-20261210-217ac438-formula/page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa/preprocessing.json",
+      "sidecar_sha256": "8b779b2037b4e037c6e5bf80769f7831ce970e1e8fc522ee3e6278bac6a26d74",
+      "observed_source_sha256": "ea87122c0ef5664d00ce874dc528431b44be91a7bdc4622f93c026bf0f696009"
+    }
+  ],
+  "created_at": "2026-12-10T10:26:59.754722+00:00",
+  "scan_path": "outputs/preprocessing/live-20261210-217ac438-formula/scan.json",
+  "scan_sha256": "3acdd9e0f0f43e82cc3ccbbb1f09a7e192508239a79ec0173379eda9373a9602"
+}

@@ -1,0 +1,337 @@
+{
+  "artifact_format_version": 1,
+  "module_version": "1.0.0",
+  "created_at": "2026-12-10T10:29:07.687524+00:00",
+  "run_id": "replay-20261210-217ac438-bai-001",
+  "page_id": "page-2dd88f7c-1c95-50ac-9c34-deaa9bf458bb",
+  "status": "review_required",
+  "source": {
+    "image_id": "page-2dd88f7c-1c95-50ac-9c34-deaa9bf458bb-original",
+    "revision_id": "a27aa862-4489-5b38-b490-61950065c412",
+    "page_id": "page-2dd88f7c-1c95-50ac-9c34-deaa9bf458bb",
+    "role": "original",
+    "path": "data/bai-001/3.jpg",
+    "status": "ready",
+    "sha256": "83b71d15d52efa631bec15abd4e46e5171ae040ab942fee78317d4393e7f9224",
+    "size": {
+      "width": 960,
+      "height": 1280
+    }
+  },
+  "declared_source": {
+    "image_id": "page-2dd88f7c-1c95-50ac-9c34-deaa9bf458bb-original",
+    "revision_id": "a27aa862-4489-5b38-b490-61950065c412",
+    "page_id": "page-2dd88f7c-1c95-50ac-9c34-deaa9bf458bb",
+    "role": "original",
+    "path": "data/bai-001/3.jpg",
+    "status": "ready",
+    "sha256": "83b71d15d52efa631bec15abd4e46e5171ae040ab942fee78317d4393e7f9224",
+    "size": {
+      "width": 960,
+      "height": 1280
+    }
+  },
+  "upstream": [],
+  "output": {
+    "image_id": "b6c4b77a-5bca-53dd-bfbd-23c1b8b3204e",
+    "revision_id": "2497df88-688e-59b9-934b-fd81eaeaea43",
+    "page_id": "page-2dd88f7c-1c95-50ac-9c34-deaa9bf458bb",
+    "role": "normalized",
+    "status": "ready",
+    "source_image_id": "page-2dd88f7c-1c95-50ac-9c34-deaa9bf458bb-original",
+    "path": "outputs/preprocessing/replay-20261210-217ac438-bai-001/page-2dd88f7c-1c95-50ac-9c34-deaa9bf458bb/normalized.png",
+    "size": {
+      "width": 960,
+      "height": 1280
+    },
+    "sha256": "8ac601bcab995b5d861f3373ca762a308f329a908b812c65b145bbcdc542b6cd",
+    "transform": [
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        1
+      ]
+    ]
+  },
+  "observed_source_sha256": "83b71d15d52efa631bec15abd4e46e5171ae040ab942fee78317d4393e7f9224",
+  "config": {
+    "version": 1,
+    "max_bytes": 52428800,
+    "max_pixels": 50000000,
+    "max_dimension": 16000,
+    "target_long_edge": null,
+    "allow_upscale": false,
+    "denoise": {
+      "mode": "off",
+      "kernel": 3,
+      "actor": null,
+      "reason": null
+    },
+    "deskew": {
+      "mode": "off",
+      "angle": 0,
+      "max_angle": 5,
+      "step": 0.5,
+      "actor": null,
+      "reason": null
+    }
+  },
+  "config_sha256": "451f3f35d951558fa9d613c28207b831083d523fc18be96ba4ff740778d54e84",
+  "runtime": {
+    "python": "3.12.3",
+    "pillow": "11.3.0",
+    "numpy": "1.26.4"
+  },
+  "operations": [
+    {
+      "name": "decode",
+      "status": "applied",
+      "reason": "Bounded byte snapshot verified",
+      "parameters": {
+        "raw_mode": "RGB",
+        "raw_size": [
+          960,
+          1280
+        ],
+        "decoder": {}
+      },
+      "measurements": {},
+      "transform": null
+    },
+    {
+      "name": "exif",
+      "status": "skipped",
+      "reason": "EXIF correction does not establish upright text",
+      "parameters": {
+        "orientation": 1
+      },
+      "measurements": {},
+      "transform": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "orientation",
+      "status": "review_required",
+      "reason": "No confirmed orientation hint",
+      "parameters": {},
+      "measurements": {},
+      "transform": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "grayscale",
+      "status": "applied",
+      "reason": "8-bit grayscale; alpha composited on white",
+      "parameters": {
+        "input_mode": "RGB",
+        "output_mode": "L"
+      },
+      "measurements": {},
+      "transform": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "denoise",
+      "status": "skipped",
+      "reason": "Disabled by profile",
+      "parameters": {},
+      "measurements": {},
+      "transform": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "deskew",
+      "status": "skipped",
+      "reason": "Disabled by profile",
+      "parameters": {},
+      "measurements": {},
+      "transform": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "resize",
+      "status": "skipped",
+      "reason": "Aspect ratio retained up to integer dimension rounding",
+      "parameters": {
+        "from": [
+          960,
+          1280
+        ],
+        "to": [
+          960,
+          1280
+        ],
+        "interpolation": "LANCZOS",
+        "rounding": "nearest integer, ties to even"
+      },
+      "measurements": {},
+      "transform": [
+        [
+          1.0,
+          0,
+          0
+        ],
+        [
+          0,
+          1.0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ]
+    }
+  ],
+  "issues": [
+    {
+      "code": "ORIENTATION_UNCONFIRMED",
+      "stage": "preprocessing",
+      "severity": "error",
+      "message": "Page orientation has not been confirmed",
+      "refs": [
+        {
+          "type": "page",
+          "id": "page-2dd88f7c-1c95-50ac-9c34-deaa9bf458bb"
+        }
+      ]
+    }
+  ],
+  "source_to_normalized": [
+    [
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "normalized_to_source": [
+    [
+      1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.0,
+      0.0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "original_to_normalized": [
+    [
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ]
+}

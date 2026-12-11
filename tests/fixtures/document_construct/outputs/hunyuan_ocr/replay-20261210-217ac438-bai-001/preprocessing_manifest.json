@@ -1,0 +1,39 @@
+{
+  "artifact_format_version": 1,
+  "module_version": "1.0.0",
+  "run_id": "replay-20261210-217ac438-bai-001",
+  "status": "review_required",
+  "bundle_path": "outputs/preprocessing/replay-20261210-217ac438-bai-001/bundle.json",
+  "bundle_sha256": "28f97dd07622f93b3e1654a23637430bb5d2290a5d5776407c2f4f11002ac034",
+  "config_sha256": "451f3f35d951558fa9d613c28207b831083d523fc18be96ba4ff740778d54e84",
+  "input_snapshot_sha256": "264399cb0ae814123eccd2412b9be4369d50b0d304a20b90678679ba3561ea2f",
+  "pages": [
+    {
+      "page_id": "page-29b7a3d4-14ce-5462-98a2-c04088384d2a",
+      "page_index": 1,
+      "status": "review_required",
+      "sidecar_path": "outputs/preprocessing/replay-20261210-217ac438-bai-001/page-29b7a3d4-14ce-5462-98a2-c04088384d2a/preprocessing.json",
+      "sidecar_sha256": "9377c55ab8a977859e97f2234e40029ec17f4bd76476795cfe925e45502800af",
+      "observed_source_sha256": "1517ca419ea9831ddad00c2d47f63e0652e3557f5b26a544d84e4d3ef4b98755"
+    },
+    {
+      "page_id": "page-a105727b-5f66-5481-a460-891e5d3f1f94",
+      "page_index": 2,
+      "status": "review_required",
+      "sidecar_path": "outputs/preprocessing/replay-20261210-217ac438-bai-001/page-a105727b-5f66-5481-a460-891e5d3f1f94/preprocessing.json",
+      "sidecar_sha256": "2a6bad95909b017d9b4e12202d86181e57463a0ae65e329a65ce1d7e470b3cbe",
+      "observed_source_sha256": "f8b1d75b04a4a1b217fbc4d58db20ece6bce407d17fe042b657f66731032ca4b"
+    },
+    {
+      "page_id": "page-2dd88f7c-1c95-50ac-9c34-deaa9bf458bb",
+      "page_index": 3,
+      "status": "review_required",
+      "sidecar_path": "outputs/preprocessing/replay-20261210-217ac438-bai-001/page-2dd88f7c-1c95-50ac-9c34-deaa9bf458bb/preprocessing.json",
+      "sidecar_sha256": "259c1c41ebbd19ca3d755a99895d48cac49ac81c8b6a2264c7d2164b7264c8f9",
+      "observed_source_sha256": "83b71d15d52efa631bec15abd4e46e5171ae040ab942fee78317d4393e7f9224"
+    }
+  ],
+  "created_at": "2026-12-10T10:29:07.864653+00:00",
+  "scan_path": "outputs/preprocessing/replay-20261210-217ac438-bai-001/scan.json",
+  "scan_sha256": "b05c984bed8ba1281dd0e279a4046aa0bb78ee1199a8e109aa6c96be8e532631"
+}

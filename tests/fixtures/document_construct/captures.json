@@ -1,0 +1,38 @@
+{
+  "capture_date": "2026-12-10",
+  "kind": "real OCR metadata; no images, model weights or inference",
+  "manifests": {
+    "svtr_enriched": "outputs/svtr/anh-1-enriched-20261210T112822Z-577be2a4/manifest.json",
+    "svtr_legacy": "outputs/svtr/anh-1-offline-20261210T112223Z-adfca9b6/manifest.json",
+    "formula_mixed": "outputs/line_classification/classification-rules-v2-a31937ac/manifest.json",
+    "multipage": "outputs/hunyuan_ocr/replay-20261210-217ac438-bai-001/manifest.json"
+  },
+  "source_sha256": {
+    "outputs/svtr/anh-1-enriched-20261210T112822Z-577be2a4/manifest.json": "c3bf22877343bbe476ce7bca1a77141759f0b5a34dd7d5e2449d98bfad6604c2",
+    "outputs/svtr/anh-1-enriched-20261210T112822Z-577be2a4/page_0001/recognition.json": "0a0f3fb7a29a64d649dced9e2fbd5b8b9bbdb79c6d279c09801b2fb6441b6340",
+    "outputs/line_classification/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/classification.json": "8fe11dd5900b4386b4c3fa6220081a681f12ca6dc1ffb53ec8b9506009aee894",
+    "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/ocr.json": "3a11c501185bfd64620fd31431a795990c79c26c4012d96d4ee3d1832b6e2d92",
+    "outputs/preprocessing/anh-1-offline-20261210T112223Z-adfca9b6/page-109997f4-6a5c-5b65-a36f-fb231fe7a466/preprocessing.json": "2c16d7a0f4329c363e308afc9ea7a31d18a110d0a6e27c5a08680c3641d9d814",
+    "outputs/svtr/anh-1-enriched-20261210T112822Z-577be2a4/page_0001/ocr.json": "f785bb433610e10b90e2c26a5fe5b588dff5c7ffd04d846abc241935df8d3602",
+    "outputs/svtr/anh-1-enriched-20261210T112822Z-577be2a4/classification_manifest.json": "4ce75fd0e2343a04564c3126d733a58f6163be94255e118337cf3ec1b9ffd073",
+    "outputs/line_classification/anh-1-offline-20261210T112223Z-adfca9b6/ocr_manifest.json": "17d00f7f62f24f52b8fce21aed638eb8f875449e8c4d7e78b5205e5f935491fc",
+    "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/preprocessing_manifest.json": "87e94437a490f5de604082d0392416c6ba45209890a88aa5942ae6cf33172acf",
+    "outputs/svtr/anh-1-offline-20261210T112223Z-adfca9b6/manifest.json": "42d98111cf709e4a800e30a059a54655e8f3387c3c45083f2984f90711826f72",
+    "outputs/svtr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/recognition.json": "131d3e158c3a96209d5682faec8f4f643667f33a967f0558f015384bf1135fe1",
+    "outputs/svtr/anh-1-offline-20261210T112223Z-adfca9b6/classification_manifest.json": "4ce75fd0e2343a04564c3126d733a58f6163be94255e118337cf3ec1b9ffd073",
+    "outputs/line_classification/classification-rules-v2-a31937ac/manifest.json": "0aa69bfc4ee11a983451b14a666d95ca84f2cd2c34079e601e647a7800116d5c",
+    "outputs/line_classification/classification-rules-v2-a31937ac/page_0001/classification.json": "37f2f2f770b990627b5164d3f9ecb57397d102be3a88d021f228f4451592c66b",
+    "outputs/hunyuan_ocr/live-20261210-217ac438-formula/page_0001/ocr.json": "83a17a509ae3a3f53ab3bdeb4c9342410920a92fcce94231ca74f8e58328e92c",
+    "outputs/preprocessing/live-20261210-217ac438-formula/page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa/preprocessing.json": "8b779b2037b4e037c6e5bf80769f7831ce970e1e8fc522ee3e6278bac6a26d74",
+    "outputs/line_classification/classification-rules-v2-a31937ac/ocr_manifest.json": "c928a784fc8e57dff0e1d5a15752cd2aaa75de77f7fd6d0a64a4d3ce32dc5d17",
+    "outputs/hunyuan_ocr/live-20261210-217ac438-formula/preprocessing_manifest.json": "f4e9f36c96de1350d39fe15bfc613033f6b2e64a084b31cf55abb5e7e2d5d3f1",
+    "outputs/hunyuan_ocr/replay-20261210-217ac438-bai-001/manifest.json": "70f965907ca1bb6682264279968571a68fb45d6aa9f224ad106df3b64ed94ff8",
+    "outputs/hunyuan_ocr/replay-20261210-217ac438-bai-001/page_0001/ocr.json": "47af49907c565bd814ba4490771e8e6581007c3a005b5fd18d3288cbdd8308c2",
+    "outputs/preprocessing/replay-20261210-217ac438-bai-001/page-29b7a3d4-14ce-5462-98a2-c04088384d2a/preprocessing.json": "9377c55ab8a977859e97f2234e40029ec17f4bd76476795cfe925e45502800af",
+    "outputs/hunyuan_ocr/replay-20261210-217ac438-bai-001/page_0002/ocr.json": "bf8562c3cb1b5e37e5c25497cf0ed91c329833ad0da2e0dad08f0ee1f5c1a122",
+    "outputs/preprocessing/replay-20261210-217ac438-bai-001/page-a105727b-5f66-5481-a460-891e5d3f1f94/preprocessing.json": "2a6bad95909b017d9b4e12202d86181e57463a0ae65e329a65ce1d7e470b3cbe",
+    "outputs/hunyuan_ocr/replay-20261210-217ac438-bai-001/page_0003/ocr.json": "cbc34fb9021d583a48c487934564cae3060ad0fe072193f263e8446ba01e69b5",
+    "outputs/preprocessing/replay-20261210-217ac438-bai-001/page-2dd88f7c-1c95-50ac-9c34-deaa9bf458bb/preprocessing.json": "259c1c41ebbd19ca3d755a99895d48cac49ac81c8b6a2264c7d2164b7264c8f9",
+    "outputs/hunyuan_ocr/replay-20261210-217ac438-bai-001/preprocessing_manifest.json": "adafe5220749d70c13413fecb2f7e7af0f6be69d4754a421b08e5b52ec631bbd"
+  }
+}

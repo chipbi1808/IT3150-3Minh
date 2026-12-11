@@ -1,0 +1,1601 @@
+{
+  "artifact_format_version": 1,
+  "module_version": "1.0.0",
+  "run_id": "anh-1-offline-20261210T112223Z-adfca9b6",
+  "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+  "page_index": 1,
+  "created_at": "2026-12-10T11:22:23.778749+00:00",
+  "status": "review_required",
+  "content_status": "detected",
+  "transport": {
+    "mode": "mock_recording",
+    "recording_sha256": "5ddbe3f6fc1bd880260378b103630944e5599adcea52d2a07c07fd558fc9affe",
+    "matching": "normalized_png_sha256",
+    "response_count": 8
+  },
+  "preprocessing": {
+    "sidecar_path": "outputs/preprocessing/anh-1-offline-20261210T112223Z-adfca9b6/page-109997f4-6a5c-5b65-a36f-fb231fe7a466/preprocessing.json",
+    "sidecar_sha256": "2c16d7a0f4329c363e308afc9ea7a31d18a110d0a6e27c5a08680c3641d9d814",
+    "status": "review_required",
+    "issues": [
+      {
+        "code": "ORIENTATION_UNCONFIRMED",
+        "stage": "preprocessing",
+        "severity": "error",
+        "message": "Page orientation has not been confirmed",
+        "refs": [
+          {
+            "type": "page",
+            "id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466"
+          }
+        ]
+      }
+    ]
+  },
+  "coordinate_system": {
+    "frame": "preprocessed_image",
+    "format": "xyxy",
+    "units": "pixel_edges",
+    "normalized_scale": 1000,
+    "rounding": "floor_min_ceil_max"
+  },
+  "input_image": {
+    "image_id": "febd5c7c-3c8e-5cc2-88e9-39925b529021",
+    "revision_id": "6163e60c-3cab-5ab8-958b-cdc60cf8b133",
+    "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+    "role": "normalized",
+    "status": "ready",
+    "source_image_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466-original",
+    "path": "outputs/preprocessing/anh-1-offline-20261210T112223Z-adfca9b6/page-109997f4-6a5c-5b65-a36f-fb231fe7a466/normalized.png",
+    "size": {
+      "width": 551,
+      "height": 776
+    },
+    "sha256": "e54f19a1ce0d76a27c1e32aa69ee8cd9f00e1ee03afe66db566c4a4d383ba3bf",
+    "transform": [
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        1
+      ]
+    ]
+  },
+  "original_to_normalized": [
+    [
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "normalized_to_source": [
+    [
+      1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.0,
+      0.0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "raw_response": {
+    "path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/raw_response.bin",
+    "sha256": "357ca08959d06e40c21ede0247719af39215789905d6ed35a1d1bed05918d71b",
+    "http_status": 200
+  },
+  "raw_output": "[{\"box\": [26, 13, 908, 94], \"text\": \"mang phá họp với tình hình, lãnh đạo\"}, {\"box\": [30, 75, 828, 140], \"text\": \"nhân dân đầu tranh dân đọc lập.\"}, {\"box\": [44, 123, 946, 191], \"text\": \"- Chuẩn bị chu đáo về mọi mặt : xây\"}, {\"box\": [16, 178, 952, 243], \"text\": \"dựng lại lượng chính trị , vũ trang còn\"}, {\"box\": [22, 224, 931, 290], \"text\": \"cải đạo cách mong . tập hiệp đồng để\"}, {\"box\": [20, 270, 941, 343], \"text\": \"quân chứng trong màn trấn viội Ninh,\"}, {\"box\": [24, 325, 926, 393], \"text\": \"phát huy sức mạnh đoàn kết toàn dân\"}, {\"box\": [-2, 379, 890, 444], \"text\": \"( - ) lành đạo nhân dân tập dưrộ đầu\"}, {\"box\": [28, 430, 968, 489], \"text\": \"tránh qua các phong trào cách mong 180\"}, {\"box\": [17, 487, 945, 537], \"text\": \"1930 - 1931, 1936 - 1939 và 1939 - 1949,\"}, {\"box\": [28, 535, 972, 591], \"text\": \"qua đó rèn luyện lực lượng , tích lũy nhiều\"}, {\"box\": [22, 583, 980, 644], \"text\": \"bình nghiêm đầu tranh và quản độc lập\"}, {\"box\": [24, 632, 728, 690], \"text\": \"chuyên bi cho tổng khởi nghĩa.\"}, {\"box\": [61, 680, 987, 747], \"text\": \"- Chủ động đánh tinh hình chép đúng\"}, {\"box\": [24, 730, 924, 798], \"text\": \"thời cố , típ thời phát đọngs tổng thời\"}, {\"box\": [32, 783, 159, 834], \"text\": \"nghĩa\"}, {\"box\": [46, 827, 910, 900], \"text\": \"- Trực triển bắp đao nhân dân giành\"}, {\"box\": [28, 877, 994, 947], \"text\": \"chính quyền trên cả nước nhanh chóng\"}, {\"box\": [28, 927, 262, 976], \"text\": \"ít để mua\"}]",
+  "overlay": {
+    "path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/overlay.png",
+    "sha256": "790d698eb3b0c18ede0d4656ee4062ebf4d2e25baccea813e0ffc34d7f1dc86b"
+  },
+  "lines": [
+    {
+      "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+      "line_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466_l0001",
+      "reading_order": 1,
+      "bbox": [
+        14,
+        10,
+        501,
+        73
+      ],
+      "bbox_normalized": [
+        26,
+        13,
+        908,
+        94
+      ],
+      "api_box": [
+        26,
+        13,
+        908,
+        94
+      ],
+      "original_box": [
+        26,
+        13,
+        908,
+        94
+      ],
+      "warnings": [],
+      "hunyuan_content": "mang phá họp với tình hình, lãnh đạo",
+      "crop_path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0001.png",
+      "crop_sha256": "da88f730929fbb98c5b3aee7822917d71abc40bce11fc324dec0ac4b57e4aabf",
+      "label": "text",
+      "classification": {
+        "method": "rule_based",
+        "rules_version": "2",
+        "delimiter_status": "absent",
+        "reason_codes": [
+          "NO_MATH_DELIMITERS"
+        ],
+        "warnings": []
+      },
+      "svtr": {
+        "text": "mang phù hợp với tình hình, lãnh đạo",
+        "confidence": 0.9838275909423828,
+        "status": "ok",
+        "issues": [],
+        "elapsed_seconds": 2.4735415300001478,
+        "preprocessing": {
+          "original_size": [
+            487,
+            63
+          ],
+          "padded_size": [
+            487,
+            63
+          ],
+          "resized_size": [
+            372,
+            48
+          ],
+          "vertical_padding_top_bottom": [
+            0,
+            0
+          ],
+          "valid_ratio": 0.465,
+          "warnings": []
+        },
+        "model_input": {
+          "path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0001.png",
+          "sha256": "da88f730929fbb98c5b3aee7822917d71abc40bce11fc324dec0ac4b57e4aabf"
+        }
+      }
+    },
+    {
+      "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+      "line_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466_l0002",
+      "reading_order": 2,
+      "bbox": [
+        16,
+        58,
+        457,
+        109
+      ],
+      "bbox_normalized": [
+        30,
+        75,
+        828,
+        140
+      ],
+      "api_box": [
+        30,
+        75,
+        828,
+        140
+      ],
+      "original_box": [
+        30,
+        75,
+        828,
+        140
+      ],
+      "warnings": [],
+      "hunyuan_content": "nhân dân đầu tranh dân đọc lập.",
+      "crop_path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0002.png",
+      "crop_sha256": "b8a6e5df6babf4893c962d85e7badd206a2392ed0d93c9e72b5283dc67d81536",
+      "label": "text",
+      "classification": {
+        "method": "rule_based",
+        "rules_version": "2",
+        "delimiter_status": "absent",
+        "reason_codes": [
+          "NO_MATH_DELIMITERS"
+        ],
+        "warnings": []
+      },
+      "svtr": {
+        "text": "nhân dân đấu tranh dành độc lập.",
+        "confidence": 0.9603071212768555,
+        "status": "ok",
+        "issues": [],
+        "elapsed_seconds": 2.383210739999413,
+        "preprocessing": {
+          "original_size": [
+            441,
+            51
+          ],
+          "padded_size": [
+            441,
+            51
+          ],
+          "resized_size": [
+            416,
+            48
+          ],
+          "vertical_padding_top_bottom": [
+            0,
+            0
+          ],
+          "valid_ratio": 0.52,
+          "warnings": []
+        },
+        "model_input": {
+          "path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0002.png",
+          "sha256": "b8a6e5df6babf4893c962d85e7badd206a2392ed0d93c9e72b5283dc67d81536"
+        }
+      }
+    },
+    {
+      "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+      "line_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466_l0003",
+      "reading_order": 3,
+      "bbox": [
+        24,
+        95,
+        522,
+        149
+      ],
+      "bbox_normalized": [
+        44,
+        123,
+        946,
+        191
+      ],
+      "api_box": [
+        44,
+        123,
+        946,
+        191
+      ],
+      "original_box": [
+        44,
+        123,
+        946,
+        191
+      ],
+      "warnings": [],
+      "hunyuan_content": "- Chuẩn bị chu đáo về mọi mặt : xây",
+      "crop_path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0003.png",
+      "crop_sha256": "31ae44a41a3e30f9ad0b2d58f747449a3460803f7dc35b580f3014d6ddf880ba",
+      "label": "text",
+      "classification": {
+        "method": "rule_based",
+        "rules_version": "2",
+        "delimiter_status": "absent",
+        "reason_codes": [
+          "NO_MATH_DELIMITERS"
+        ],
+        "warnings": []
+      },
+      "svtr": {
+        "text": "- Chuẩn bị chu đáo về mọi mặt: xây",
+        "confidence": 0.9966163635253906,
+        "status": "ok",
+        "issues": [],
+        "elapsed_seconds": 2.3271677929988073,
+        "preprocessing": {
+          "original_size": [
+            498,
+            54
+          ],
+          "padded_size": [
+            498,
+            54
+          ],
+          "resized_size": [
+            443,
+            48
+          ],
+          "vertical_padding_top_bottom": [
+            0,
+            0
+          ],
+          "valid_ratio": 0.55375,
+          "warnings": []
+        },
+        "model_input": {
+          "path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0003.png",
+          "sha256": "31ae44a41a3e30f9ad0b2d58f747449a3460803f7dc35b580f3014d6ddf880ba"
+        }
+      }
+    },
+    {
+      "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+      "line_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466_l0004",
+      "reading_order": 4,
+      "bbox": [
+        8,
+        138,
+        525,
+        189
+      ],
+      "bbox_normalized": [
+        16,
+        178,
+        952,
+        243
+      ],
+      "api_box": [
+        16,
+        178,
+        952,
+        243
+      ],
+      "original_box": [
+        16,
+        178,
+        952,
+        243
+      ],
+      "warnings": [],
+      "hunyuan_content": "dựng lại lượng chính trị , vũ trang còn",
+      "crop_path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0004.png",
+      "crop_sha256": "36fc07e71360f2b4aef4974467eea6ec62dcba00f7753cc0bead1261c5f406ed",
+      "label": "text",
+      "classification": {
+        "method": "rule_based",
+        "rules_version": "2",
+        "delimiter_status": "absent",
+        "reason_codes": [
+          "NO_MATH_DELIMITERS"
+        ],
+        "warnings": []
+      },
+      "svtr": {
+        "text": "dựng lực lượng chính trị, vũ trang căn",
+        "confidence": 0.9907882809638977,
+        "status": "ok",
+        "issues": [],
+        "elapsed_seconds": 2.403565352999067,
+        "preprocessing": {
+          "original_size": [
+            517,
+            51
+          ],
+          "padded_size": [
+            517,
+            51
+          ],
+          "resized_size": [
+            487,
+            48
+          ],
+          "vertical_padding_top_bottom": [
+            0,
+            0
+          ],
+          "valid_ratio": 0.60875,
+          "warnings": []
+        },
+        "model_input": {
+          "path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0004.png",
+          "sha256": "36fc07e71360f2b4aef4974467eea6ec62dcba00f7753cc0bead1261c5f406ed"
+        }
+      }
+    },
+    {
+      "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+      "line_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466_l0005",
+      "reading_order": 5,
+      "bbox": [
+        12,
+        173,
+        513,
+        226
+      ],
+      "bbox_normalized": [
+        22,
+        224,
+        931,
+        290
+      ],
+      "api_box": [
+        22,
+        224,
+        931,
+        290
+      ],
+      "original_box": [
+        22,
+        224,
+        931,
+        290
+      ],
+      "warnings": [],
+      "hunyuan_content": "cải đạo cách mong . tập hiệp đồng để",
+      "crop_path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0005.png",
+      "crop_sha256": "fbf5189a9859bfb51d045eb20c27427709d44519940a9dca194f591402e66306",
+      "label": "text",
+      "classification": {
+        "method": "rule_based",
+        "rules_version": "2",
+        "delimiter_status": "absent",
+        "reason_codes": [
+          "NO_MATH_DELIMITERS"
+        ],
+        "warnings": []
+      },
+      "svtr": {
+        "text": "cứ đia cách mang. tập hợp đông đảo",
+        "confidence": 0.9519410729408264,
+        "status": "ok",
+        "issues": [],
+        "elapsed_seconds": 2.447776591001457,
+        "preprocessing": {
+          "original_size": [
+            501,
+            53
+          ],
+          "padded_size": [
+            501,
+            53
+          ],
+          "resized_size": [
+            454,
+            48
+          ],
+          "vertical_padding_top_bottom": [
+            0,
+            0
+          ],
+          "valid_ratio": 0.5675,
+          "warnings": []
+        },
+        "model_input": {
+          "path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0005.png",
+          "sha256": "fbf5189a9859bfb51d045eb20c27427709d44519940a9dca194f591402e66306"
+        }
+      }
+    },
+    {
+      "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+      "line_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466_l0006",
+      "reading_order": 6,
+      "bbox": [
+        11,
+        209,
+        519,
+        267
+      ],
+      "bbox_normalized": [
+        20,
+        270,
+        941,
+        343
+      ],
+      "api_box": [
+        20,
+        270,
+        941,
+        343
+      ],
+      "original_box": [
+        20,
+        270,
+        941,
+        343
+      ],
+      "warnings": [],
+      "hunyuan_content": "quân chứng trong màn trấn viội Ninh,",
+      "crop_path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0006.png",
+      "crop_sha256": "10290ec01094cca70837ad7ee126b3d044a8bb5808ba1971154b74c6e7b027ac",
+      "label": "text",
+      "classification": {
+        "method": "rule_based",
+        "rules_version": "2",
+        "delimiter_status": "absent",
+        "reason_codes": [
+          "NO_MATH_DELIMITERS"
+        ],
+        "warnings": []
+      },
+      "svtr": {
+        "text": "quần chúng trong mặt trân Việt Ninh,",
+        "confidence": 0.9843221306800842,
+        "status": "ok",
+        "issues": [],
+        "elapsed_seconds": 2.4684270249999827,
+        "preprocessing": {
+          "original_size": [
+            508,
+            58
+          ],
+          "padded_size": [
+            508,
+            58
+          ],
+          "resized_size": [
+            421,
+            48
+          ],
+          "vertical_padding_top_bottom": [
+            0,
+            0
+          ],
+          "valid_ratio": 0.52625,
+          "warnings": []
+        },
+        "model_input": {
+          "path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0006.png",
+          "sha256": "10290ec01094cca70837ad7ee126b3d044a8bb5808ba1971154b74c6e7b027ac"
+        }
+      }
+    },
+    {
+      "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+      "line_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466_l0007",
+      "reading_order": 7,
+      "bbox": [
+        13,
+        252,
+        511,
+        305
+      ],
+      "bbox_normalized": [
+        24,
+        325,
+        926,
+        393
+      ],
+      "api_box": [
+        24,
+        325,
+        926,
+        393
+      ],
+      "original_box": [
+        24,
+        325,
+        926,
+        393
+      ],
+      "warnings": [],
+      "hunyuan_content": "phát huy sức mạnh đoàn kết toàn dân",
+      "crop_path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0007.png",
+      "crop_sha256": "3ae8a6350f748ab90cfbb04eceeb690ce62a72f63971843e77a9c62513ef9c9a",
+      "label": "text",
+      "classification": {
+        "method": "rule_based",
+        "rules_version": "2",
+        "delimiter_status": "absent",
+        "reason_codes": [
+          "NO_MATH_DELIMITERS"
+        ],
+        "warnings": []
+      },
+      "svtr": {
+        "text": "phát huy sức manh đoàn kết toàn dân",
+        "confidence": 0.9760746359825134,
+        "status": "ok",
+        "issues": [],
+        "elapsed_seconds": 2.4460400810003193,
+        "preprocessing": {
+          "original_size": [
+            498,
+            53
+          ],
+          "padded_size": [
+            498,
+            53
+          ],
+          "resized_size": [
+            452,
+            48
+          ],
+          "vertical_padding_top_bottom": [
+            0,
+            0
+          ],
+          "valid_ratio": 0.565,
+          "warnings": []
+        },
+        "model_input": {
+          "path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0007.png",
+          "sha256": "3ae8a6350f748ab90cfbb04eceeb690ce62a72f63971843e77a9c62513ef9c9a"
+        }
+      }
+    },
+    {
+      "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+      "line_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466_l0008",
+      "reading_order": 8,
+      "bbox": [
+        0,
+        294,
+        491,
+        345
+      ],
+      "bbox_normalized": [
+        0,
+        379,
+        890,
+        444
+      ],
+      "api_box": [
+        0,
+        379,
+        890,
+        444
+      ],
+      "original_box": [
+        -2,
+        379,
+        890,
+        444
+      ],
+      "warnings": [
+        "bbox_clipped"
+      ],
+      "hunyuan_content": "( - ) lành đạo nhân dân tập dưrộ đầu",
+      "crop_path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0008.png",
+      "crop_sha256": "a3f4da0e897ce0e6f38b9217114c07c2e59ced620a81abde40a4c14b21fe84e5",
+      "label": "text",
+      "classification": {
+        "method": "rule_based",
+        "rules_version": "2",
+        "delimiter_status": "absent",
+        "reason_codes": [
+          "NO_MATH_DELIMITERS"
+        ],
+        "warnings": []
+      },
+      "svtr": {
+        "text": "S- Lãnh đao nhân dân tập dượt đấu",
+        "confidence": 0.9634954929351807,
+        "status": "ok",
+        "issues": [],
+        "elapsed_seconds": 2.5131082869993406,
+        "preprocessing": {
+          "original_size": [
+            491,
+            51
+          ],
+          "padded_size": [
+            491,
+            51
+          ],
+          "resized_size": [
+            463,
+            48
+          ],
+          "vertical_padding_top_bottom": [
+            0,
+            0
+          ],
+          "valid_ratio": 0.57875,
+          "warnings": []
+        },
+        "model_input": {
+          "path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0008.png",
+          "sha256": "a3f4da0e897ce0e6f38b9217114c07c2e59ced620a81abde40a4c14b21fe84e5"
+        }
+      }
+    },
+    {
+      "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+      "line_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466_l0009",
+      "reading_order": 9,
+      "bbox": [
+        15,
+        333,
+        534,
+        380
+      ],
+      "bbox_normalized": [
+        28,
+        430,
+        968,
+        489
+      ],
+      "api_box": [
+        28,
+        430,
+        968,
+        489
+      ],
+      "original_box": [
+        28,
+        430,
+        968,
+        489
+      ],
+      "warnings": [],
+      "hunyuan_content": "tránh qua các phong trào cách mong 180",
+      "crop_path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0009.png",
+      "crop_sha256": "9496fda8ea81661d43d01ffa87a30823e7eedd823312097796e0871410257d18",
+      "label": "text",
+      "classification": {
+        "method": "rule_based",
+        "rules_version": "2",
+        "delimiter_status": "absent",
+        "reason_codes": [
+          "NO_MATH_DELIMITERS"
+        ],
+        "warnings": []
+      },
+      "svtr": {
+        "text": "tranh qua các phong trấc cách mong 13Q",
+        "confidence": 0.9657362103462219,
+        "status": "ok",
+        "issues": [],
+        "elapsed_seconds": 2.5875487490011437,
+        "preprocessing": {
+          "original_size": [
+            519,
+            47
+          ],
+          "padded_size": [
+            519,
+            47
+          ],
+          "resized_size": [
+            531,
+            48
+          ],
+          "vertical_padding_top_bottom": [
+            0,
+            0
+          ],
+          "valid_ratio": 0.66375,
+          "warnings": []
+        },
+        "model_input": {
+          "path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0009.png",
+          "sha256": "9496fda8ea81661d43d01ffa87a30823e7eedd823312097796e0871410257d18"
+        }
+      }
+    },
+    {
+      "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+      "line_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466_l0010",
+      "reading_order": 10,
+      "bbox": [
+        9,
+        377,
+        521,
+        417
+      ],
+      "bbox_normalized": [
+        17,
+        487,
+        945,
+        537
+      ],
+      "api_box": [
+        17,
+        487,
+        945,
+        537
+      ],
+      "original_box": [
+        17,
+        487,
+        945,
+        537
+      ],
+      "warnings": [],
+      "hunyuan_content": "1930 - 1931, 1936 - 1939 và 1939 - 1949,",
+      "crop_path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0010.png",
+      "crop_sha256": "1473162c346c9d445d3c2f10f65eba60bf0ed51c73c190e44130c3c15e9c7e95",
+      "label": "text",
+      "classification": {
+        "method": "rule_based",
+        "rules_version": "2",
+        "delimiter_status": "absent",
+        "reason_codes": [
+          "NO_MATH_DELIMITERS"
+        ],
+        "warnings": []
+      },
+      "svtr": {
+        "text": "1930-1931,1936-1939 và 1939-1949,",
+        "confidence": 0.9870650768280029,
+        "status": "ok",
+        "issues": [],
+        "elapsed_seconds": 2.4965163250017213,
+        "preprocessing": {
+          "original_size": [
+            512,
+            40
+          ],
+          "padded_size": [
+            512,
+            40
+          ],
+          "resized_size": [
+            615,
+            48
+          ],
+          "vertical_padding_top_bottom": [
+            0,
+            0
+          ],
+          "valid_ratio": 0.76875,
+          "warnings": []
+        },
+        "model_input": {
+          "path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0010.png",
+          "sha256": "1473162c346c9d445d3c2f10f65eba60bf0ed51c73c190e44130c3c15e9c7e95"
+        }
+      }
+    },
+    {
+      "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+      "line_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466_l0011",
+      "reading_order": 11,
+      "bbox": [
+        15,
+        415,
+        536,
+        459
+      ],
+      "bbox_normalized": [
+        28,
+        535,
+        972,
+        591
+      ],
+      "api_box": [
+        28,
+        535,
+        972,
+        591
+      ],
+      "original_box": [
+        28,
+        535,
+        972,
+        591
+      ],
+      "warnings": [],
+      "hunyuan_content": "qua đó rèn luyện lực lượng , tích lũy nhiều",
+      "crop_path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0011.png",
+      "crop_sha256": "ab08b06a43f6371217041087409242384b95f0a08925d5daf0d103c5e31c7005",
+      "label": "text",
+      "classification": {
+        "method": "rule_based",
+        "rules_version": "2",
+        "delimiter_status": "absent",
+        "reason_codes": [
+          "NO_MATH_DELIMITERS"
+        ],
+        "warnings": []
+      },
+      "svtr": {
+        "text": "qua đó nên luyện lực lượng, tích lug nhiều",
+        "confidence": 0.9866045713424683,
+        "status": "ok",
+        "issues": [],
+        "elapsed_seconds": 2.437931660999311,
+        "preprocessing": {
+          "original_size": [
+            521,
+            44
+          ],
+          "padded_size": [
+            521,
+            44
+          ],
+          "resized_size": [
+            569,
+            48
+          ],
+          "vertical_padding_top_bottom": [
+            0,
+            0
+          ],
+          "valid_ratio": 0.71125,
+          "warnings": []
+        },
+        "model_input": {
+          "path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0011.png",
+          "sha256": "ab08b06a43f6371217041087409242384b95f0a08925d5daf0d103c5e31c7005"
+        }
+      }
+    },
+    {
+      "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+      "line_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466_l0012",
+      "reading_order": 12,
+      "bbox": [
+        12,
+        452,
+        540,
+        500
+      ],
+      "bbox_normalized": [
+        22,
+        583,
+        980,
+        644
+      ],
+      "api_box": [
+        22,
+        583,
+        980,
+        644
+      ],
+      "original_box": [
+        22,
+        583,
+        980,
+        644
+      ],
+      "warnings": [],
+      "hunyuan_content": "bình nghiêm đầu tranh và quản độc lập",
+      "crop_path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0012.png",
+      "crop_sha256": "bc84e803e714e7bc1b6e683a65ab9cb254d1c06a347f2032de14d14b3a46bee2",
+      "label": "text",
+      "classification": {
+        "method": "rule_based",
+        "rules_version": "2",
+        "delimiter_status": "absent",
+        "reason_codes": [
+          "NO_MATH_DELIMITERS"
+        ],
+        "warnings": []
+      },
+      "svtr": {
+        "text": "kinh nghiêm đấu trành và giành độc lập",
+        "confidence": 0.9847906231880188,
+        "status": "ok",
+        "issues": [],
+        "elapsed_seconds": 2.458835507000913,
+        "preprocessing": {
+          "original_size": [
+            528,
+            48
+          ],
+          "padded_size": [
+            528,
+            48
+          ],
+          "resized_size": [
+            528,
+            48
+          ],
+          "vertical_padding_top_bottom": [
+            0,
+            0
+          ],
+          "valid_ratio": 0.66,
+          "warnings": []
+        },
+        "model_input": {
+          "path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0012.png",
+          "sha256": "bc84e803e714e7bc1b6e683a65ab9cb254d1c06a347f2032de14d14b3a46bee2"
+        }
+      }
+    },
+    {
+      "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+      "line_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466_l0013",
+      "reading_order": 13,
+      "bbox": [
+        13,
+        490,
+        402,
+        536
+      ],
+      "bbox_normalized": [
+        24,
+        632,
+        728,
+        690
+      ],
+      "api_box": [
+        24,
+        632,
+        728,
+        690
+      ],
+      "original_box": [
+        24,
+        632,
+        728,
+        690
+      ],
+      "warnings": [],
+      "hunyuan_content": "chuyên bi cho tổng khởi nghĩa.",
+      "crop_path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0013.png",
+      "crop_sha256": "5dea3c6ca20b97d3716ad36bd500738c06209aa6e73333845007d614b1c45b68",
+      "label": "text",
+      "classification": {
+        "method": "rule_based",
+        "rules_version": "2",
+        "delimiter_status": "absent",
+        "reason_codes": [
+          "NO_MATH_DELIMITERS"
+        ],
+        "warnings": []
+      },
+      "svtr": {
+        "text": "chuẩn bị cho Tổng khổi nghĩa.",
+        "confidence": 0.971650242805481,
+        "status": "ok",
+        "issues": [],
+        "elapsed_seconds": 2.469366210998487,
+        "preprocessing": {
+          "original_size": [
+            389,
+            46
+          ],
+          "padded_size": [
+            389,
+            46
+          ],
+          "resized_size": [
+            406,
+            48
+          ],
+          "vertical_padding_top_bottom": [
+            0,
+            0
+          ],
+          "valid_ratio": 0.5075,
+          "warnings": []
+        },
+        "model_input": {
+          "path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0013.png",
+          "sha256": "5dea3c6ca20b97d3716ad36bd500738c06209aa6e73333845007d614b1c45b68"
+        }
+      }
+    },
+    {
+      "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+      "line_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466_l0014",
+      "reading_order": 14,
+      "bbox": [
+        33,
+        527,
+        544,
+        580
+      ],
+      "bbox_normalized": [
+        61,
+        680,
+        987,
+        747
+      ],
+      "api_box": [
+        61,
+        680,
+        987,
+        747
+      ],
+      "original_box": [
+        61,
+        680,
+        987,
+        747
+      ],
+      "warnings": [],
+      "hunyuan_content": "- Chủ động đánh tinh hình chép đúng",
+      "crop_path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0014.png",
+      "crop_sha256": "4d63d47f0698d42238da77798a94bd96a01f7449e36ef73b29c3fef757abdc71",
+      "label": "text",
+      "classification": {
+        "method": "rule_based",
+        "rules_version": "2",
+        "delimiter_status": "absent",
+        "reason_codes": [
+          "NO_MATH_DELIMITERS"
+        ],
+        "warnings": []
+      },
+      "svtr": {
+        "text": "- Chủ động đánh, tình hình, chóp đùng",
+        "confidence": 0.9459940791130066,
+        "status": "ok",
+        "issues": [],
+        "elapsed_seconds": 2.4699423399997613,
+        "preprocessing": {
+          "original_size": [
+            511,
+            53
+          ],
+          "padded_size": [
+            511,
+            53
+          ],
+          "resized_size": [
+            463,
+            48
+          ],
+          "vertical_padding_top_bottom": [
+            0,
+            0
+          ],
+          "valid_ratio": 0.57875,
+          "warnings": []
+        },
+        "model_input": {
+          "path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0014.png",
+          "sha256": "4d63d47f0698d42238da77798a94bd96a01f7449e36ef73b29c3fef757abdc71"
+        }
+      }
+    },
+    {
+      "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+      "line_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466_l0015",
+      "reading_order": 15,
+      "bbox": [
+        13,
+        566,
+        510,
+        620
+      ],
+      "bbox_normalized": [
+        24,
+        730,
+        924,
+        798
+      ],
+      "api_box": [
+        24,
+        730,
+        924,
+        798
+      ],
+      "original_box": [
+        24,
+        730,
+        924,
+        798
+      ],
+      "warnings": [],
+      "hunyuan_content": "thời cố , típ thời phát đọngs tổng thời",
+      "crop_path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0015.png",
+      "crop_sha256": "f7b66472995bc2a0d6ea5a00ea29f7a0ed6247c26146f4f5c5889a365cc836b5",
+      "label": "text",
+      "classification": {
+        "method": "rule_based",
+        "rules_version": "2",
+        "delimiter_status": "absent",
+        "reason_codes": [
+          "NO_MATH_DELIMITERS"
+        ],
+        "warnings": []
+      },
+      "svtr": {
+        "text": "thời cơ, kịp thời phát động tổng khôi",
+        "confidence": 0.9605927467346191,
+        "status": "ok",
+        "issues": [],
+        "elapsed_seconds": 2.4888334839997697,
+        "preprocessing": {
+          "original_size": [
+            497,
+            54
+          ],
+          "padded_size": [
+            497,
+            54
+          ],
+          "resized_size": [
+            442,
+            48
+          ],
+          "vertical_padding_top_bottom": [
+            0,
+            0
+          ],
+          "valid_ratio": 0.5525,
+          "warnings": []
+        },
+        "model_input": {
+          "path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0015.png",
+          "sha256": "f7b66472995bc2a0d6ea5a00ea29f7a0ed6247c26146f4f5c5889a365cc836b5"
+        }
+      }
+    },
+    {
+      "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+      "line_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466_l0016",
+      "reading_order": 16,
+      "bbox": [
+        17,
+        607,
+        88,
+        648
+      ],
+      "bbox_normalized": [
+        32,
+        783,
+        159,
+        834
+      ],
+      "api_box": [
+        32,
+        783,
+        159,
+        834
+      ],
+      "original_box": [
+        32,
+        783,
+        159,
+        834
+      ],
+      "warnings": [],
+      "hunyuan_content": "nghĩa",
+      "crop_path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0016.png",
+      "crop_sha256": "6455957c55d7d68496a536f2bbdc6c0c2543a1df5b007138e5fc8bc1d0729260",
+      "label": "text",
+      "classification": {
+        "method": "rule_based",
+        "rules_version": "2",
+        "delimiter_status": "absent",
+        "reason_codes": [
+          "NO_MATH_DELIMITERS"
+        ],
+        "warnings": []
+      },
+      "svtr": {
+        "text": "nghìa",
+        "confidence": 0.9579871892929077,
+        "status": "ok",
+        "issues": [],
+        "elapsed_seconds": 2.6526592259997415,
+        "preprocessing": {
+          "original_size": [
+            71,
+            41
+          ],
+          "padded_size": [
+            71,
+            41
+          ],
+          "resized_size": [
+            84,
+            48
+          ],
+          "vertical_padding_top_bottom": [
+            0,
+            0
+          ],
+          "valid_ratio": 0.105,
+          "warnings": []
+        },
+        "model_input": {
+          "path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0016.png",
+          "sha256": "6455957c55d7d68496a536f2bbdc6c0c2543a1df5b007138e5fc8bc1d0729260"
+        }
+      }
+    },
+    {
+      "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+      "line_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466_l0017",
+      "reading_order": 17,
+      "bbox": [
+        25,
+        641,
+        502,
+        699
+      ],
+      "bbox_normalized": [
+        46,
+        827,
+        910,
+        900
+      ],
+      "api_box": [
+        46,
+        827,
+        910,
+        900
+      ],
+      "original_box": [
+        46,
+        827,
+        910,
+        900
+      ],
+      "warnings": [],
+      "hunyuan_content": "- Trực triển bắp đao nhân dân giành",
+      "crop_path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0017.png",
+      "crop_sha256": "bfff8a307523d983b5e64a3fe43c2b705a55aef843d26c7f8d046f794bf951f6",
+      "label": "text",
+      "classification": {
+        "method": "rule_based",
+        "rules_version": "2",
+        "delimiter_status": "absent",
+        "reason_codes": [
+          "NO_MATH_DELIMITERS"
+        ],
+        "warnings": []
+      },
+      "svtr": {
+        "text": "- Trực tiến lãnh đạo nhân dân giênh",
+        "confidence": 0.9829941987991333,
+        "status": "ok",
+        "issues": [],
+        "elapsed_seconds": 2.599891468998976,
+        "preprocessing": {
+          "original_size": [
+            477,
+            58
+          ],
+          "padded_size": [
+            477,
+            58
+          ],
+          "resized_size": [
+            395,
+            48
+          ],
+          "vertical_padding_top_bottom": [
+            0,
+            0
+          ],
+          "valid_ratio": 0.49375,
+          "warnings": []
+        },
+        "model_input": {
+          "path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0017.png",
+          "sha256": "bfff8a307523d983b5e64a3fe43c2b705a55aef843d26c7f8d046f794bf951f6"
+        }
+      }
+    },
+    {
+      "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+      "line_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466_l0018",
+      "reading_order": 18,
+      "bbox": [
+        15,
+        680,
+        548,
+        735
+      ],
+      "bbox_normalized": [
+        28,
+        877,
+        994,
+        947
+      ],
+      "api_box": [
+        28,
+        877,
+        994,
+        947
+      ],
+      "original_box": [
+        28,
+        877,
+        994,
+        947
+      ],
+      "warnings": [],
+      "hunyuan_content": "chính quyền trên cả nước nhanh chóng",
+      "crop_path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0018.png",
+      "crop_sha256": "ce2b41e75beee7f99af5d3e2938dcce40ea9f5f155a47c7c9857ad641cd96895",
+      "label": "text",
+      "classification": {
+        "method": "rule_based",
+        "rules_version": "2",
+        "delimiter_status": "absent",
+        "reason_codes": [
+          "NO_MATH_DELIMITERS"
+        ],
+        "warnings": []
+      },
+      "svtr": {
+        "text": "chính quyền trên cả nước nhanh chóng",
+        "confidence": 0.9670379161834717,
+        "status": "ok",
+        "issues": [],
+        "elapsed_seconds": 2.5915035140005784,
+        "preprocessing": {
+          "original_size": [
+            533,
+            55
+          ],
+          "padded_size": [
+            533,
+            55
+          ],
+          "resized_size": [
+            466,
+            48
+          ],
+          "vertical_padding_top_bottom": [
+            0,
+            0
+          ],
+          "valid_ratio": 0.5825,
+          "warnings": []
+        },
+        "model_input": {
+          "path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0018.png",
+          "sha256": "ce2b41e75beee7f99af5d3e2938dcce40ea9f5f155a47c7c9857ad641cd96895"
+        }
+      }
+    },
+    {
+      "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+      "line_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466_l0019",
+      "reading_order": 19,
+      "bbox": [
+        15,
+        719,
+        145,
+        758
+      ],
+      "bbox_normalized": [
+        28,
+        927,
+        262,
+        976
+      ],
+      "api_box": [
+        28,
+        927,
+        262,
+        976
+      ],
+      "original_box": [
+        28,
+        927,
+        262,
+        976
+      ],
+      "warnings": [],
+      "hunyuan_content": "ít để mua",
+      "crop_path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0019.png",
+      "crop_sha256": "50c2aaac6692f2d21efbc193008183f8cf6fe046440e68b0cfafb98f3cc5c8db",
+      "label": "text",
+      "classification": {
+        "method": "rule_based",
+        "rules_version": "2",
+        "delimiter_status": "absent",
+        "reason_codes": [
+          "NO_MATH_DELIMITERS"
+        ],
+        "warnings": []
+      },
+      "svtr": {
+        "text": "ít đổ màu",
+        "confidence": 0.9592909216880798,
+        "status": "ok",
+        "issues": [],
+        "elapsed_seconds": 2.6846501960008027,
+        "preprocessing": {
+          "original_size": [
+            130,
+            39
+          ],
+          "padded_size": [
+            130,
+            39
+          ],
+          "resized_size": [
+            160,
+            48
+          ],
+          "vertical_padding_top_bottom": [
+            0,
+            0
+          ],
+          "valid_ratio": 0.2,
+          "warnings": []
+        },
+        "model_input": {
+          "path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/crops/line_0019.png",
+          "sha256": "50c2aaac6692f2d21efbc193008183f8cf6fe046440e68b0cfafb98f3cc5c8db"
+        }
+      }
+    }
+  ],
+  "issues": [],
+  "svtr": {
+    "artifact_format_version": 1,
+    "module_version": "1.0.0",
+    "run_id": "anh-1-enriched-20261210T112822Z-577be2a4",
+    "created_at": "2026-12-10T11:28:22.461278+00:00",
+    "status": "review_required",
+    "counts": {
+      "recognized": 19,
+      "empty": 0,
+      "skipped": 0,
+      "failed": 0
+    },
+    "issues": [],
+    "source_classification": {
+      "run_id": "anh-1-offline-20261210T112223Z-adfca9b6",
+      "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+      "page_index": 1,
+      "status": "review_required",
+      "content_status": "detected",
+      "label_counts": {
+        "text": 19,
+        "formula": 0,
+        "mixed": 0
+      },
+      "line_count": 19,
+      "sidecar_path": "outputs/line_classification/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/classification.json",
+      "sidecar_sha256": "8fe11dd5900b4386b4c3fa6220081a681f12ca6dc1ffb53ec8b9506009aee894"
+    },
+    "source_ocr": {
+      "run_id": "anh-1-offline-20261210T112223Z-adfca9b6",
+      "sidecar_path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/ocr.json",
+      "sidecar_sha256": "3a11c501185bfd64620fd31431a795990c79c26c4012d96d4ee3d1832b6e2d92",
+      "status": "review_required",
+      "content_status": "detected"
+    },
+    "model": {
+      "model": "svtr_viethtr_2stage_v1",
+      "export_manifest_sha256": "ad18fee09008fe36df95eb6f4bff1cd0d173d597d72e7122558569c7e5eeb804",
+      "files": {
+        "architecture.yml": "821fa405242d53f43947c026f638c0b325bf745beceefea31d647e980bdca06a",
+        "dictionary.txt": "fd1689e7ff2d0ecebca77153cb01b692282d610f268c1bb6111e206c94b21d1a",
+        "dynamic_outputs.npz": "c9a78bf9c16a5a50dd4fdd21cac15437d8c2758e035c3d0ca169dc1dbd5a71de",
+        "inference.json": "de53cba9e02adf417a9d81618fdb93303b526d89d5f2576dda39b82af551733e",
+        "inference.pdiparams": "8e83d89352e186e857489477739a3fda986f4cf677501bc46d3a60b7a9c246a9",
+        "validation_inputs.npz": "babb17a2bc4893acef19ac12929de999605312d2cc66cf446183346d186f32d4"
+      },
+      "paddle": "3.0.0",
+      "device": "cpu",
+      "batch_size": 1,
+      "threads": 1,
+      "mkldnn": false,
+      "ir_optim": false,
+      "preprocessing": {
+        "policy": "vertical_white_padding",
+        "version": 1,
+        "color": "BGR",
+        "shape": [
+          3,
+          48,
+          800
+        ],
+        "interpolation": "opencv_linear",
+        "vertical_padding_pixel_value": 255,
+        "right_padding_normalized_value": 0,
+        "normalization": "(x/255 - 0.5)/0.5",
+        "max_pixels": 40000000
+      }
+    },
+    "recognition": {
+      "path": "outputs/svtr/anh-1-enriched-20261210T112822Z-577be2a4/page_0001/recognition.json",
+      "sha256": "0a0f3fb7a29a64d649dced9e2fbd5b8b9bbdb79c6d279c09801b2fb6441b6340"
+    }
+  }
+}

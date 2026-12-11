@@ -3,7 +3,6 @@ from hashlib import sha256
 from importlib.metadata import version
 from io import BytesIO
 import json
-import math
 from time import monotonic
 
 from PIL import Image
@@ -11,13 +10,9 @@ from PIL import Image
 from src.ocr_pipeline.config import load_config
 from .client import APIResponse
 from .errors import OCRError
+from .images import resize_for_inference
 
 
-def resize_for_inference(image, config):
-    w, h = image.size
-    scale = min(1.0, math.sqrt(config['max_pixels'] / (w * h)), config['max_side'] / max(w, h))
-    size = (max(1, int(w * scale)), max(1, int(h * scale)))
-    return image.resize(size, Image.Resampling.LANCZOS) if scale < 1 else image.copy()
 
 
 class LocalHunyuanOCRClient:

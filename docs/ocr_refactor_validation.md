@@ -19,3 +19,7 @@ RED trước implementation; 12 focused tests pass, full checkpoint A: 637 tests
 ## T03
 
 89 focused tests pass; strict bắt single-backslash JSON escapes hợp lệ nhưng sai LaTeX, guarded chỉ whitelist trong dollar math. Đã tái hiện/sửa ca thiếu delimiter bị JSON decode thành control character. Không parser LaTeX tổng quát.
+
+## T04
+
+84 focused tests pass; full checkpoint B 666 tests + 63 subtests pass (23.56s). Source polygon/bbox ánh xạ mọi góc, crop giữ ảnh chất lượng cao; raw/fixed/generation/repair lưu trong OCR page.

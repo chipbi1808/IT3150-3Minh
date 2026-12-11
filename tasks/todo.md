@@ -61,17 +61,19 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); đã được c
 **Mô tả:** Dùng preprocessing hiện có, resize riêng cho Hunyuan và ghi mapping đầy đủ; crop SVTR trên ảnh preprocessing chất lượng cao.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Resize giữ tỷ lệ, tuân cả max pixels/max side sau rounding, không giảm ảnh nguồn dùng crop.
-- [ ] Giữ bbox normalized, bbox pixel, raw box và transforms giữa ba frame; crop không vượt ảnh và không mất dấu do đổi nhầm frame.
-- [ ] EXIF/deskew/resize và ảnh cực dài có geometry test; ảnh xoay dùng polygon/enclosing bbox đúng nghĩa.
+- [x] Resize giữ tỷ lệ, tuân cả max pixels/max side sau rounding, không giảm ảnh nguồn dùng crop.
+- [x] Giữ bbox normalized, bbox pixel, raw box và transforms giữa ba frame; crop không vượt ảnh và không mất dấu do đổi nhầm frame.
+- [x] EXIF/deskew/resize và ảnh cực dài có geometry test; ảnh xoay dùng polygon/enclosing bbox đúng nghĩa.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_ocr_geometry.py tests/test_preprocessing_geometry.py tests/test_preprocessing_quality.py tests/test_hunyuan_integration.py -q` với ảnh tổng hợp có dấu/mốc góc và tọa độ kỳ vọng.
 **Phụ thuộc:** T03. **File dự kiến:** `src/hunyuan_ocr/images.py` (mới), `src/hunyuan_ocr/runtime.py`, `src/hunyuan_ocr/adapter.py`, `src/hunyuan_ocr/artifacts.py`, `tests/test_ocr_geometry.py` (mới). **Cỡ:** M.
 
+**Evidence:** 84 focused tests pass; full checkpoint B 666 tests + 63 subtests pass (23.56s). Source polygon/bbox ánh xạ mọi góc, crop giữ ảnh chất lượng cao; raw/fixed/generation/repair lưu trong OCR page.
+
 ### Checkpoint B — Hunyuan và geometry
 
-- [ ] Raw fixture → strict/guarded parser → bbox/crop giữ text/LaTeX/order; ca escape mơ hồ bị từ chối.
-- [ ] Regression remote client/recording/preprocessing không đổi; lỗi parser có diagnostic rõ.
+- [x] Raw fixture → strict/guarded parser → bbox/crop giữ text/LaTeX/order; ca escape mơ hồ bị từ chối.
+- [x] Regression remote client/recording/preprocessing không đổi; lỗi parser có diagnostic rõ.
 
 ## T05 — Cô lập nhánh MFR legacy
 

@@ -18,6 +18,7 @@ from .artifacts import (
 )
 from .client import OCRClient
 from .errors import OCRError
+from .images import add_source_geometry
 
 
 def _now() -> str:
@@ -162,7 +163,11 @@ def _process_page(root, directory, entry, bundle, client, run_id):
             )
         payload = parse_response(response.body)
         result["raw_output"] = payload["raw_output"]
+        for key in ("fixed_output", "generation", "repair_events", "parser_mode"):
+            if key in payload:
+                result[key] = payload[key]
         lines = adapt_lines(payload, image.size, entry["page_id"])
+        add_source_geometry(lines, sidecar["normalized_to_source"])
         result["overlay"] = render_lines(root, directory, image, lines)
         result["lines"] = lines
         result["content_status"] = "detected" if lines else "no_content"

@@ -247,3 +247,11 @@ def test_new_policy_preserves_both_models_without_choosing_svtr():
 
 def test_new_policy_refuses_unknown_policy():
     with pytest.raises(ValueError):construct_document([page()],selection_policy='voting')
+
+
+def test_pipeline_metadata_is_optional_but_stage_timings_are_nonnegative():
+    document=construct_document([page()])
+    document['pipeline']={'timings':{'hunyuan':.2},'models':{},'artifacts':{'ephemeral':True}}
+    validate_document(document)
+    document['pipeline']['timings']['hunyuan']=-1
+    with pytest.raises(ValueError):validate_document(document)

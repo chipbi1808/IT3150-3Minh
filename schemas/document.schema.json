@@ -10,6 +10,16 @@
     "run_id": {"$ref": "definitions.schema.json#/$defs/id"},
     "module_version": {"type": "string"},
     "created_at": {"type": "string"},
+    "pipeline": {
+      "type": "object",
+      "properties": {
+        "timings": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0}},
+        "models": {"type": "object"},
+        "config_sha256": {"$ref": "definitions.schema.json#/$defs/hash"},
+        "artifacts": {"type": "object", "required": ["ephemeral"], "properties": {"ephemeral": {"type": "boolean"}, "root": {"type": ["string", "null"]}}}
+      },
+      "required": ["timings", "models", "artifacts"], "additionalProperties": false
+    },
     "source_manifests": {"type": "array", "items": {"type": "object"}},
     "policy": {
       "type": "object",

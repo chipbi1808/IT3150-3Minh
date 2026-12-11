@@ -1,2 +1,6 @@
-# Runtime dependencies for Python 3.10+.
+# Local preprocessing and remote OCR client; Python 3.10+.
 jsonschema==4.26.0
+numpy==1.26.4
+Pillow==11.3.0
+requests==2.32.5
+python-dotenv==1.2.1

@@ -2,6 +2,9 @@
 
 import json
 import math
+import os
+import tempfile
+from hashlib import sha256
 from pathlib import Path, PurePosixPath
 
 
@@ -48,7 +51,9 @@ def ensure_json_value(value, location="root"):
 
 def loads_json(text):
     value = json.loads(
-        text, object_pairs_hook=_unique_object, parse_constant=_reject_constant,
+        text,
+        object_pairs_hook=_unique_object,
+        parse_constant=_reject_constant,
     )
     ensure_json_value(value)
     return value
@@ -85,3 +90,44 @@ def resolve_path(root, value):
     if not path.is_relative_to(base):
         raise ValueError(f"Path escapes artifact root: {value!r}")
     return path
+
+
+def fingerprint(value: object) -> str:
+    ensure_json_value(value)
+    return sha256(
+        json.dumps(
+            value,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False,
+        ).encode()
+    ).hexdigest()
+
+
+def write_json_exclusive(path: Path, value: dict) -> str:
+    ensure_json_value(value)
+    content = (
+        json.dumps(value, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
+    ).encode("utf-8")
+    fd, temporary = tempfile.mkstemp(prefix=".json-", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        # Same-directory hard link publishes atomically and refuses any existing target.
+        os.link(temporary, path, follow_symlinks=False)
+    finally:
+        os.unlink(temporary)
+    return sha256(content).hexdigest()
+
+
+def output_path(root: Path, relative: str) -> Path:
+    """Output trees may not contain symlinks, even aliases within the artifact root."""
+    current = Path(root).resolve()
+    for part in relative_path(relative).parts:
+        current = current / part
+        if current.is_symlink():
+            raise ValueError("Output tree must not contain symlinks")
+    return resolve_path(root, relative)

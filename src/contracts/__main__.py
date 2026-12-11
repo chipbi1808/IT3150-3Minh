@@ -15,10 +15,15 @@ def main():
         validate_bundle(value)
     except (ValueError, OSError) as error:
         parser.exit(1, f"Invalid: {error}\n")
+    detection_count = (
+        f"{len(value['text_regions'])} detected text regions"
+        if "text_regions" in value
+        else "detection regions unavailable"
+    )
     print(
-        "Valid contract: schema_version 2, "
+        f"Valid contract: schema_version {value['schema_version']}, "
         f"{len(value['pages'])} pages, {len(value['formula_regions'])} formula regions, "
-        f"{len(value['text_lines'])} text lines; model accuracy and review authorization are not verified"
+        f"{len(value['text_lines'])} text lines; {detection_count}; model accuracy and review authorization are not verified"
     )
     return 0
 

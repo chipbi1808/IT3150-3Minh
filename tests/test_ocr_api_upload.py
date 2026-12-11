@@ -60,3 +60,10 @@ def test_request_body_is_bounded_before_multipart_spooling(api):
     response=client.post('/ocr',content=data,headers={'Content-Type':'multipart/form-data; boundary=xx',
                          'Authorization':'Bearer unit-test-key'})
     assert response.status_code==413
+
+
+def test_malformed_multipart_has_the_same_structured_error_envelope(api):
+    response=api[0].post('/ocr',content=b'broken multipart',headers={
+        'Content-Type':'multipart/form-data; boundary=xxx','Authorization':'Bearer unit-test-key'})
+    assert response.status_code==400
+    assert response.json()['error']['code']=='INVALID_REQUEST'

@@ -7,6 +7,7 @@ from fastapi import FastAPI, File, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from src.ocr_pipeline import OCRPipeline
 from src.ocr_pipeline.config import load_config
@@ -64,6 +65,11 @@ def create_app(config=None, *, pipeline_factory=OCRPipeline):
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request,error):
         return api_error('INVALID_REQUEST','Expected multipart image upload',400)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request,error):
+        code='INVALID_REQUEST' if error.status_code==400 else 'HTTP_ERROR'
+        return api_error(code,'Request could not be processed',error.status_code)
 
     @app.post('/ocr')
     async def ocr(image: UploadFile=File(...)):

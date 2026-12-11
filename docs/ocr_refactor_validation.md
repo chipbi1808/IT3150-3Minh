@@ -75,3 +75,7 @@ Bổ sung ma trận preprocessed_to_inference và inference_to_preprocessed theo
 ## Review follow-up T06
 
 RED tái hiện AttributeError với svtr=null trong policy mới; thêm guard dict để giữ nguyên Hunyuan khi không có countercheck object. 149 tests Construct/pipeline/MFR pass, không thay policy legacy.
+
+## Review follow-up T11
+
+RED tái hiện multipart malformed dùng envelope FastAPI mặc định khác error contract; thêm HTTPException handler trả cùng error/code/request_id, không lộ parser internals. 13 API tests pass.

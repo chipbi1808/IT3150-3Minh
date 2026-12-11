@@ -1,0 +1,258 @@
+{
+  "paddleocr_config": {
+    "Global": {
+      "use_gpu": true,
+      "epoch_num": 15,
+      "seed": 42,
+      "log_smooth_window": 20,
+      "print_batch_step": 100,
+      "save_model_dir": "/content/drive/MyDrive/SVTR_Project/svtr_viethtr_2stage_v1",
+      "save_epoch_step": 5,
+      "eval_batch_step": [
+        0,
+        1000
+      ],
+      "cal_metric_during_train": true,
+      "character_dict_path": "/tmp/viethtr_workspace/svtr_viethtr_2stage_v1/data/viethtr_dict.txt",
+      "max_text_length": 200,
+      "use_space_char": true,
+      "distributed": false,
+      "use_visualdl": false,
+      "use_amp": true,
+      "amp_level": "O1",
+      "early_stop_patience": 7
+    },
+    "Optimizer": {
+      "name": "AdamW",
+      "beta1": 0.9,
+      "beta2": 0.99,
+      "epsilon": 8e-08,
+      "weight_decay": 0.1,
+      "lr": {
+        "name": "Cosine",
+        "learning_rate": 0.001,
+        "warmup_epoch": 0
+      }
+    },
+    "Architecture": {
+      "model_type": "rec",
+      "algorithm": "SVTR",
+      "Transform": null,
+      "Backbone": {
+        "name": "SVTRNet",
+        "img_size": [
+          48,
+          800
+        ],
+        "out_char_num": 200,
+        "out_channels": 256,
+        "patch_merging": "Conv",
+        "embed_dim": [
+          128,
+          256,
+          384
+        ],
+        "depth": [
+          3,
+          6,
+          9
+        ],
+        "num_heads": [
+          4,
+          8,
+          12
+        ],
+        "mixer": [
+          "Local",
+          "Local",
+          "Local",
+          "Local",
+          "Local",
+          "Local",
+          "Local",
+          "Local",
+          "Global",
+          "Global",
+          "Global",
+          "Global",
+          "Global",
+          "Global",
+          "Global",
+          "Global",
+          "Global",
+          "Global"
+        ],
+        "local_mixer": [
+          [
+            7,
+            11
+          ],
+          [
+            7,
+            11
+          ],
+          [
+            7,
+            11
+          ]
+        ],
+        "last_stage": true,
+        "prenorm": false,
+        "drop_rate": 0.1
+      },
+      "Neck": {
+        "name": "SequenceEncoder",
+        "encoder_type": "reshape"
+      },
+      "Head": {
+        "name": "CTCHead"
+      }
+    },
+    "Loss": {
+      "name": "CTCLoss"
+    },
+    "PostProcess": {
+      "name": "CTCLabelDecode"
+    },
+    "Metric": {
+      "name": "RecMetric",
+      "main_indicator": "norm_edit_dis",
+      "ignore_space": false,
+      "is_filter": false
+    },
+    "Train": {
+      "dataset": {
+        "name": "SimpleDataSet",
+        "data_dir": "/tmp/viethtr_workspace/svtr_viethtr_2stage_v1/data",
+        "label_file_list": [
+          "/tmp/viethtr_workspace/svtr_viethtr_2stage_v1/data/train.txt"
+        ],
+        "transforms": [
+          {
+            "DecodeImage": {
+              "img_mode": "BGR",
+              "channel_first": false
+            }
+          },
+          {
+            "HandwritingAug": {
+              "aug_prob": 0.5
+            }
+          },
+          {
+            "CTCLabelEncode": null
+          },
+          {
+            "SVTRRecResizeImg": {
+              "image_shape": [
+                3,
+                48,
+                800
+              ],
+              "padding": true
+            }
+          },
+          {
+            "KeepKeys": {
+              "keep_keys": [
+                "image",
+                "label",
+                "length"
+              ]
+            }
+          }
+        ]
+      },
+      "loader": {
+        "shuffle": true,
+        "drop_last": true,
+        "batch_size_per_card": 16,
+        "num_workers": 2
+      }
+    },
+    "Eval": {
+      "dataset": {
+        "name": "SimpleDataSet",
+        "data_dir": "/tmp/viethtr_workspace/svtr_viethtr_2stage_v1/data",
+        "label_file_list": [
+          "/tmp/viethtr_workspace/svtr_viethtr_2stage_v1/data/validation.txt"
+        ],
+        "transforms": [
+          {
+            "DecodeImage": {
+              "img_mode": "BGR",
+              "channel_first": false
+            }
+          },
+          {
+            "CTCLabelEncode": null
+          },
+          {
+            "SVTRRecResizeImg": {
+              "image_shape": [
+                3,
+                48,
+                800
+              ],
+              "padding": true
+            }
+          },
+          {
+            "KeepKeys": {
+              "keep_keys": [
+                "image",
+                "label",
+                "length"
+              ]
+            }
+          }
+        ]
+      },
+      "loader": {
+        "shuffle": false,
+        "drop_last": false,
+        "batch_size_per_card": 32,
+        "num_workers": 2
+      }
+    }
+  },
+  "stages": [
+    {
+      "name": "stage1_init",
+      "epochs": 15,
+      "learning_rate": 0.001,
+      "warmup_epochs": 0,
+      "batch_size": 16,
+      "freeze_backbone": true
+    },
+    {
+      "name": "stage1_resume",
+      "epochs": 8,
+      "learning_rate": 0.000751,
+      "warmup_epochs": 0,
+      "batch_size": 16,
+      "freeze_backbone": true
+    },
+    {
+      "name": "stage2_main",
+      "epochs": 15,
+      "learning_rate": 5e-05,
+      "warmup_epochs": 2,
+      "batch_size": 8,
+      "freeze_backbone": false
+    },
+    {
+      "name": "stage2_extend",
+      "epochs": 20,
+      "learning_rate": 2e-05,
+      "warmup_epochs": 0,
+      "batch_size": 8,
+      "freeze_backbone": false
+    }
+  ],
+  "training_source_sha256": {
+    "tools/train.py": "631e0c7012719f902219d60c9f3bacfa3bb03727f923a477865ad33a7b5f85bc",
+    "tools/program.py": "6e929f88f080810e7e462693ea9148099ed53f23af395f87f6b5769ccc0e62d7",
+    "ppocr/data/imaug/handwriting_aug.py": "5536166c216bec64387801a27531ee623d8321fd8f395dec45b5f30208b41d94"
+  }
+}

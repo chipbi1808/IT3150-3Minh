@@ -1,0 +1,15 @@
+{
+  "timestamp": "20261109_174928",
+  "dataset_id": "5CD-AI/VietHTR-Line",
+  "revision": "797ce2933e5ef9a1732b36e361fa241cb65c2bab",
+  "checkpoint_sha256": "902a5e464373b97a56867baeaf9745b47ce54ed40d4744ba4efb65807cb70ac9",
+  "test_oov": [],
+  "total": 1000,
+  "accuracy": 0.368,
+  "macro_cer": 0.0384,
+  "micro_cer": 0.0346,
+  "macro_wer": 0.1297,
+  "micro_wer": 0.117,
+  "macro_ned": 0.038,
+  "one_minus_ned": 0.962
+}

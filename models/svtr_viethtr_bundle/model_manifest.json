@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "algorithm": "SVTR",
+  "model_id": "svtr_viethtr_2stage_v1",
+  "paddle_version": "3.0.0",
+  "paddleocr_commit": "a00f633cef33a8192f853fdaf8decf24ce2240b0",
+  "paddleocr_files": {
+    "ppocr/modeling/backbones/rec_svtrnet.py": "1fccefe856e55b8839856cea3e618fce3d2b8f2cf1b6efb033ba60b6269c8956",
+    "ppocr/modeling/necks/rnn.py": "788a50306577eb5a4e0c1bc1623523560bc709440c71787e553a42de358b2eb2",
+    "ppocr/modeling/heads/rec_ctc_head.py": "92beba15d6694095a52f4e8886ae1e73a74e218e6541e273b5f396c07d298116"
+  },
+  "input_shape": [
+    3,
+    48,
+    800
+  ],
+  "blank_id": 0,
+  "use_space_char": true,
+  "dictionary_entries": 401,
+  "num_classes": 403,
+  "space_ids": [
+    402
+  ],
+  "files": {
+    "weights": {
+      "path": "best_accuracy.pdparams",
+      "sha256": "902a5e464373b97a56867baeaf9745b47ce54ed40d4744ba4efb65807cb70ac9"
+    },
+    "dictionary": {
+      "path": "dictionary.txt",
+      "sha256": "fd1689e7ff2d0ecebca77153cb01b692282d610f268c1bb6111e206c94b21d1a"
+    },
+    "architecture": {
+      "path": "architecture.yml",
+      "sha256": "821fa405242d53f43947c026f638c0b325bf745beceefea31d647e980bdca06a"
+    }
+  },
+  "artifacts": {
+    "dataset_revision.json": "396c85431bdc34cda67fb928b2ff36cb0df44c6736cd0b589731a6fc05a5363a",
+    "initialization.json": "b60601bf6f3ae3f808e9283e50e9e033b5d32b205762808c33f8c20b0c53611c",
+    "preparation.json": "6711e118828f4b21c965b575736c76532df4e5c98565fe5df71c5a077d88eb2e",
+    "run_config.json": "61c0a5c672e5b0db5eb2f3100e98b1368e38e2b3819702198deb424819dbdc16",
+    "test_metrics.json": "df1b9939853e9fe93ac8f340dd7cbb734f2e5f0cfb94e8ec2c4f2f775fa643b6"
+  }
+}

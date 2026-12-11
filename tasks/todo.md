@@ -129,12 +129,14 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); đã được c
 **Mô tả:** Cung cấp `OCRPipeline(config).run(image)` dùng workspace riêng mỗi lần và các runner/manifest đã có; model instances tạo ở init và dùng lại.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Ảnh → preprocessing → local Hunyuan → classification → SVTR tùy chọn → Construct policy mới → document JSON hoạt động với fake model.
-- [ ] Hai lần run dùng cùng model instance; lỗi từng stage có code/raw/issues và timing, không gọi remote API, MFR hoặc LLM ngầm.
-- [ ] ID/order/provenance/mapping giữ ổn định xuyên stage; pipeline không import Colab hoặc cần Drive path.
+- [x] Ảnh → preprocessing → local Hunyuan → classification → SVTR tùy chọn → Construct policy mới → document JSON hoạt động với fake model.
+- [x] Hai lần run dùng cùng model instance; lỗi từng stage có code/raw/issues và timing, không gọi remote API, MFR hoặc LLM ngầm.
+- [x] ID/order/provenance/mapping giữ ổn định xuyên stage; pipeline không import Colab hoặc cần Drive path.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_ocr_pipeline.py tests/test_ocr_lifecycle.py -q`; kiểm counts loader/inference, text/formula/mixed, SVTR off, failure và no-content.
 **Phụ thuộc:** T06, T07. **File dự kiến:** `src/ocr_pipeline/__init__.py`, `src/ocr_pipeline/pipeline.py`, `src/ocr_pipeline/errors.py`, `tests/test_ocr_pipeline.py`, `tests/test_ocr_lifecycle.py` (mới). **Cỡ:** M.
+
+**Evidence:** T08a schema optional metadata: 87 Construct tests pass. T08b: 7 integration/lifecycle tests pass, dùng stage thật với fake models; Base/Base+SVTR giữ LaTeX/order/geometry, SVTR failure không mất document, raw Hunyuan error giữ diagnostic. Startup lỗi propagate.
 
 ## T09 — CLI và vòng đời artifacts
 

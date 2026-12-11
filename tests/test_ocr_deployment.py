@@ -57,3 +57,19 @@ def test_deployment_notebook_only_orchestrates_repository_code():
             assert not cell['outputs']
             for forbidden in ['def infer(', 'def parse(', 'model.generate(', 'FastAPI(', 'repair_latex_json(']:
                 assert forbidden not in source
+
+
+def test_notebook_installer_preserves_foundation_and_gates_server_on_smokes():
+    cells=json.loads(Path('notebooks/deploy_ocr_colab.ipynb').read_text())['cells']
+    sources=[''.join(c['source']) for c in cells]
+    installer=next(s for s in sources if 'scripts.colab_dependencies' in s)
+    assert 'PADDLE_VERSION' in installer and 'SVTR_DEVICE' in installer
+    assert "'--check'" in installer and 'runtime.json' in installer
+    assert 'requirements-ocr-server.txt' not in installer
+    assert not any('pip\', \'install' in s for s in sources)
+    verify_index=next(i for i,s in enumerate(sources) if 'src.svtr.verify' in s)
+    server_index=next(i for i,s in enumerate(sources) if 'subprocess.Popen' in s)
+    assert verify_index < server_index
+    assert "'--device'" in sources[verify_index]
+    assert 'smoke.returncode == 0' in sources[verify_index]
+    assert 'SMOKES_PASSED' in sources[server_index]

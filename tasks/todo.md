@@ -299,9 +299,11 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); đã được c
 
 - [x] C01: requirements-colab.txt độc lập; snapshot/constraints, dry-run, chặn thay thư viện nền, Paddle CPU/GPU loại trừ nhau; tests cho conflict và không mutation khi dry-run thất bại.
 - [x] C02: lựa chọn SVTR CPU/GPU ở runtime adapter; báo phiên bản thực, kiểm CUDA; giữ preprocessing/CTC/export contract; tensor parity theo thiết bị.
-- [ ] C03: notebook và README dùng luồng mới, pip check/import/CUDA/smoke trước server; regression local và commit chọn lọc, không push/merge.
+- [x] C03: notebook và README dùng luồng mới, pip check/import/CUDA/smoke trước server; regression local và commit chọn lọc, không push/merge.
 - [ ] Colab GPU: dependency install/import/CUDA và inference Hunyuan/SVTR trên runtime thật; chưa có evidence, không đánh dấu hoàn thành.
 
 C01 evidence: 11 focused installer tests pass; dry-run failure/replacement/cross-package conflict stop before mutation. Chưa chạy installer trên Colab; full dependency/CUDA/model checks vẫn pending.
 
 C02 evidence: 52 focused tests pass; real SVTR CPU/Paddle 3.0.0 retained export parity 3/3, max_abs=0. GPU/Paddle 3.3.0 parity chưa chạy; notebook phải gate bằng smoke thực.
+
+C03 evidence: full suite 723 tests + 63 subtests pass (46.92s), 1 existing TestClient/httpx deprecation warning; contract validator và notebook syntax/no-output pass. Requirements local không đổi. Trong venv tạm riêng: Python 3.13.1 + NumPy 2.5.5 + OpenCV 5.1.0.95 + Paddle CPU 3.3.0 + Requests 2.34.2 + Pillow 13.0.0 qua dry-run → install → pip check/import/matmul; SVTR retained export parity 3/3, max_abs=0, tolerance giữ nguyên. Không phải runtime Colab/Torch/Hunyuan GPU; GPU import/inference/VRAM vẫn pending.

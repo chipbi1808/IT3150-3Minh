@@ -6,14 +6,45 @@ Cấu hình chuẩn trích từ [`Hunyoan.ipynb`](notebooks/Hunyoan.ipynb), lu�
 
 ## Cài runtime OCR riêng
 
-Không cài đè Transformers 5.13.0 lên môi trường MFR legacy 4.52.3. Local/Colab cần GPU, weights Base và export SVTR hiện có (SVTR có thể tắt):
+Không cài đè Transformers 5.13.0 lên môi trường MFR legacy 4.52.3. Môi trường local/server cần GPU, weights Base và export SVTR hiện có (SVTR có thể tắt):
 
 ```bash
 python3 -m venv .venv-ocr
 .venv-ocr/bin/python -m pip install -r requirements-ocr-server.txt
 ```
 
-Cài PyTorch CUDA phù hợp GPU trước nếu cần; Colab giữ Torch CUDA đã có. Chỉnh `examples/ocr_server_config.json` hoặc tạo bản config riêng: `hunyuan.model_path`, `svtr.model_path`, `hunyuan.device`, `hunyuan.precision`, `ocr.use_svtr`. Weights không nằm trong Git. Chạy từ repository root; config relative model/artifact paths theo cwd.
+Cài PyTorch CUDA phù hợp GPU trước nếu cần. Các requirements ở trên chỉ dành cho môi trường local/server riêng; Colab dùng overlay độc lập bên dưới. Chỉnh `examples/ocr_server_config.json` hoặc tạo bản config riêng: `hunyuan.model_path`, `svtr.model_path`, `hunyuan.device`, `hunyuan.precision`, `ocr.use_svtr`. Weights không nằm trong Git. Chạy từ repository root; config relative model/artifact paths theo cwd.
+
+## Dependencies trên Colab
+
+Dùng [`deploy_ocr_colab.ipynb`](notebooks/deploy_ocr_colab.ipynb) trong **GPU runtime mới**. Nếu đã chạy installer cũ, ngắt kết nối và xóa runtime rồi tạo lại; restart kernel không khôi phục các package bị downgrade. Không cài `requirements-ocr-server.txt` vào Python hệ thống của Colab. `requirements.txt`, `requirements-svtr-cpu.txt` và requirements local được giữ nguyên.
+
+[`requirements-colab.txt`](requirements-colab.txt) độc lập, giữ `transformers==5.13.0` và không kéo các pin NumPy/Requests/OpenCV/Paddle của local. Installer [`scripts/colab_dependencies.py`](scripts/colab_dependencies.py) thực hiện:
+
+1. Ghi Python/platform và metadata packages trước cài; sinh constraints **đúng phiên bản đang có** của Torch, Torchvision, NumPy, Requests, Pillow, mọi OpenCV provider, Torchaudio/Triton và các NVIDIA libraries nếu có.
+2. Chạy `pip check` trước cài. Runtime đã hỏng sẽ dừng với diagnostics; không âm thầm sửa các package Colab khác.
+3. Chạy `pip install --dry-run --report` với constraints. Kiểm kế hoạch không đổi foundation, không thêm OpenCV provider khác, không trộn Paddle CPU/GPU và không phá requirements của các consumers đã cài.
+4. Chỉ cài thật sau khi plan hợp lệ, khóa các phiên bản đã resolve, rồi so phiên bản trước/sau và chạy `pip check` lần nữa. Không dùng `--no-deps`.
+5. Trong process mới: import các thư viện chính/Hunyuan class, kiểm Torch CUDA kernel, native BF16 và Paddle/NumPy CPU hoặc GPU kernel. Sau khi có weights: Hunyuan inference smoke và SVTR tensor parity trên thiết bị đã chọn phải đạt trước server. Formula separation cần xem tay; smoke/parity không phải benchmark accuracy.
+
+Chọn trước khi chạy cell dependencies:
+
+```python
+USE_SVTR = True       # False: chỉ Hunyuan, không cài Paddle
+SVTR_DEVICE = 'cpu'   # Hoặc 'gpu:0'; độc lập với hunyuan.device
+PADDLE_VERSION = '3.3.0'  # Candidate theo wheel matrix; chưa tự coi là verified
+PADDLE_INDEX = None   # CPU dùng PyPI
+# GPU: chọn explicit từ matrix chính thức, ví dụ nếu driver/wheel phù hợp:
+# PADDLE_INDEX = 'https://www.paddlepaddle.org.cn/packages/stable/cu126/'
+```
+
+Paddle `3.0.0` vẫn là provenance của export và runtime local đã kiểm, không có nghĩa nó tương thích mọi Python/NumPy/CUDA của Colab. Paddle docs hiện có candidate 3.3.0 với Python 3.9–3.13 và các CUDA wheel riêng. Resolver kiểm wheel/Python/dependency metadata dưới constraints; import và kernel smoke kiểm ABI/NumPy/CUDA thực tế; SVTR parity so với retained export bằng tolerance hiện có. Nếu bước nào lỗi, dừng, giữ diagnostics và chọn cấu hình runtime phù hợp; không tự hạ foundation hoặc nới tolerance.
+
+GPU chỉ cài `paddlepaddle-gpu`; CPU chỉ cài `paddlepaddle`. Nếu có distribution đối nghịch, tạo runtime mới, không cài chồng hai distribution cùng cung cấp module `paddle`. Không suy CUDA wheel từ dòng “CUDA Version” của `nvidia-smi` đơn thuần; đối chiếu driver, wheel và kernel smoke. Đổi CPU/GPU sau cài cũng nên dùng runtime mới.
+
+Evidence trong `/content/ocr-dependencies/`: `before.json`, `foundation-constraints.txt`, `dry-run.json`, `resolution-constraints.txt`, `installed.json`, `after.json`, `pip-check-before.txt`, `pip-check-after.txt`, `runtime.json`. Model smoke ở `/content/ocr-smoke.json` và `/content/ocr-svtr-smoke.json`; lưu kết quả cần thiết trước cell cleanup, không đưa ảnh/nội dung bài thi/secret vào Git. Colab GPU model validation vẫn pending đến khi có kết quả thật.
+
+Nguồn: [pip dry-run/report/constraints](https://pip.pypa.io/en/stable/cli/pip_install/), [Paddle Linux/Python/CUDA wheel matrix](https://www.paddlepaddle.org.cn/documentation/docs/en/install/pip/linux-pip_en.html). Đối chiếu local trong môi trường tạm đã đạt pip check/kernel/SVTR parity 3/3 với Python 3.13.1, NumPy 2.5.5 và Paddle CPU 3.3.0; đây chưa phải xác nhận Hunyuan/Paddle GPU trên Colab. Tài liệu nguồn không thay thế smoke trên runtime của bạn.
 
 ## Python và CLI
 

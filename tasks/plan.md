@@ -1,6 +1,6 @@
 # Kế hoạch refactor OCR Pipeline và triển khai Colab
 
-Ngày cập nhật: 11/12/2026. Trạng thái: **nền OCR đã commit; refactor chưa triển khai**.
+Ngày cập nhật: 11/12/2026. Trạng thái: **kiến trúc/phạm vi đã được chấp thuận; đang triển khai tuần tự**.
 Nguồn yêu cầu: bản “Refactor OCR Pipeline & Colab Deployment” đính kèm và review mới nhất của người dùng. Checklist: [todo.md](todo.md). Notebook chuẩn: [Hunyoan.ipynb](../notebooks/Hunyoan.ipynb).
 
 ## Mục tiêu và giới hạn
@@ -43,7 +43,7 @@ Nguồn chuẩn là `notebooks/Hunyoan.ipynb` do người dùng chỉ định. T
 | Transformers — cell 0 | **`transformers==5.13.0`** |
 | Processor — cell 3 | **`backend="pil"`**, `trust_remote_code=True`; không thay bằng `use_fast=False` |
 | Model — cell 3 | `tencent/HunyuanOCR`, `dtype=DTYPE`, `device_map="auto"`, `.eval()`; **không ép `attn_implementation`/SDPA** |
-| Precision — cell 3 | BF16 khi GPU hỗ trợ, nếu không FP16; ghi device/dtype thực tế |
+| Precision — cell 3 | BF16 chỉ khi GPU hỗ trợ native (`including_emulation=False`), nếu không FP16; cho phép ép FP16, ghi native/emulation/device/dtype thực tế |
 | Resize — cell 20 | **MAX_PIXELS=1048576**, **MAX_SIDE=1600**, không upscale, LANCZOS, kích thước `max(1, int(size * scale))` |
 | Generate — cell 7 | 4096 tokens, `do_sample=False`, `repetition_penalty=1.08`, **`use_cache=True`** |
 | Prompt — cell 21 | **Nguyên văn `INLINE_PROMPT_V2` tiếng Trung**, tách text và formula, kể cả inline formula |
@@ -93,9 +93,15 @@ Config JSON tập trung, ví dụ `examples/ocr_server_config.json`, gồm đầ
 
 Tách `requirements-ocr-server.txt` khỏi local và legacy MFR; pin Transformers `5.13.0` ngay theo baseline, kiểm Torch/processor/GPU/precision/Paddle cùng runtime và ghi version thực của các package còn lại. `pyngrok` chỉ dành notebook demo. Không hardcode Drive paths trong source.
 
+### Checkpoint A-GPU ngay sau T02
+
+Nếu có runtime Colab: load model thật, kiểm prompt chuẩn/hash, raw output, tách text/formula, precision native/emulation và peak VRAM trước khi tiếp tục. Nếu không có runtime thì ghi **pending**, không nhận test mock thay thế; tiếp tục các task local và kiểm lại ở T17. Hiện local Torch 2.7.1 CPU, chưa có runtime Colab kết nối.
+
 ## Parser strict và sửa escape có giới hạn
 
 Phân biệt raw model JSON array với envelope `{raw_output, lines, ...}` của backend Hunyuan cũ và document JSON API mới. Parser bỏ đúng code fence ngoài cùng, decode nghiêm ngặt, giữ array order làm reading order. Không sort theo tọa độ, bỏ row lỗi hoặc renumber phần còn lại.
+
+Ưu tiên lỗi output thực tế của HunyuanOCR và golden cases từ notebook; không phát triển parser LaTeX tổng quát.
 
 **Strict là mặc định.** JSON parse thành công chưa đủ: raw single-backslash `\frac`, `\beta`, `\text`, `\nu`, `\rho` có thể bị decode thành form-feed/backspace/tab/newline/carriage-return. Cần kiểm raw math strings và decoded text trước khi chấp nhận. Nếu có dấu hiệu escape làm đổi công thức mà không thể đối chiếu an toàn thì báo lỗi, giữ raw, không trả công thức hỏng như dữ liệu hợp lệ.
 
@@ -115,7 +121,7 @@ Phân biệt ba frame: ảnh gốc → ảnh preprocessing chất lượng cao �
 
 Giữ classification text/formula/mixed đã có, không thay bằng rule hai nhãn cuối notebook. Formula không chạy SVTR/MFR và giữ nguyên LaTeX. Mixed giữ Hunyuan và bypass SVTR trừ khi có geometry text riêng đủ an toàn; không suy bbox từ character offsets. Kiểm mẫu phân số, ma trận, hệ phương trình còn nguyên, không bị chia thành token/crop rời do đổi prompt/config.
 
-Giữ Document Construct V1 `pages[].lines[]`, `line_id`/`page_id`/reading order, bbox normalized/pixel, `hunyuan_content`, `svtr.text`, transforms/provenance/inventory/gaps/unresolved. Không đổi ID chuỗi thành số hoặc tạo mảng regions trùng dữ liệu chỉ để giống schema minh họa. SVTR skipped/disabled/formula/mixed có text null và skip reason.
+Giữ Document Construct V1 `pages[].lines[]`, `line_id`/`page_id`/reading order, bbox normalized/pixel, `hunyuan_content`, `svtr.text`, transforms/provenance/inventory/gaps/unresolved. Không đổi ID chuỗi thành số hoặc tạo mảng regions trùng dữ liệu chỉ để giống schema minh họa. SVTR skipped/disabled/formula/mixed có text null và skip reason. Nếu inference SVTR lỗi riêng một region, giữ nguyên Hunyuan, đặt SVTR text/confidence null, lưu diagnostic và tiếp tục tài liệu với warning; không biến lỗi model đối chứng thành document failed. Lỗi startup/config/weights phải fail rõ trước nhận request.
 
 Runner mới gọi tham số dự kiến `construct_document(..., selection_policy="preserve_predictions")`: Hunyuan là nội dung provisional, không chọn SVTR thắng hoặc tạo final/verified. Giữ default legacy của API/CLI Construct cũ; validator/schema nhận policy đã tạo artifact, artifact cũ thiếu policy theo legacy. Không sửa assertion legacy thành policy mới để che regression. Construct không thực hiện correction.
 

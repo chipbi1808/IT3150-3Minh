@@ -1,16 +1,16 @@
 # Checklist: OCR Pipeline và Colab
 
 Ngày lập: 11/12/2026. Thiết kế và phạm vi: [plan.md](plan.md).
-Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); refactor chưa triển khai. T13/T14 chuyển sang branch LLM riêng, không nằm trong checklist OCR. Nền hiện có đã được commit theo plan. Đường dẫn mới là đề xuất, đường dẫn cũ đã đối chiếu source. S = 1–2 file, M = 3–5 file; nếu phát sinh hơn 5 file thì tách task. Các lệnh dùng `.venv/bin/python` local; trên Colab thay bằng Python của runtime. Không cần chạy GPU cho unit tests.
+Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); đã được chấp thuận, đang triển khai tuần tự. T13/T14 chuyển sang branch LLM riêng, không nằm trong checklist OCR. Nền hiện có đã được commit theo plan. Đường dẫn mới là đề xuất, đường dẫn cũ đã đối chiếu source. S = 1–2 file, M = 3–5 file; nếu phát sinh hơn 5 file thì tách task. Các lệnh dùng `.venv/bin/python` local; trên Colab thay bằng Python của runtime. Không cần chạy GPU cho unit tests.
 
 ## T01 — Tạo branch từ nền đã commit
 
 **Mô tả:** Nền OCR đã được bảo toàn bằng 5 commit trên `vlm-pipeline` (xem plan). Khi bắt đầu refactor, kiểm lại Git và tạo `feature/ocr-pipeline-colab` từ HEAD mới nhất có cả notebook chuẩn/kế hoạch. Không commit lại toàn bộ working tree hoặc đưa thay đổi ngoài scope vào branch.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Branch feature xuất phát từ HEAD đã chứa đủ preprocessing/Hunyuan/classification/SVTR/Construct và notebook `Hunyoan.ipynb`; không quay về `4edea95`.
-- [ ] Ghi HEAD nền và inventory thay đổi còn lại; `.env`, weights, data/outputs và notebook outputs nhạy cảm không vào index.
-- [ ] Code nền không đổi hành vi, snapshot/commit khôi phục được; không push/merge/xóa branch hoặc làm mất thay đổi ngoài scope.
+- [x] Branch feature xuất phát từ HEAD đã chứa đủ preprocessing/Hunyuan/classification/SVTR/Construct và notebook `Hunyoan.ipynb`; không quay về `4edea95`.
+- [x] Ghi HEAD nền và inventory thay đổi còn lại; `.env`, weights, data/outputs và notebook outputs nhạy cảm không vào index.
+- [x] Code nền không đổi hành vi, snapshot/commit khôi phục được; không push/merge/xóa branch hoặc làm mất thay đổi ngoài scope.
 
 **Kiểm chứng:** `git status --short --branch`, `git log`, `git diff --check`; đối chiếu 5 commit bảo toàn và commit notebook/plan. Baseline local đã chạy: 625 tests + 63 subtests pass; chỉ chạy lại suite nếu source/nền thay đổi.
 **Phụ thuộc:** Không. **File dự kiến:** `docs/ocr_refactor_validation.md` (mới, ghi branch/revision/evidence). **Cỡ:** S.
@@ -21,7 +21,7 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); refactor chưa 
 
 **Tiêu chí nghiệm thu:**
 - [ ] Pin `transformers==5.13.0`, processor `backend="pil"`, default attention không ép SDPA, Base không LoRA; giữ nguyên `INLINE_PROMPT_V2` và hash/revision.
-- [ ] MAX_PIXELS=1048576, MAX_SIDE=1600, MAX_NEW_TOKENS=4096, sampling tắt, penalty 1.08, cache bật; precision theo capability, model path/device độc lập và SVTR toggle. Không có correction config.
+- [ ] MAX_PIXELS=1048576, MAX_SIDE=1600, MAX_NEW_TOKENS=4096, sampling tắt, penalty 1.08, cache bật; precision chỉ BF16 native (loại emulation), cho phép FP16 tường minh/T4, model path/device độc lập và SVTR toggle. Không có correction config.
 - [ ] Loader injection/generation metadata/describe có test, init không tải prompt động; runtime lỗi không tự đổi baseline. Ghi matrix packages/GPU đã kiểm hoặc chưa kiểm.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_hunyuan_runtime.py -q`; so prompt/config với cell 0/3/7/20/21 của Hunyoan (0-based), test exact loader kwargs và không ép attention. Nếu có GPU, smoke một generation, ghi dtype/device/VRAM; mock không thay evidence thật.
@@ -32,9 +32,17 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); refactor chưa 
 - [ ] Branch/snapshot/source clone được xác định; không mất thay đổi cũ.
 - [ ] Config/loader khớp Hunyoan chuẩn, có test; tương thích GPU là evidence thực hoặc ghi pending rõ ràng.
 
+### Checkpoint A-GPU — Ngay sau T02
+
+**Pending:** local chỉ có Torch CPU, chưa có runtime Colab kết nối.
+
+- [ ] Load model thật và xác nhận prompt chuẩn/hash.
+- [ ] Kiểm raw output, tách formula/text, native BF16 so với emulation/FP16 và peak VRAM.
+- [ ] Lưu evidence thật hoặc tiếp tục giữ pending; không tự thay baseline thiếu đối chiếu.
+
 ## T03 — Parser strict và guarded LaTeX repair
 
-**Mô tả:** Tách parser raw JSON array khỏi envelope adapter. Lấy `repair_latex_json` notebook chuẩn làm candidate để kiểm thử có giới hạn; strict là mặc định, guarded opt-in.
+**Mô tả:** Tách parser raw JSON array khỏi envelope adapter. Lấy `repair_latex_json` notebook chuẩn làm candidate để kiểm thử có giới hạn; strict là mặc định, guarded opt-in. Ưu tiên lỗi thực tế HunyuanOCR, không xây parser LaTeX tổng quát.
 
 **Tiêu chí nghiệm thu:**
 - [ ] Code fences/JSON/schema/bbox/order được kiểm nghiêm; kiểm raw math và decoded để bắt cả `\frac`/`\beta`/`\text` bị JSON decode thành ký tự điều khiển. Không bỏ row lỗi/renumber hoặc tự nhận output cắt token là thành công.
@@ -97,7 +105,7 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); refactor chưa 
 **Tiêu chí nghiệm thu:**
 - [ ] Text có crop hợp lệ chạy SVTR; formula/mixed bypass, text prediction null kèm skip reason; không đoán crop text trong mixed từ character offsets.
 - [ ] `use_svtr=false` không import/load Paddle/weights; bật mặc định dùng CPU, device không được hỗ trợ báo rõ trước nhận request.
-- [ ] Giữ bundle checksum, preprocessing chống méo dòng dài và cả prediction Hunyuan/SVTR; không có voting/fusion.
+- [ ] Giữ bundle checksum/padding và cả prediction; region SVTR lỗi thì text/confidence null, diagnostic riêng, giữ Hunyuan và tiếp tục document với warning. Startup/config/weights lỗi vẫn fail rõ; không voting/fusion.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_svtr_pipeline.py tests/test_svtr_preprocessing.py tests/test_svtr_bundle.py tests/test_svtr_enrichment.py -q`, dùng fake recognizer đếm call/device.
 **Phụ thuộc:** T04. **File dự kiến:** `src/svtr/model.py`, `src/svtr/pipeline.py`, `tests/test_svtr_pipeline.py`, `tests/test_svtr_bundle.py`. **Cỡ:** M.
@@ -240,7 +248,7 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); refactor chưa 
 ### Checkpoint cuối
 
 - [ ] Tất cả yêu cầu trong plan/spec được đối chiếu với evidence; gap được nêu cụ thể.
-- [ ] Plan được người dùng xem trước khi bắt đầu implementation; lượt lập kế hoạch chưa phải phê duyệt triển khai.
+- [x] Người dùng đã chấp thuận kiến trúc/phạm vi và yêu cầu bắt đầu triển khai.
 - [ ] Không có task vượt 5 file mà chưa tách; không skip/xóa test hoặc giảm schema checks để vượt checkpoint.
 
 ## Backlog ngoài branch OCR

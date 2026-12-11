@@ -1,0 +1,13 @@
+# OCR refactor — evidence
+
+Ngày: 11/12/2026. Branch: `feature/ocr-pipeline-colab`, nền `c3ac6e6`.
+
+## T01
+
+Đã tạo branch từ HEAD có đủ 5 commit source và notebook chuẩn. Baseline đã kiểm: 625 tests + 63 subtests pass; Git archive nền cũng pass.
+
+Thay đổi ngoài scope giữ nguyên: xóa `ke_hoach.pdf`, `.codex/`, hai notebook tạo dữ liệu untracked. Không đưa chúng vào commit. `.env`, weights, data và runtime outputs bị ignore. Không push/merge.
+
+## Checkpoint A-GPU / T17
+
+Pending: local Torch 2.7.1+cpu, Transformers 4.52.3 phục vụ legacy MFR; chưa có runtime Colab kết nối. Không thay môi trường legacy bằng Transformers 5.13.0. OCR server dùng dependencies/môi trường riêng. Chưa chạy load/generate/precision/VRAM hoặc formula separation trên GPU trong lượt này.

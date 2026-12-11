@@ -1,6 +1,7 @@
 """One worker, one reusable OCR pipeline. No inference logic lives here."""
 from contextlib import asynccontextmanager
 import os
+from threading import Lock
 
 from fastapi import FastAPI, File, UploadFile, Request
 from fastapi.exceptions import RequestValidationError
@@ -11,6 +12,10 @@ from src.ocr_pipeline import OCRPipeline
 from src.ocr_pipeline.config import load_config
 from src.ocr_pipeline.errors import PipelineError
 from .uploads import UploadLimitMiddleware, UploadError, validate_image, api_error
+
+
+class OCRBusy(RuntimeError):
+    pass
 
 
 def create_app(config=None, *, pipeline_factory=OCRPipeline):
@@ -35,6 +40,17 @@ def create_app(config=None, *, pipeline_factory=OCRPipeline):
     app=FastAPI(title='OCR demo',lifespan=lifespan)
     app.state.pipeline=None
     app.state.config=configuration
+    app.state.inference_lock=Lock()
+
+    def execute(data):
+        # Acquire/release in the worker, so caller cancellation cannot release a
+        # GPU slot while the underlying synchronous model is still running.
+        if not app.state.inference_lock.acquire(blocking=False):
+            raise OCRBusy()
+        try:
+            return app.state.pipeline.run(data)
+        finally:
+            app.state.inference_lock.release()
 
     app.add_middleware(UploadLimitMiddleware,state=app.state,limit=configuration['server']['max_bytes'])
 
@@ -54,9 +70,11 @@ def create_app(config=None, *, pipeline_factory=OCRPipeline):
         try:
             data=await image.read(configuration['server']['max_bytes']+1)
             validate_image(data,image.content_type,configuration['server'])
-            return await run_in_threadpool(app.state.pipeline.run,data)
+            return await run_in_threadpool(execute,data)
         except UploadError as error:
             return api_error(error.code,str(error),error.status)
+        except OCRBusy:
+            return api_error("OCR_BUSY","OCR is processing another image",429)
         except PipelineError as error:
             return api_error(error.code,str(error),502,error.diagnostics)
         except Exception:

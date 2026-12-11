@@ -192,17 +192,19 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); đã được c
 **Mô tả:** Một lock dùng chung trong một server worker, giữ model load-once; xử lý lỗi/busy rõ ràng. Không thêm executor/scheduler, queue hữu hạn, queue deadline, execution timeout hoặc degraded state machine.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Blocking fake model chứng minh chỉ một inference dùng model tại một thời điểm; request khác có thể bị từ chối busy 429 ngay, không có hàng chờ riêng.
-- [ ] Lock và workspace được nhả/dọn trong finally sau khi inference thực sự kết thúc, kể cả caller ngắt/chạm timeout; không mở GPU slot sớm.
-- [ ] Lỗi model có response rõ và không retry ngầm; docs nêu one worker, client timeout và restart runtime khi OOM/treo. Health chỉ readiness/device theo T10, không thêm quản lý trạng thái nâng cao.
+- [x] Blocking fake model chứng minh chỉ một inference dùng model tại một thời điểm; request khác có thể bị từ chối busy 429 ngay, không có hàng chờ riêng.
+- [x] Lock và workspace được nhả/dọn trong finally sau khi inference thực sự kết thúc, kể cả caller ngắt/chạm timeout; không mở GPU slot sớm.
+- [x] Lỗi model có response rõ và không retry ngầm; docs nêu one worker, client timeout và restart runtime khi OOM/treo. Health chỉ readiness/device theo T10, không thêm quản lý trạng thái nâng cao.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_ocr_api_serialization.py tests/test_ocr_lifecycle.py -q`; dùng synchronization events, test busy/failure rồi request kế tiếp và slot còn giữ khi job vẫn chạy. Không sleep dài hoặc xây deadline scheduler để phục vụ test.
 **Phụ thuộc:** T11. **File dự kiến:** `src/ocr_server/app.py`, `tests/test_ocr_api_serialization.py` (mới), `tests/test_ocr_lifecycle.py`. **Cỡ:** M.
 
+**Evidence:** 15 API/lifecycle tests pass, full checkpoint E: 694 tests + 63 subtests (26.09s). Busy trả 429, lock giữ trong worker sau caller timeout và chỉ nhả khi inference xong; error recovery pass. Không queue/deadline scheduler. Còn một warning deprecation TestClient/httpx.
+
 ### Checkpoint E — API local
 
-- [ ] Health/upload/auth/limits/serialization/lifecycle pass với mock; API demo không lặp logic OCR.
-- [ ] Lock/finally giữ slot theo công việc đến lúc model dừng; không log nội dung/secret, không xây timeout scheduler.
+- [x] Health/upload/auth/limits/serialization/lifecycle pass với mock; API demo không lặp logic OCR.
+- [x] Lock/finally giữ slot theo công việc đến lúc model dừng; không log nội dung/secret, không xây timeout scheduler.
 
 ## T15 — Hai preset Base và Base + SVTR
 

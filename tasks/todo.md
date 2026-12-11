@@ -294,3 +294,12 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); đã được c
 - **T13 cũ — Interface/schema LLM Correction:** chuyển sang branch đề xuất `feature/llm-correction-local`, lập kế hoạch riêng sau khi contract OCR ổn định. Không còn task/acceptance gate trong branch này.
 - **T14 cũ — Validation/review LLM:** cùng branch LLM; giữ ràng buộc không đổi originals/ID/order/LaTeX và output ba trường của yêu cầu gốc làm đầu vào cho kế hoạch sau.
 - **API nâng cao:** hàng chờ hữu hạn, queue/execution deadlines, supervisor, degraded-health và quản lý disconnect nâng cao chỉ xem xét sau demo. Demo vẫn phải giữ lock đến khi inference thật sự kết thúc.
+
+## Follow-up — Dependencies Colab (theo lỗi runtime thực tế)
+
+- [x] C01: requirements-colab.txt độc lập; snapshot/constraints, dry-run, chặn thay thư viện nền, Paddle CPU/GPU loại trừ nhau; tests cho conflict và không mutation khi dry-run thất bại.
+- [ ] C02: lựa chọn SVTR CPU/GPU ở runtime adapter; báo phiên bản thực, kiểm CUDA; giữ preprocessing/CTC/export contract; tensor parity theo thiết bị.
+- [ ] C03: notebook và README dùng luồng mới, pip check/import/CUDA/smoke trước server; regression local và commit chọn lọc, không push/merge.
+- [ ] Colab GPU: dependency install/import/CUDA và inference Hunyuan/SVTR trên runtime thật; chưa có evidence, không đánh dấu hoàn thành.
+
+C01 evidence: 11 focused installer tests pass; dry-run failure/replacement/cross-package conflict stop before mutation. Chưa chạy installer trên Colab; full dependency/CUDA/model checks vẫn pending.

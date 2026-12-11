@@ -12,7 +12,6 @@ from src.contracts.io import output_path, write_json_exclusive
 from . import __version__
 from .assembly import construct_document, refresh_summary
 from .inputs import load_inputs
-from .mfr import load_mfr, merge_mfr
 from .resolver import DEFAULT_REVIEW_THRESHOLD, check_threshold
 from .validation import validate_document
 
@@ -41,6 +40,7 @@ def run_construct(manifest_path, artifact_root, run_id, *, svtr_review_threshold
     primary, data, source_path, pages, inventory, provenance, issues = load_inputs(root, manifest_path)
     mfr_source = None
     if mfr_manifest is not None:
+        from .mfr import load_mfr, merge_mfr
         mfr, mfr_data, mfr_path, classification = load_mfr(root, mfr_manifest, primary, provenance)
         provenance.append({"stage": "mfr", "run_id": mfr["run_id"], "path": mfr_path,
                            "sha256": sha256(mfr_data).hexdigest()})

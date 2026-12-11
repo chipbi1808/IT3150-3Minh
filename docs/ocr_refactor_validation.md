@@ -23,3 +23,7 @@ RED trước implementation; 12 focused tests pass, full checkpoint A: 637 tests
 ## T04
 
 84 focused tests pass; full checkpoint B 666 tests + 63 subtests pass (23.56s). Source polygon/bbox ánh xạ mọi góc, crop giữ ảnh chất lượng cao; raw/fixed/generation/repair lưu trong OCR page.
+
+## T05
+
+RED import guard xác nhận MFR bị import mặc định; chuyển import vào nhánh mfr_manifest. 17 tests optional/MFR legacy pass.

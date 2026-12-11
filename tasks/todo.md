@@ -80,12 +80,14 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); đã được c
 **Mô tả:** Chỉ import/chạy helper MFR khi caller legacy truyền `mfr_manifest`; giữ nguyên implementation, CLI và test benchmark cũ.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Import và chạy Construct không MFR thành công khi runtime MFR không có; default path không gọi hoặc import nhánh MFR.
-- [ ] Caller legacy với manifest MFR vẫn ghép đúng provenance và prediction.
-- [ ] Không xóa MFR/MFD/DB++ code/schema để làm test pass.
+- [x] Import và chạy Construct không MFR thành công khi runtime MFR không có; default path không gọi hoặc import nhánh MFR.
+- [x] Caller legacy với manifest MFR vẫn ghép đúng provenance và prediction.
+- [x] Không xóa MFR/MFD/DB++ code/schema để làm test pass.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_document_construct_mfr.py tests/test_document_construct_optional.py -q`; import guard trong subprocess kiểm nhánh mặc định.
 **Phụ thuộc:** T01. **File dự kiến:** `src/document_construct/pipeline.py`, `tests/test_document_construct_optional.py` (mới). **Cỡ:** S.
+
+**Evidence:** RED import guard xác nhận MFR bị import mặc định; chuyển import vào nhánh mfr_manifest. 17 tests optional/MFR legacy pass.
 
 ## T06 — Construct giữ hai prediction theo policy mới
 

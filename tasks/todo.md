@@ -251,7 +251,9 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); đã được c
 ### Checkpoint F — Presets và Colab
 
 - [ ] Hai preset không phụ thuộc LLM; runtime mới chạy source Git/Bundle, không cần OCR logic trong notebook triển khai.
-- [ ] Model thật có evidence hoặc được ghi rõ chưa xác minh; mục chưa chạy vẫn unchecked.
+- [x] Model thật được ghi rõ chưa xác minh; T17/A-GPU giữ pending, không nhận mock thay evidence.
+
+**Partial:** presets/source syntax/HTTP local đã kiểm; clone/start/tunnel/model Hunyuan trên Colab chưa có runtime để chạy.
 
 ## T18 — Hướng dẫn và kiến trúc cuối
 
@@ -272,18 +274,20 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); đã được c
 **Mô tả:** Chạy checks cuối, rà phạm vi/secret/weights và lập báo cáo 10 mục theo yêu cầu. Chỉ commit phần liên quan sau khi checks có kết quả, giữ nguyên thay đổi ngoài scope.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Full suite, canonical contract validator, CLI/API smoke có kết quả thực; test mới mock không cần GPU/download, regression legacy còn nguyên.
-- [ ] Báo đủ branch, trước/sau, files, contract, quyết định, test, CLI/API/Colab, hạn chế; task chưa kiểm thực tế không đánh dấu xong.
-- [ ] Diff không có secrets/weights/notebook outputs nhạy cảm hoặc thay đổi ngoài scope; commit chọn lọc, không push/merge/xóa branch.
+- [x] Full suite, canonical contract validator, CLI/API smoke có kết quả thực; test mới mock không cần GPU/download, regression legacy còn nguyên.
+- [x] Báo đủ branch, trước/sau, files, contract, quyết định, test, CLI/API/Colab, hạn chế; task chưa kiểm thực tế không đánh dấu xong.
+- [x] Diff không có secrets/weights/notebook outputs nhạy cảm hoặc thay đổi ngoài scope; commit chọn lọc, không push/merge/xóa branch.
 
 **Kiểm chứng:** `OMP_NUM_THREADS=1 .venv/bin/python -m pytest tests/ -q`; `.venv/bin/python -m src.contracts examples/pipeline_scenarios.json`; `git diff --check`; xem `git diff` và `git diff --cached`, notebook source/output trước commit. Tổng hợp evidence T17, không giả lập lại số đo.
 **Phụ thuộc:** T18. **File dự kiến:** `docs/ocr_refactor_validation.md` và cập nhật trạng thái `tasks/todo.md`. **Cỡ:** S.
 
+**Evidence:** Final full suite: 704 tests + 63 subtests pass (29.38s), 1 TestClient/httpx warning. Canonical validator, pip check, source/notebook compile, scoped Ruff F/E9 pass. Uvicorn TCP + CLI replay pass; native BF16 mutation caught; real SVTR CPU 3/3 tensor parity pass. T17/A-GPU pending rõ ràng. Report đủ 10 mục và file inventory; không push/merge.
+
 ### Checkpoint cuối
 
-- [ ] Tất cả yêu cầu trong plan/spec được đối chiếu với evidence; gap được nêu cụ thể.
+- [x] Tất cả yêu cầu trong plan/spec được đối chiếu với evidence; gap được nêu cụ thể.
 - [x] Người dùng đã chấp thuận kiến trúc/phạm vi và yêu cầu bắt đầu triển khai.
-- [ ] Không có task vượt 5 file mà chưa tách; không skip/xóa test hoặc giảm schema checks để vượt checkpoint.
+- [x] Không có task vượt 5 file mà chưa tách; không skip/xóa test hoặc giảm schema checks để vượt checkpoint.
 
 ## Backlog ngoài branch OCR
 

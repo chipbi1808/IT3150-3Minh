@@ -61,14 +61,15 @@ def validate_plan(packages, plan, svtr):
         raise ValueError('Planned environment has dependency conflicts:\n' + '\n'.join(conflicts))
 
 
-def pip_check(output, label):
+def pip_check(output, label, *, required=True):
     result = subprocess.run([sys.executable, '-m', 'pip', 'check'], capture_output=True, text=True)
     message = result.stdout + result.stderr
     (output / f'pip-check-{label}.txt').write_text(message)
     print(message, end='')
-    if result.returncode:
+    if result.returncode and required:
         raise RuntimeError(f'pip check failed ({label}); see {output}. '
                            'Start a fresh runtime if an earlier install changed its foundation.')
+    return result.returncode
 
 
 def install_dependencies(requirements, output, *, svtr='off', paddle_version='3.3.0', paddle_index=None):
@@ -90,7 +91,12 @@ def install_dependencies(requirements, output, *, svtr='off', paddle_version='3.
                                                 'packages': packages}, indent=2))
     constraints = output/'foundation-constraints.txt'
     constraints.write_text(''.join(f'{n}=={v["version"]}\n' for n, v in sorted(protected(packages).items())))
-    pip_check(output, 'before')
+    # Stock Colab can have a missing IPython dependency (Jedi). Preserve the
+    # evidence and let the dry-run prove the ENTIRE prospective environment is
+    # valid; validate_plan still rejects every unresolved conflict before install.
+    if pip_check(output, 'before', required=False):
+        print('Baseline conflicts recorded. The dry-run must resolve all conflicts '
+              'without replacing the protected foundation before installation.')
     command = [sys.executable, '-m', 'pip', 'install', '--only-binary=:all:',
                '-r', str(requirements), '-c', str(constraints)]
     if svtr != 'off':

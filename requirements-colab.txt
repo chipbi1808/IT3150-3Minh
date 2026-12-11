@@ -5,6 +5,8 @@ torchvision
 numpy
 requests
 Pillow
+# Stock Colab IPython may lack its declared Jedi dependency.
+jedi>=0.16
 transformers==5.13.0
 accelerate>=1.0,<2
 jsonschema==4.26.0

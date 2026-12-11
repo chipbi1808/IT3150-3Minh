@@ -22,7 +22,7 @@ Dùng [`deploy_ocr_colab.ipynb`](notebooks/deploy_ocr_colab.ipynb) trong **GPU r
 [`requirements-colab.txt`](requirements-colab.txt) độc lập, giữ `transformers==5.13.0` và không kéo các pin NumPy/Requests/OpenCV/Paddle của local. Installer [`scripts/colab_dependencies.py`](scripts/colab_dependencies.py) thực hiện:
 
 1. Ghi Python/platform và metadata packages trước cài; sinh constraints **đúng phiên bản đang có** của Torch, Torchvision, NumPy, Requests, Pillow, mọi OpenCV provider, Torchaudio/Triton và các NVIDIA libraries nếu có.
-2. Chạy `pip check` trước cài. Runtime đã hỏng sẽ dừng với diagnostics; không âm thầm sửa các package Colab khác.
+2. Ghi kết quả `pip check` trước cài, kể cả lỗi có sẵn như IPython thiếu Jedi. Overlay khai báo Jedi; dry-run phải giải quyết toàn bộ conflicts trước khi cài thật. Conflicts còn lại hoặc cần đổi foundation sẽ chặn cài; `pip check` sau cài bắt buộc đạt.
 3. Chạy `pip install --dry-run --report` với constraints. Kiểm kế hoạch không đổi foundation, không thêm OpenCV provider khác, không trộn Paddle CPU/GPU và không phá requirements của các consumers đã cài.
 4. Chỉ cài thật sau khi plan hợp lệ, khóa các phiên bản đã resolve, rồi so phiên bản trước/sau và chạy `pip check` lần nữa. Không dùng `--no-deps`.
 5. Trong process mới: import các thư viện chính/Hunyuan class, kiểm Torch CUDA kernel, native BF16 và Paddle/NumPy CPU hoặc GPU kernel. Sau khi có weights: Hunyuan inference smoke và SVTR tensor parity trên thiết bị đã chọn phải đạt trước server. Formula separation cần xem tay; smoke/parity không phải benchmark accuracy.

@@ -307,3 +307,11 @@ C01 evidence: 11 focused installer tests pass; dry-run failure/replacement/cross
 C02 evidence: 52 focused tests pass; real SVTR CPU/Paddle 3.0.0 retained export parity 3/3, max_abs=0. GPU/Paddle 3.3.0 parity chưa chạy; notebook phải gate bằng smoke thực.
 
 C03 evidence: full suite 723 tests + 63 subtests pass (46.92s), 1 existing TestClient/httpx deprecation warning; contract validator và notebook syntax/no-output pass. Requirements local không đổi. Trong venv tạm riêng: Python 3.13.1 + NumPy 2.5.5 + OpenCV 5.1.0.95 + Paddle CPU 3.3.0 + Requests 2.34.2 + Pillow 13.0.0 qua dry-run → install → pip check/import/matmul; SVTR retained export parity 3/3, max_abs=0, tolerance giữ nguyên. Không phải runtime Colab/Torch/Hunyuan GPU; GPU import/inference/VRAM vẫn pending.
+
+## Follow-up — Colab thiếu Jedi trước cài
+
+- [x] C04: thêm Jedi vào overlay Colab; ghi lỗi baseline, chỉ cho cài nếu toàn bộ prospective plan hợp lệ; giữ constraints foundation và pip check sau cài bắt buộc. Test tái hiện thiếu Jedi trước sửa, không cho unresolved conflict đi qua; requirements local giữ nguyên.
+
+Evidence runtime từ người dùng: chỉ IPython 7.34.0 thiếu Jedi; chưa có dry-run hoặc installed.json, nên installer chưa thay đổi packages. GPU smoke vẫn pending.
+
+C04 evidence: thiếu Jedi được tái hiện bằng 2 failing tests trước sửa; sau sửa 20 focused tests và full suite 726 tests + 63 subtests pass (44.79s, warning TestClient/httpx có sẵn). Dry-run thật trên Python 3.13.1 chỉ đề xuất Jedi 0.20.2 và Parso 0.8.8. Requirements local không đổi; Colab/model GPU smoke vẫn pending.

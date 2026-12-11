@@ -19,7 +19,7 @@ def candidate(name, version, requires=()):
     return {'metadata': {'name': name, 'version': version, 'requires_dist': list(requires)}}
 
 
-def harness(monkeypatch, plan, *, dry_fails=False, installed=None):
+def harness(monkeypatch, plan, *, dry_fails=False, installed=None, before_check=0, after_check=0):
     calls = []
     monkeypatch.setattr(deps, 'installed_packages', lambda: installed or foundation())
     def run(command, **kwargs):
@@ -28,6 +28,10 @@ def harness(monkeypatch, plan, *, dry_fails=False, installed=None):
             if dry_fails:
                 raise subprocess.CalledProcessError(1, command)
             Path(command[command.index('--report')+1]).write_text(json.dumps({'install': plan}))
+        if command[-2:] == ['pip', 'check']:
+            previous = sum(c[-2:] == ['pip', 'check'] for c in calls)
+            code = before_check if previous == 1 else after_check
+            return SimpleNamespace(returncode=code, stdout='ipython requires jedi, which is not installed.\n' if code else '', stderr='')
         return SimpleNamespace(returncode=0, stdout='', stderr='')
     monkeypatch.setattr(deps.subprocess, 'run', run)
     return calls
@@ -99,3 +103,34 @@ def test_gpu_requires_explicit_official_cuda_index(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match='CUDA index'):
         deps.install_dependencies(Path('requirements-colab.txt'), tmp_path, svtr='gpu')
     assert not any('install' in c for c in calls)
+
+
+def test_missing_jedi_can_be_resolved_by_reviewed_plan_before_install(tmp_path, monkeypatch):
+    packages = foundation()
+    packages['ipython'] = {'version':'7.34.0', 'requires':['jedi>=0.16']}
+    plan = [candidate('jedi','0.19.2',['parso>=0.8.4']), candidate('parso','0.8.4')]
+    calls = harness(monkeypatch, plan, installed=packages, before_check=1)
+    deps.install_dependencies(Path('requirements-colab.txt'), tmp_path)
+    assert 'requires jedi' in (tmp_path/'pip-check-before.txt').read_text()
+    installs = [c for c in calls if 'install' in c]
+    assert len(installs)==2 and '--dry-run' in installs[0] and '--dry-run' not in installs[1]
+    source = Path('requirements-colab.txt').read_text()
+    assert any(line.startswith('jedi') for line in source.splitlines())
+
+
+def test_unresolved_initial_conflict_still_blocks_mutation(tmp_path, monkeypatch):
+    packages = foundation()
+    packages['ipython'] = {'version':'7.34.0', 'requires':['jedi>=0.16']}
+    calls = harness(monkeypatch, [], installed=packages, before_check=1)
+    with pytest.raises(ValueError, match='ipython requires jedi'):
+        deps.install_dependencies(Path('requirements-colab.txt'), tmp_path)
+    assert any('--dry-run' in c for c in calls)
+    assert not any('install' in c and '--dry-run' not in c for c in calls)
+
+
+def test_post_install_pip_check_remains_mandatory(tmp_path, monkeypatch):
+    calls = harness(monkeypatch, [], after_check=1)
+    with pytest.raises(RuntimeError, match=r'pip check failed \(after\)'):
+        deps.install_dependencies(Path('requirements-colab.txt'), tmp_path)
+    assert (tmp_path/'pip-check-after.txt').exists()
+    assert len([c for c in calls if c[-2:]==['pip','check']])==2

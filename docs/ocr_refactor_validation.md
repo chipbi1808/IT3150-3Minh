@@ -71,3 +71,7 @@ README/architecture/Construct/Colab deployment đã cập nhật theo behavior t
 ## Review follow-up T04
 
 Bổ sung ma trận preprocessed_to_inference và inference_to_preprocessed theo kích thước thực sau rounding. Test RED bắt thiếu metadata; 43 tests runtime/geometry/parser pass. Fake generation đi qua processor/model/recognize, kiểm EOS tại token cap, raw giữ nguyên và truncated trả 502. Không đổi baseline inference.
+
+## Review follow-up T06
+
+RED tái hiện AttributeError với svtr=null trong policy mới; thêm guard dict để giữ nguyên Hunyuan khi không có countercheck object. 149 tests Construct/pipeline/MFR pass, không thay policy legacy.

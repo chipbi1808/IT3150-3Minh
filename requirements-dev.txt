@@ -2,3 +2,7 @@
 
 # Test runner.
 pytest==9.1.1
+
+# API wrapper tests use fake models; no GPU/model dependencies.
+-r requirements-ocr-api.txt
+httpx==0.29.0

@@ -5,7 +5,9 @@ from PIL import Image
 import pytest
 from scripts.prepare_ocr_colab_weights import prepare_weights
 from src.hunyuan_ocr.smoke import smoke_report
-from tests.test_svtr_bundle import bundles  # pytest fixture for a tiny checksum-valid export
+from tests import test_svtr_bundle
+
+bundles = test_svtr_bundle.bundles  # Reuse the tiny checksum-valid export fixture.
 
 
 def test_weights_cache_is_verified_and_never_overwrites_other_content(tmp_path):

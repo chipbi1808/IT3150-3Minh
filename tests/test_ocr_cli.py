@@ -1,5 +1,4 @@
 import json
-from pathlib import Path
 from src.ocr_pipeline.__main__ import main
 from tests.test_ocr_pipeline import image_bytes
 

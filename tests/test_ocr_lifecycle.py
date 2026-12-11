@@ -1,9 +1,8 @@
-import sys
 from pathlib import Path
 import pytest
 from src.ocr_pipeline import OCRPipeline
 from src.ocr_pipeline.errors import PipelineError
-from tests.test_ocr_pipeline import Hunyuan,SVTR,image_bytes
+from tests.test_ocr_pipeline import Hunyuan,image_bytes
 
 
 def test_models_loaded_once_reused_closed_and_disabled_svtr_not_loaded(tmp_path):

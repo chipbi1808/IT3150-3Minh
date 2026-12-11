@@ -164,12 +164,14 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); đã được c
 **Mô tả:** Tạo app factory/lifespan, load một pipeline duy nhất, inject factory cho tests và công bố readiness/device thật.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Startup tạo model một lần; thiếu API key/config/model thì không báo ready giả; shutdown giải phóng tài nguyên.
-- [ ] `/health` có server status, readiness Hunyuan/SVTR và device; SVTR disabled được biểu diễn rõ.
-- [ ] Server source độc lập notebook, endpoint không chứa inference logic; document lifecycle dùng đúng một worker cho GPU.
+- [x] Startup tạo model một lần; thiếu API key/config/model thì không báo ready giả; shutdown giải phóng tài nguyên.
+- [x] `/health` có server status, readiness Hunyuan/SVTR và device; SVTR disabled được biểu diễn rõ.
+- [x] Server source độc lập notebook, endpoint không chứa inference logic; document lifecycle dùng đúng một worker cho GPU.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_ocr_api_health.py -q` qua lifespan/TestClient với fake pipeline, gồm startup failure và shutdown.
 **Phụ thuộc:** T08. **File dự kiến:** `src/ocr_server/__init__.py`, `src/ocr_server/app.py`, `tests/test_ocr_api_health.py` (mới); thêm dependency test HTTP vào `requirements-dev.txt` nếu cần. **Cỡ:** M.
+
+**Evidence:** 3 health/lifespan tests pass; model factory chạy đúng một lần, missing key/weights fail startup, chưa startup trả 503, shutdown close. FastAPI 0.167.0/uvicorn 0.56.0/multipart 0.0.34 đã cài kiểm pip check; warning TestClient httpx deprecated còn ghi nhận.
 
 ## T11 — Endpoint upload trả Document JSON
 

@@ -258,12 +258,14 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); đã được c
 **Mô tả:** Cập nhật tài liệu theo behavior cuối, phân biệt default pipeline mới và lệnh legacy benchmark. LLM thuộc branch sau, không là điều kiện hoàn thành OCR.
 
 **Tiêu chí nghiệm thu:**
-- [ ] README có Python/CLI/FastAPI, config/env, server dependencies riêng, one-worker/load-once/xử lý tuần tự, error codes và Colab/Bundle; ghi rõ baseline Hunyoan thay notebook API cũ.
-- [ ] Architecture/Construct docs phản ánh policy mới/legacy, contract/geometry/raw/fixed/repair/ephemeral refs; MFR không default, guarded repair chỉ bật sau kiểm chứng.
-- [ ] Chỉ tài liệu hóa hai preset OCR; LLM và API nâng cao là backlog, không thêm module/schema/tests LLM hoặc hướng dẫn như đã triển khai.
+- [x] README có Python/CLI/FastAPI, config/env, server dependencies riêng, one-worker/load-once/xử lý tuần tự, error codes và Colab/Bundle; ghi rõ baseline Hunyoan thay notebook API cũ.
+- [x] Architecture/Construct docs phản ánh policy mới/legacy, contract/geometry/raw/fixed/repair/ephemeral refs; MFR không default, guarded repair chỉ bật sau kiểm chứng.
+- [x] Chỉ tài liệu hóa hai preset OCR; LLM và API nâng cao là backlog, không thêm module/schema/tests LLM hoặc hướng dẫn như đã triển khai.
 
 **Kiểm chứng:** Chạy lệnh help/schema/import trong docs; đối chiếu ví dụ JSON/config/loader/prompt với source và notebook chuẩn. Không chạy lại model tốn kém khi chỉ sửa chữ không ảnh hưởng runtime.
 **Phụ thuộc:** T15, T17 (hoặc ghi rõ evidence Colab pending). **File dự kiến:** `README.md`, `docs/architecture.md`, `docs/document_construct.md`, `docs/ocr_colab_deployment.md` (file cuối mới). **Cỡ:** M.
+
+**Evidence:** README/architecture/Construct/Colab deployment đã cập nhật theo behavior thật; CLI/smoke/cache help và canonical validator pass; git diff --check pass. T17 và early GPU smoke pending được nêu rõ, không có LLM scope.
 
 ## T19 — Regression, review diff và bàn giao
 

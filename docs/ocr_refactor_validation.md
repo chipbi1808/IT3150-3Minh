@@ -63,3 +63,7 @@ CLI/lifecycle 5 tests pass; full checkpoint D: 682 tests + 63 subtests (23.78s).
 ## T16
 
 6 deployment/preset tests pass: ZIP cache checksums Hunyuan/SVTR, traversal refusal, source smoke report raw/precision/VRAM, notebook 14 cells syntax/no outputs/no copied OCR logic. Chưa chạy notebook trên Colab.
+
+## T18
+
+README/architecture/Construct/Colab deployment đã cập nhật theo behavior thật; CLI/smoke/cache help và canonical validator pass; git diff --check pass. T17 và early GPU smoke pending được nêu rõ, không có LLM scope.

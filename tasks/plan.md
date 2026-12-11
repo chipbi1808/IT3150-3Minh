@@ -9,7 +9,7 @@ Tạo `feature/ocr-pipeline-colab` từ HEAD mới nhất của `vlm-pipeline`. 
 
 Branch OCR chỉ xuất JSON giữ prediction/metadata cho local dùng về sau. **T13/T14 về LLM được chuyển toàn bộ sang branch riêng**, đề xuất `feature/llm-correction-local`; không tạo interface, schema, prompt, provider, validation hoặc tests LLM trong branch này. Benchmark hiện tại chỉ gồm HunyuanOCR Base và Base + SVTR. API ưu tiên demo một người: API key, giới hạn ảnh, load model một lần, xử lý tuần tự, lỗi rõ ràng; chưa làm scheduler, queue hữu hạn, execution timeout hoặc degraded-health.
 
-Không thêm MFR/MFD/DB++/VLM thứ hai vào default inference. Giữ code/test legacy cho benchmark. Không fine-tune, xây multi-agent, frontend, RAG hoặc grading. Lượt cập nhật kế hoạch này bảo toàn code và sửa tài liệu trên `vlm-pipeline`; chưa chuyển branch hay triển khai refactor. Không tự push/merge/xóa branch.
+Không thêm MFR/MFD/DB++/VLM thứ hai vào default inference. Giữ code/test legacy cho benchmark. Không fine-tune, xây multi-agent, frontend, RAG hoặc grading. Người dùng đã chấp thuận kiến trúc/phạm vi và yêu cầu triển khai. Branch `feature/ocr-pipeline-colab` đã được tạo; tiến độ/evidence thực tế ở `todo.md` và `docs/ocr_refactor_validation.md`. Không tự push/merge/xóa branch.
 
 ## Hiện trạng và commit bảo toàn
 

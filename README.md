@@ -1,3 +1,98 @@
+# OCR Pipeline — HunyuanOCR Base + SVTR, Colab demo
+
+Branch `feature/ocr-pipeline-colab` có unified runner, CLI và FastAPI. HunyuanOCR Base nhận dạng/layout/reading order; SVTR CPU chỉ nhận diện đối chứng text. Construct giữ cả hai prediction, dùng Hunyuan làm nội dung provisional; formula/mixed giữ nguyên LaTeX, không chạy SVTR. Lỗi SVTR riêng region có text null/diagnostic, không làm mất tài liệu. LLM Correction, RAG, grading và frontend ở ngoài branch.
+
+Cấu hình chuẩn trích từ [`Hunyoan.ipynb`](notebooks/Hunyoan.ipynb), luồng cuối `INLINE_PROMPT_V2`: Transformers **5.13.0**, processor **backend="pil"**, attention mặc định, 1048576 pixels/1600 cạnh dài, 4096 tokens, sampling tắt, penalty 1.08, cache bật. BF16 chỉ dùng khi GPU hỗ trợ native; `precision="fp16"` có thể đặt rõ cho T4. Không tự load LoRA hoặc quay lại prompt line-level cũ.
+
+## Cài runtime OCR riêng
+
+Không cài đè Transformers 5.13.0 lên môi trường MFR legacy 4.52.3. Local/Colab cần GPU, weights Base và export SVTR hiện có (SVTR có thể tắt):
+
+```bash
+python3 -m venv .venv-ocr
+.venv-ocr/bin/python -m pip install -r requirements-ocr-server.txt
+```
+
+Cài PyTorch CUDA phù hợp GPU trước nếu cần; Colab giữ Torch CUDA đã có. Chỉnh `examples/ocr_server_config.json` hoặc tạo bản config riêng: `hunyuan.model_path`, `svtr.model_path`, `hunyuan.device`, `hunyuan.precision`, `ocr.use_svtr`. Weights không nằm trong Git. Chạy từ repository root; config relative model/artifact paths theo cwd.
+
+## Python và CLI
+
+```python
+from src.ocr_pipeline import OCRPipeline
+
+pipeline = OCRPipeline("examples/ocr_server_config.json")
+try:
+    document = pipeline.run("data/input/example.png")
+finally:
+    pipeline.close()
+```
+
+```bash
+.venv-ocr/bin/python -m src.ocr_pipeline \
+  --config examples/ocr_server_config.json --preset base_svtr \
+  --input data/input/example.png --output document.json
+```
+
+`--preset base` tắt SVTR; `base_svtr` bật SVTR. Hai preset giữ cùng config Hunyuan. CLI exit 0 = success, 2 = JSON hoàn tất có warning/chưa xác nhận, 1 = lỗi. Output đã tồn tại bị từ chối ghi đè. `--mock-response examples/hunyuan_response.json --preset base` replay offline, không gọi model/GPU; không phải benchmark nhận dạng.
+
+`artifacts.keep=false` mặc định dọn ảnh/crops khi xong hoặc lỗi. JSON vẫn giữ prediction/raw/mapping/diagnostics. Crop paths là reference ephemeral, không phải URL tải ảnh. Khi cần debug local, đặt `artifacts.keep=true`, `artifacts.directory` vào thư mục riêng; mỗi run giữ `document.json` và stage artifacts. Người dùng tự quản retention phần opt-in này; server luôn ép keep=false.
+
+## FastAPI demo
+
+```bash
+export OCR_CONFIG="$PWD/examples/ocr_server_config.json"
+# Đặt OCR_API_KEY qua secret manager hoặc environment của phiên chạy.
+.venv-ocr/bin/python -m uvicorn src.ocr_server.app:create_app \
+  --factory --host 127.0.0.1 --port 8000 --workers 1
+```
+
+`OCR_API_KEY` là bắt buộc, không có default secret. Model load một lần ở lifespan; thiếu config/weights/key báo lỗi startup. `/health` trả readiness và device. `/ocr` dùng multipart `image` và Bearer key:
+
+```bash
+curl http://127.0.0.1:8000/health
+curl -X POST http://127.0.0.1:8000/ocr \
+  -H "Authorization: Bearer ${OCR_API_KEY}" \
+  -F "image=@data/input/example.png" > document.json
+```
+
+Một worker/một lock inference, busy trả 429. Lock chỉ nhả khi model thực sự kết thúc; client timeout không hủy GPU job. Chưa có queue/deadline scheduler. Khi OOM/treo, dừng/restart runtime; không retry tốn inference ngầm. Upload mặc định PNG/JPEG đúng media type, tối đa 15 MiB và 20 triệu pixels; body multipart được chặn trước spooling, overhead hữu hạn 64 KiB.
+
+| HTTP | Ý nghĩa |
+| --- | --- |
+| 400 | Thiếu image/ảnh lỗi/truncated |
+| 401 | Thiếu/sai Bearer key |
+| 413 | Vượt giới hạn bytes/pixels/body |
+| 415 | Format/media type không khớp PNG/JPEG |
+| 429 | OCR đang xử lý request khác |
+| 503 | Chưa ready |
+| 502 | Lỗi pipeline/model/parser, có diagnostic phù hợp |
+| 500 | Lỗi nội bộ, không lộ stack trace |
+
+Response chỉ là Document Construct JSON, không crop/base64. Error body `{"error":{"code":"...","message":"...","request_id":"..."}}`, có thể thêm diagnostics. API mới khác envelope OCR-only cũ; không trỏ client Hunyuan remote cũ sang URL này rồi coi schema tương đương. Logs mặc định chỉ stage/timing/status, không text bài thi/key.
+
+## Parser và triển khai Colab
+
+Parser strict mặc định, kiểm cả raw LaTeX để ngăn escape JSON hợp lệ làm đổi `\frac`, `\beta`, `\text`. `hunyuan.latex_escape_repair="guarded"` là opt-in có golden tests, chỉ phục hồi dollar-math xác định chắc chắn, lưu raw/fixed/repair events; ca mơ hồ báo lỗi. Không phải parser LaTeX tổng quát. Output cắt token không thành tài liệu rỗng giả.
+
+Notebook triển khai: [`deploy_ocr_colab.ipynb`](notebooks/deploy_ocr_colab.ipynb). Hướng dẫn weights/Drive/Git bundle/tunnel, early smoke và cleanup ở [Colab deployment](docs/ocr_colab_deployment.md). Notebook mới chỉ gọi source, không copy OCR logic. Notebook `hunyuanocr_api_colab.ipynb` là lịch sử API, không là config mặc định.
+
+Hai preset chuẩn bị CER/WER/Formula CER, omission và latency khi có ground truth; chưa chạy toàn benchmark, không có số đo chất lượng từ mock. Checkpoint GPU ngay sau T02 và T17 **pending** vì chưa có runtime Colab kết nối trong phiên triển khai. Theo dõi [evidence](docs/ocr_refactor_validation.md), [task progress](tasks/todo.md), [architecture](docs/architecture.md) và [Construct contract](docs/document_construct.md).
+
+## Kiểm thử local không cần model/GPU
+
+```bash
+.venv/bin/python -m pip install -r requirements-dev.txt
+OMP_NUM_THREADS=1 .venv/bin/python -m pytest tests/ -q
+.venv/bin/python -m src.contracts examples/pipeline_scenarios.json
+.venv/bin/python -m src.ocr_pipeline --help
+```
+
+Dependencies API/test tách ở `requirements-ocr-api.txt`, không tải Torch/Transformers/weights khi cài test dependencies. Bộ tests dùng fake models tại ranh giới inference và chạy stage/contract thật. Môi trường baseline local có legacy Torch/MFR riêng; không coi test mock là xác minh model GPU.
+
+## Các stage và CLI legacy
+
+Phần dưới giữ hướng dẫn của các runner stage cũ phục vụ replay/benchmark, gồm policy Construct legacy và MFR tùy chọn. Chúng không phải default unified pipeline mới.
+
 # VLM Pipeline — Preprocessing + HunyuanOCR + Classification + SVTR/MFR + Construct
 
 Branch `vlm-pipeline` có preprocessing local, HunyuanOCR Remote API client

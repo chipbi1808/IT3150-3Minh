@@ -1,0 +1,4 @@
+{
+  "base": {"ocr": {"use_svtr": false}},
+  "base_svtr": {"ocr": {"use_svtr": true}}
+}

@@ -14,6 +14,7 @@ from .pipeline import OCRPipeline
 def main(argv=None):
     parser=argparse.ArgumentParser(description='Hunyuan Base OCR with optional SVTR countercheck')
     parser.add_argument('--config',type=Path,default=Path('examples/ocr_server_config.json'))
+    parser.add_argument('--preset',choices=['base','base_svtr'])
     parser.add_argument('--input',type=Path,required=True)
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--mock-response',type=Path,help='Offline replay; not recognition or a quality benchmark')
@@ -21,6 +22,9 @@ def main(argv=None):
     pipeline=None
     try:
         config=load_config(args.config)
+        if args.preset:
+            from .presets import preset_config
+            config=preset_config(args.preset,config)
         client=MockHunyuanOCRClient(args.mock_response) if args.mock_response else None
         pipeline=OCRPipeline(config,hunyuan_client=client)
         result=pipeline.run(args.input)

@@ -211,12 +211,14 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); đã được c
 **Mô tả:** Chuẩn bị `base` và `base_svtr` để ablation OCR; không correction/mock LLM/E4 hoặc adapter VLM thứ hai. Không tái dùng nhãn E2 cũ cho nghĩa khác.
 
 **Tiêu chí nghiệm thu:**
-- [ ] `base` chỉ HunyuanOCR Base, `base_svtr` thêm SVTR đối chứng; đổi preset không đổi prompt/resize/precision/generation của Hunyuan.
-- [ ] Giữ originals, timing từng stage, IDs/geometry, raw/fixed/repair/errors, model/weights/prompt/config revision; LoRA nhãn riêng, không default.
-- [ ] Có input/trace cần đánh giá CER/WER/Formula CER, bỏ sót region, latency về sau; không sinh metric chất lượng từ mock hoặc yêu cầu correction interface.
+- [x] `base` chỉ HunyuanOCR Base, `base_svtr` thêm SVTR đối chứng; đổi preset không đổi prompt/resize/precision/generation của Hunyuan.
+- [x] Giữ originals, timing từng stage, IDs/geometry, raw/fixed/repair/errors, model/weights/prompt/config revision; LoRA nhãn riêng, không default.
+- [x] Có input/trace cần đánh giá CER/WER/Formula CER, bỏ sót region, latency về sau; không sinh metric chất lượng từ mock hoặc yêu cầu correction interface.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_ocr_presets.py -q`; cùng fixture qua hai preset, so Hunyuan input/config/output và kiểm SVTR call count 0 hoặc đúng số text regions.
 **Phụ thuộc:** T09. **File dự kiến:** `examples/ocr_benchmark_presets.json`, `src/ocr_pipeline/presets.py`, `tests/test_ocr_presets.py` (mới). **Cỡ:** M.
+
+**Evidence:** 3 preset/CLI tests pass. base/base_svtr chỉ đổi SVTR, cùng Hunyuan config/prompt, giữ originals/timings/hash và call counts. Không tạo LLM hoặc strong-VLM adapter/metric giả.
 
 ## T16 — Notebook triển khai chỉ điều phối runtime
 

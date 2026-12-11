@@ -73,3 +73,39 @@ def test_inference_resize_matches_notebook_without_touching_crop_image():
     assert resized.size == (1182, 886)
     assert resized.width * resized.height <= 1048576
     assert resize_for_inference(Image.new('RGB',(10,20)), load_config()['hunyuan']).size == (10,20)
+
+
+@pytest.mark.parametrize('final_token,status',[(2,200),(9,502)])
+def test_generate_and_recognize_preserve_baseline_and_truncation_diagnostics(final_token,status):
+    import numpy as np
+    from io import BytesIO
+    from PIL import Image
+    captured={}
+    raw=json.dumps([{'box':[0,0,1000,1000],'text':r'$\frac{a}{b}$'}])
+    class Inputs(dict):
+        def to(self,device):
+            assert device=='cpu';return self
+    class Processor:
+        def apply_chat_template(self,messages,**kwargs):
+            captured['image_size']=messages[0]['content'][0]['image'].size
+            captured['prompt']=messages[0]['content'][1]['text']
+            return Inputs(input_ids=np.array([[1,2,3]]))
+        def batch_decode(self,generated,**kwargs):
+            assert generated.shape==(1,2);return [raw]
+    class Model:
+        device='cpu';generation_config=SimpleNamespace(eos_token_id=2)
+        def eval(self):return self
+        def generate(self,**kwargs):
+            captured['kwargs']=kwargs
+            return np.array([[1,2,3,7,final_token]])
+    torch=fake_torch();torch.inference_mode=lambda:nullcontext()
+    config=load_config({'hunyuan':{'device':'cpu','precision':'fp32','max_pixels':10000,'max_new_tokens':2}})
+    client=LocalHunyuanOCRClient(config,torch_module=torch,
+        processor_loader=lambda *a,**kw:Processor(),model_loader=lambda *a,**kw:Model())
+    stream=BytesIO();Image.new('RGB',(400,300)).save(stream,format='PNG')
+    response=client.recognize(stream.getvalue());body=json.loads(response.body)
+    assert response.status_code==status and body['raw_output']==raw
+    assert captured['image_size']==(115,86) and captured['prompt']==config['hunyuan']['prompt']
+    assert captured['kwargs']['use_cache'] and not captured['kwargs']['do_sample']
+    assert body['generation']['truncated']==(status==502)
+    assert body['generation']['preprocessed_to_inference']==[[115/400,0,0],[0,86/300,0],[0,0,1]]

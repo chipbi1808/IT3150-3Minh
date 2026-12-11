@@ -67,3 +67,7 @@ CLI/lifecycle 5 tests pass; full checkpoint D: 682 tests + 63 subtests (23.78s).
 ## T18
 
 README/architecture/Construct/Colab deployment đã cập nhật theo behavior thật; CLI/smoke/cache help và canonical validator pass; git diff --check pass. T17 và early GPU smoke pending được nêu rõ, không có LLM scope.
+
+## Review follow-up T04
+
+Bổ sung ma trận preprocessed_to_inference và inference_to_preprocessed theo kích thước thực sau rounding. Test RED bắt thiếu metadata; 43 tests runtime/geometry/parser pass. Fake generation đi qua processor/model/recognize, kiểm EOS tại token cap, raw giữ nguyên và truncated trả 502. Không đổi baseline inference.

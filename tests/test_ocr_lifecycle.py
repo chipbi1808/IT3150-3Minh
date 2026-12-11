@@ -25,3 +25,14 @@ def test_startup_errors_propagate():
     def fail(*a,**kw):raise ValueError('invalid weights')
     with pytest.raises(ValueError,match='weights'):
         OCRPipeline(hunyuan_client=Hunyuan(),svtr_factory=fail)
+
+
+def test_failure_cleans_workspace_and_opt_in_keeps_artifacts(tmp_path):
+    failing=OCRPipeline({'ocr':{'use_svtr':False}},hunyuan_client=Hunyuan(fail=True))
+    with pytest.raises(PipelineError):failing.run(image_bytes())
+    assert not failing.last_workspace.exists()
+    pipeline=OCRPipeline({'ocr':{'use_svtr':False},'artifacts':{'keep':True,'directory':str(tmp_path)}},hunyuan_client=Hunyuan())
+    result=pipeline.run(image_bytes())
+    assert Path(result['pipeline']['artifacts']['root']).is_dir()
+    assert (pipeline.last_workspace/'document.json').is_file()
+    assert not result['pipeline']['artifacts']['ephemeral']

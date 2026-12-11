@@ -143,19 +143,23 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); đã được c
 **Mô tả:** Thêm CLI cho runner, tùy chọn giữ artifacts local và cleanup mặc định phục vụ server.
 
 **Tiêu chí nghiệm thu:**
-- [ ] `python -m src.ocr_pipeline --config ... --input ... --output ...` dùng cùng `OCRPipeline`, có help và exit code tài liệu hóa.
-- [ ] Tạm files/crops/ảnh/raw được dọn khi thành công/lỗi; chế độ giữ diagnostic/artifact là opt-in, không ghi đè run cũ.
-- [ ] JSON còn prediction/raw/error/mapping cần local; crop references ghi rõ ephemeral nếu đã dọn, không chứa ảnh/base64; logs chỉ stage/timing/status mặc định.
+- [x] `python -m src.ocr_pipeline --config ... --input ... --output ...` dùng cùng `OCRPipeline`, có help và exit code tài liệu hóa.
+- [x] Tạm files/crops/ảnh/raw được dọn khi thành công/lỗi; chế độ giữ diagnostic/artifact là opt-in, không ghi đè run cũ.
+- [x] JSON còn prediction/raw/error/mapping cần local; crop references ghi rõ ephemeral nếu đã dọn, không chứa ảnh/base64; logs chỉ stage/timing/status mặc định.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_ocr_cli.py tests/test_ocr_lifecycle.py -q`; chạy `--help`, fake-model CLI và kiểm workspace/logs sau lỗi.
 **Phụ thuộc:** T08. **File dự kiến:** `src/ocr_pipeline/__main__.py`, `src/ocr_pipeline/pipeline.py`, `tests/test_ocr_cli.py` (mới), `tests/test_ocr_lifecycle.py`. **Cỡ:** M.
 
+**Evidence:** CLI/lifecycle 5 tests pass; full checkpoint D: 682 tests + 63 subtests (23.78s). CLI offline replay cùng runner, exit 0/2/1; workspace lỗi/success dọn và opt-in giữ document/artifacts.
+
 ### Checkpoint D — Pipeline dùng được qua Python/CLI
 
-- [ ] Full test suite local pass hoặc có lỗi được điều tra/ghi rõ, không bỏ test để đạt xanh.
-- [ ] Hai request giả lập dùng lại model; Base/Base+SVTR routing và LaTeX đúng, workspace được dọn.
+- [x] Full test suite local pass hoặc có lỗi được điều tra/ghi rõ, không bỏ test để đạt xanh.
+- [x] Hai request giả lập dùng lại model; Base/Base+SVTR routing và LaTeX đúng, workspace được dọn.
 
 ## T10 — FastAPI startup và health
+
+**Chia nhỏ:** T10a dependencies API/test tách runtime model (3 file); T10b app/lifespan/health/tests (3 file).
 
 **Mô tả:** Tạo app factory/lifespan, load một pipeline duy nhất, inject factory cho tests và công bố readiness/device thật.
 

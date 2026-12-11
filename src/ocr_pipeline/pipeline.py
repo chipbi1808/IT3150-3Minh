@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from PIL import Image
 
-from src.contracts.io import read_json, fingerprint
+from src.contracts.io import read_json, fingerprint, write_json_exclusive
 from src.preprocessing.contract import validate_config
 from src.preprocessing.discovery import scan_image
 from src.preprocessing.metadata import process_bundle
@@ -152,6 +152,8 @@ class OCRPipeline:
             validate_document(doc)
             if doc['status'] == 'failed':
                 raise PipelineError('CONSTRUCT_FAILED', 'Document could not be assembled', diagnostics={'issues':doc['issues']})
+            if keep:
+                write_json_exclusive(root / "document.json", doc)
             return doc
         except PipelineError:
             raise

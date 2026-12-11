@@ -11,3 +11,7 @@ Thay đổi ngoài scope giữ nguyên: xóa `ke_hoach.pdf`, `.codex/`, hai note
 ## Checkpoint A-GPU / T17
 
 Pending: local Torch 2.7.1+cpu, Transformers 4.52.3 phục vụ legacy MFR; chưa có runtime Colab kết nối. Không thay môi trường legacy bằng Transformers 5.13.0. OCR server dùng dependencies/môi trường riêng. Chưa chạy load/generate/precision/VRAM hoặc formula separation trên GPU trong lượt này.
+
+## T02
+
+RED trước implementation; 12 focused tests pass, full checkpoint A: 637 tests + 63 subtests pass (46.47s). Kiểm BF16 native loại emulation, FP16 tường minh và exact config/prompt. Checkpoint A-GPU pending: chưa có runtime Colab.

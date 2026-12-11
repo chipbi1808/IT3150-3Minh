@@ -20,17 +20,19 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); đã được c
 **Mô tả:** Trích luồng cuối `INLINE_PROMPT_V2` và loader/infer/resize cần thiết từ `notebooks/Hunyoan.ipynb` vào backend `OCRClient` in-process. Tập trung config và tách dependencies server; không dùng notebook API cũ làm baseline.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Pin `transformers==5.13.0`, processor `backend="pil"`, default attention không ép SDPA, Base không LoRA; giữ nguyên `INLINE_PROMPT_V2` và hash/revision.
-- [ ] MAX_PIXELS=1048576, MAX_SIDE=1600, MAX_NEW_TOKENS=4096, sampling tắt, penalty 1.08, cache bật; precision chỉ BF16 native (loại emulation), cho phép FP16 tường minh/T4, model path/device độc lập và SVTR toggle. Không có correction config.
-- [ ] Loader injection/generation metadata/describe có test, init không tải prompt động; runtime lỗi không tự đổi baseline. Ghi matrix packages/GPU đã kiểm hoặc chưa kiểm.
+- [x] Pin `transformers==5.13.0`, processor `backend="pil"`, default attention không ép SDPA, Base không LoRA; giữ nguyên `INLINE_PROMPT_V2` và hash/revision.
+- [x] MAX_PIXELS=1048576, MAX_SIDE=1600, MAX_NEW_TOKENS=4096, sampling tắt, penalty 1.08, cache bật; precision chỉ BF16 native (loại emulation), cho phép FP16 tường minh/T4, model path/device độc lập và SVTR toggle. Không có correction config.
+- [x] Loader injection/generation metadata/describe có test, init không tải prompt động; runtime lỗi không tự đổi baseline. Ghi matrix packages/GPU đã kiểm hoặc chưa kiểm.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_hunyuan_runtime.py -q`; so prompt/config với cell 0/3/7/20/21 của Hunyoan (0-based), test exact loader kwargs và không ép attention. Nếu có GPU, smoke một generation, ghi dtype/device/VRAM; mock không thay evidence thật.
 **Phụ thuộc:** T01. **File dự kiến:** `src/hunyuan_ocr/runtime.py`, `src/ocr_pipeline/config.py`, `examples/ocr_server_config.json`, `requirements-ocr-server.txt`, `tests/test_hunyuan_runtime.py` (mới). **Cỡ:** M.
 
+**Evidence:** RED trước implementation; 12 focused tests pass, full checkpoint A: 637 tests + 63 subtests pass (46.47s). Kiểm BF16 native loại emulation, FP16 tường minh và exact config/prompt. Checkpoint A-GPU pending: chưa có runtime Colab.
+
 ### Checkpoint A — Nền an toàn
 
-- [ ] Branch/snapshot/source clone được xác định; không mất thay đổi cũ.
-- [ ] Config/loader khớp Hunyoan chuẩn, có test; tương thích GPU là evidence thực hoặc ghi pending rõ ràng.
+- [x] Branch/snapshot/source clone được xác định; không mất thay đổi cũ.
+- [x] Config/loader khớp Hunyoan chuẩn, có test; tương thích GPU là evidence thực hoặc ghi pending rõ ràng.
 
 ### Checkpoint A-GPU — Ngay sau T02
 

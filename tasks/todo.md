@@ -298,8 +298,10 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); đã được c
 ## Follow-up — Dependencies Colab (theo lỗi runtime thực tế)
 
 - [x] C01: requirements-colab.txt độc lập; snapshot/constraints, dry-run, chặn thay thư viện nền, Paddle CPU/GPU loại trừ nhau; tests cho conflict và không mutation khi dry-run thất bại.
-- [ ] C02: lựa chọn SVTR CPU/GPU ở runtime adapter; báo phiên bản thực, kiểm CUDA; giữ preprocessing/CTC/export contract; tensor parity theo thiết bị.
+- [x] C02: lựa chọn SVTR CPU/GPU ở runtime adapter; báo phiên bản thực, kiểm CUDA; giữ preprocessing/CTC/export contract; tensor parity theo thiết bị.
 - [ ] C03: notebook và README dùng luồng mới, pip check/import/CUDA/smoke trước server; regression local và commit chọn lọc, không push/merge.
 - [ ] Colab GPU: dependency install/import/CUDA và inference Hunyuan/SVTR trên runtime thật; chưa có evidence, không đánh dấu hoàn thành.
 
 C01 evidence: 11 focused installer tests pass; dry-run failure/replacement/cross-package conflict stop before mutation. Chưa chạy installer trên Colab; full dependency/CUDA/model checks vẫn pending.
+
+C02 evidence: 52 focused tests pass; real SVTR CPU/Paddle 3.0.0 retained export parity 3/3, max_abs=0. GPU/Paddle 3.3.0 parity chưa chạy; notebook phải gate bằng smoke thực.

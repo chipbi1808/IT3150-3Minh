@@ -113,14 +113,18 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); đã được c
 **Mô tả:** Tái sử dụng recognizer/weights/padding, cho phép runner truyền instance dùng lại và device cấu hình riêng; không thay model recognition.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Text có crop hợp lệ chạy SVTR; formula/mixed bypass, text prediction null kèm skip reason; không đoán crop text trong mixed từ character offsets.
-- [ ] `use_svtr=false` không import/load Paddle/weights; bật mặc định dùng CPU, device không được hỗ trợ báo rõ trước nhận request.
-- [ ] Giữ bundle checksum/padding và cả prediction; region SVTR lỗi thì text/confidence null, diagnostic riêng, giữ Hunyuan và tiếp tục document với warning. Startup/config/weights lỗi vẫn fail rõ; không voting/fusion.
+- [x] Text có crop hợp lệ chạy SVTR; formula/mixed bypass, text prediction null kèm skip reason; không đoán crop text trong mixed từ character offsets.
+- [x] `use_svtr=false` không import/load Paddle/weights; bật mặc định dùng CPU, device không được hỗ trợ báo rõ trước nhận request.
+- [x] Giữ bundle checksum/padding và cả prediction; region SVTR lỗi thì text/confidence null, diagnostic riêng, giữ Hunyuan và tiếp tục document với warning. Startup/config/weights lỗi vẫn fail rõ; không voting/fusion.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_svtr_pipeline.py tests/test_svtr_preprocessing.py tests/test_svtr_bundle.py tests/test_svtr_enrichment.py -q`, dùng fake recognizer đếm call/device.
 **Phụ thuộc:** T04. **File dự kiến:** `src/svtr/model.py`, `src/svtr/pipeline.py`, `tests/test_svtr_pipeline.py`, `tests/test_svtr_bundle.py`. **Cỡ:** M.
 
+**Evidence:** 47 SVTR tests pass. Lỗi inference riêng region được giữ diagnostic/text null; runner có tolerate_region_errors, legacy mặc định không đổi. Device khác CPU fail trước đọc weights.
+
 ## T08 — Unified OCRPipeline dùng lại các stage
+
+**Chia nhỏ trước implementation:** T08a mở rộng metadata schema + test (2 file); T08b runner/errors/public API + integration/lifecycle tests (5 file). Giữ tối đa 5 file code mỗi slice.
 
 **Mô tả:** Cung cấp `OCRPipeline(config).run(image)` dùng workspace riêng mỗi lần và các runner/manifest đã có; model instances tạo ở init và dùng lại.
 

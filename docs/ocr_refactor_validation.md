@@ -31,3 +31,7 @@ RED import guard xác nhận MFR bị import mặc định; chuyển import vào
 ## T06
 
 148 tests Construct/pipeline/MFR/optional pass tại checkpoint C. Policy mới preserve_predictions giữ originals, legacy/schema/semantic validation vẫn pass.
+
+## T07
+
+47 SVTR tests pass. Lỗi inference riêng region được giữ diagnostic/text null; runner có tolerate_region_errors, legacy mặc định không đổi. Device khác CPU fail trước đọc weights.

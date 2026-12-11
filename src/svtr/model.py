@@ -89,7 +89,9 @@ def decode_probabilities(probabilities, vocabulary):
 
 
 class SVTRRecognizer:
-    def __init__(self, model_dir=DEFAULT_MODEL, *, max_pixels=MAX_PIXELS):
+    def __init__(self, model_dir=DEFAULT_MODEL, *, max_pixels=MAX_PIXELS, device="cpu"):
+        if device != "cpu":
+            raise ValueError("SVTR export supports cpu only")
         if type(max_pixels) is not int or max_pixels < 1:
             raise ValueError("max_pixels must be a positive integer")
         self.directory = Path(model_dir).resolve(strict=True)

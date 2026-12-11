@@ -68,8 +68,31 @@ def test_notebook_installer_preserves_foundation_and_gates_server_on_smokes():
     assert 'requirements-ocr-server.txt' not in installer
     assert not any('pip\', \'install' in s for s in sources)
     verify_index=next(i for i,s in enumerate(sources) if 'src.svtr.verify' in s)
-    server_index=next(i for i,s in enumerate(sources) if 'subprocess.Popen' in s)
+    server_index=next(i for i,s in enumerate(sources) if 'src.ocr_server.app:create_app' in s)
     assert verify_index < server_index
     assert "'--device'" in sources[verify_index]
     assert 'smoke.returncode == 0' in sources[verify_index]
     assert 'SMOKES_PASSED' in sources[server_index]
+
+
+def test_notebook_install_failure_includes_underlying_error_and_saves_log(tmp_path):
+    from types import SimpleNamespace
+    import subprocess
+    import sys
+    cells=json.loads(Path('notebooks/deploy_ocr_colab.ipynb').read_text())['cells']
+    installer=next(''.join(c['source']) for c in cells if 'scripts.colab_dependencies' in ''.join(c['source']))
+    class FailedProcess:
+        stdout = ['ERROR: NumPy constraint is incompatible with this interpreter\n']
+        returncode = 1
+        def __enter__(self):return self
+        def __exit__(self,*args):pass
+        def wait(self):return self.returncode
+    def old_run(command,**kwargs):
+        raise subprocess.CalledProcessError(1,command)
+    fake=SimpleNamespace(Popen=lambda *a,**kw:FailedProcess(),run=old_run,
+                         PIPE=subprocess.PIPE,STDOUT=subprocess.STDOUT)
+    namespace={'subprocess':fake,'sys':sys,'REPO':tmp_path,'json':json,
+               'Path':lambda p:tmp_path/Path(p).name}
+    with pytest.raises(RuntimeError,match='NumPy constraint is incompatible'):
+        exec(compile(installer,'dependency_cell','exec'),namespace)
+    assert 'NumPy constraint is incompatible' in (tmp_path/'ocr-install.log').read_text()

@@ -21,7 +21,7 @@ Dùng [`deploy_ocr_colab.ipynb`](notebooks/deploy_ocr_colab.ipynb) trong **GPU r
 
 [`requirements-colab.txt`](requirements-colab.txt) độc lập, giữ `transformers==5.13.0` và không kéo các pin NumPy/Requests/OpenCV/Paddle của local. Installer [`scripts/colab_dependencies.py`](scripts/colab_dependencies.py) thực hiện:
 
-1. Ghi Python/platform và metadata packages trước cài; sinh constraints **đúng phiên bản đang có** của Torch, Torchvision, NumPy, Requests, Pillow, mọi OpenCV provider, Torchaudio/Triton và các NVIDIA libraries nếu có.
+1. Ghi Python/platform và metadata đang có hiệu lực (theo [API metadata Python](https://docs.python.org/3/library/importlib.metadata.html), không ghi đè bằng metadata cũ xuất hiện sau), đối chiếu NumPy import/version/path trước cài; sinh constraints **đúng phiên bản đang có** của Torch, Torchvision, NumPy, Requests, Pillow, mọi OpenCV provider, Torchaudio/Triton và các NVIDIA libraries nếu có.
 2. Ghi kết quả `pip check` trước cài, kể cả lỗi có sẵn như IPython thiếu Jedi. Overlay khai báo Jedi; dry-run phải giải quyết toàn bộ conflicts trước khi cài thật. Conflicts còn lại hoặc cần đổi foundation sẽ chặn cài; `pip check` sau cài bắt buộc đạt.
 3. Chạy `pip install --dry-run --report` với constraints. Kiểm kế hoạch không đổi foundation, không thêm OpenCV provider khác, không trộn Paddle CPU/GPU và không phá requirements của các consumers đã cài.
 4. Chỉ cài thật sau khi plan hợp lệ, khóa các phiên bản đã resolve, rồi so phiên bản trước/sau và chạy `pip check` lần nữa. Không dùng `--no-deps`.
@@ -43,6 +43,8 @@ Paddle `3.0.0` vẫn là provenance của export và runtime local đã kiểm, 
 GPU chỉ cài `paddlepaddle-gpu`; CPU chỉ cài `paddlepaddle`. Nếu có distribution đối nghịch, tạo runtime mới, không cài chồng hai distribution cùng cung cấp module `paddle`. Không suy CUDA wheel từ dòng “CUDA Version” của `nvidia-smi` đơn thuần; đối chiếu driver, wheel và kernel smoke. Đổi CPU/GPU sau cài cũng nên dùng runtime mới.
 
 Evidence trong `/content/ocr-dependencies/`: `before.json`, `foundation-constraints.txt`, `dry-run.json`, `resolution-constraints.txt`, `installed.json`, `after.json`, `pip-check-before.txt`, `pip-check-after.txt`, `runtime.json`. Model smoke ở `/content/ocr-smoke.json` và `/content/ocr-svtr-smoke.json`; lưu kết quả cần thiết trước cell cleanup, không đưa ảnh/nội dung bài thi/secret vào Git. Colab GPU model validation vẫn pending đến khi có kết quả thật.
+
+Nếu Python 3.13 gặp constraint `numpy==1.26.4`, xem `before.json`: bản mới ghi cả metadata đang có hiệu lực và NumPy import thực. Metadata cũ ở đường dẫn ưu tiên thấp không được ghi đè bản đang dùng. Nếu metadata/import lệch nhau thì dừng để kiểm tra môi trường; nếu bản thực vẫn là 1.26.4 thì cần runtime Colab sạch có NumPy hỗ trợ Python 3.13, không tự nâng hoặc xóa constraint. [NumPy 2.1 bổ sung hỗ trợ Python 3.13](https://numpy.org/doc/2.1/release/2.1.0-notes.html). Log installer được stream và lưu ở `/content/ocr-install.log`; khi lỗi, traceback notebook kèm 60 dòng cuối.
 
 Nguồn: [pip dry-run/report/constraints](https://pip.pypa.io/en/stable/cli/pip_install/), [Paddle Linux/Python/CUDA wheel matrix](https://www.paddlepaddle.org.cn/documentation/docs/en/install/pip/linux-pip_en.html). Đối chiếu local trong môi trường tạm đã đạt pip check/kernel/SVTR parity 3/3 với Python 3.13.1, NumPy 2.5.5 và Paddle CPU 3.3.0; đây chưa phải xác nhận Hunyuan/Paddle GPU trên Colab. Tài liệu nguồn không thay thế smoke trên runtime của bạn.
 

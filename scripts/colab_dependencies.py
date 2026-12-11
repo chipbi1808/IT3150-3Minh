@@ -13,6 +13,7 @@ import sys
 
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
+from packaging.version import Version
 
 FOUNDATION = {'torch', 'torchvision', 'torchaudio', 'numpy', 'requests', 'pillow', 'triton'}
 OPENCV = {'opencv-python', 'opencv-python-headless', 'opencv-contrib-python',
@@ -23,9 +24,27 @@ GPU_INDEXES = {f'https://www.paddlepaddle.org.cn/packages/stable/cu{v}/'
 
 
 def installed_packages():
-    return {canonicalize_name(d.metadata['Name']):
-            {'version': d.version, 'requires': d.requires or []}
-            for d in metadata.distributions() if d.metadata['Name']}
+    packages = {}
+    for candidate in metadata.distributions():
+        if not candidate.metadata['Name']:
+            continue
+        name = canonicalize_name(candidate.metadata['Name'])
+        if name in packages:
+            continue
+        # Match metadata.version(name), rather than letting a later, shadowed
+        # dist-info directory overwrite the active distribution's version.
+        active = metadata.distribution(name)
+        packages[name] = {'version': active.version, 'requires': active.requires or [],
+                          'location': str(active.locate_file(''))}
+    return packages
+
+
+def numpy_runtime():
+    try:
+        import numpy
+    except Exception as error:
+        raise ValueError('NumPy foundation cannot import; inspect this runtime before installing OCR') from error
+    return {'version': numpy.__version__, 'path': numpy.__file__}
 
 
 def protected(packages):
@@ -85,10 +104,19 @@ def install_dependencies(requirements, output, *, svtr='off', paddle_version='3.
     missing = {'torch', 'torchvision', 'numpy', 'requests', 'pillow'} - set(packages)
     if missing or not set(packages) & OPENCV:
         raise ValueError(f'Incomplete Colab foundation ({sorted(missing)}); use a fresh GPU runtime with OpenCV')
+    numpy_info = numpy_runtime()
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     (output/'before.json').write_text(json.dumps({'python': sys.version, 'platform': platform.platform(),
-                                                'packages': packages}, indent=2))
+                                                'packages': packages, 'numpy_runtime': numpy_info}, indent=2))
+    print(f'NumPy active metadata={packages["numpy"]["version"]}, '
+          f'import={numpy_info["version"]} ({numpy_info["path"]})', flush=True)
+    if numpy_info['version'] != packages['numpy']['version']:
+        raise ValueError('NumPy metadata/import mismatch; inspect before.json for active paths. '
+                         'Do not freeze a stale dist-info version or reinstall over this runtime.')
+    if sys.version_info >= (3, 13) and Version(numpy_info['version']) < Version('2.1'):
+        raise ValueError('Python 3.13+ requires a compatible NumPy 2.1+ foundation. '
+                         'Start a clean Colab GPU runtime; this installer will not upgrade NumPy automatically.')
     constraints = output/'foundation-constraints.txt'
     constraints.write_text(''.join(f'{n}=={v["version"]}\n' for n, v in sorted(protected(packages).items())))
     # Stock Colab can have a missing IPython dependency (Jedi). Preserve the
@@ -101,7 +129,6 @@ def install_dependencies(requirements, output, *, svtr='off', paddle_version='3.
                '-r', str(requirements), '-c', str(constraints)]
     if svtr != 'off':
         # Version is an explicit candidate, not an assertion of runtime compatibility.
-        from packaging.version import Version
         if Version(paddle_version).major != 3:
             raise ValueError('Only Paddle 3.x export runtimes are candidates')
         command.append(f'{PADDLE[svtr]}=={paddle_version}')

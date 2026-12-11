@@ -315,3 +315,11 @@ C03 evidence: full suite 723 tests + 63 subtests pass (46.92s), 1 existing TestC
 Evidence runtime từ người dùng: chỉ IPython 7.34.0 thiếu Jedi; chưa có dry-run hoặc installed.json, nên installer chưa thay đổi packages. GPU smoke vẫn pending.
 
 C04 evidence: thiếu Jedi được tái hiện bằng 2 failing tests trước sửa; sau sửa 20 focused tests và full suite 726 tests + 63 subtests pass (44.79s, warning TestClient/httpx có sẵn). Dry-run thật trên Python 3.13.1 chỉ đề xuất Jedi 0.20.2 và Parso 0.8.8. Requirements local không đổi; Colab/model GPU smoke vẫn pending.
+
+## Follow-up — Constraint NumPy và metadata trùng
+
+- [x] C05: snapshot dùng active distribution theo importlib.metadata thay vì metadata xuất hiện cuối; kiểm NumPy import/version/path và Python 3.13 trước constraints. Stream/lưu log installer và đưa lỗi gốc vào traceback notebook. Giữ nguyên foundation và requirements local.
+
+Evidence người dùng: Python 3.13/Torch 2.14.1+cu130/Torchvision 0.29.1+cu130, dry-run bị constraint NumPy 1.26.4 chặn. Đã tái hiện riêng lỗi snapshot chọn metadata cũ khi NumPy mới có ưu tiên cao hơn; người dùng sau đó xác nhận active metadata=import=2.4.6 tại /usr/local/lib/python3.13/dist-packages/numpy/__init__.py, chứng minh constraint 1.26.4 không phản ánh NumPy đang dùng. Không cần nâng NumPy hoặc tạo lại runtime này.
+
+C05 evidence: 4 failing tests tái hiện snapshot metadata cũ, metadata/import mismatch, NumPy 1.26/Python 3.13 và traceback thiếu lỗi gốc; sau sửa 24 focused tests pass. Full suite 730 tests + 63 subtests pass (49.37s, 1 TestClient/httpx warning có sẵn); canonical contract và notebook syntax/no-output pass. Chưa chạy lại installer/model trên Colab sau bản sửa, GPU smoke vẫn pending.

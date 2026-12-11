@@ -22,6 +22,8 @@ def candidate(name, version, requires=()):
 def harness(monkeypatch, plan, *, dry_fails=False, installed=None, before_check=0, after_check=0):
     calls = []
     monkeypatch.setattr(deps, 'installed_packages', lambda: installed or foundation())
+    monkeypatch.setattr(deps, 'numpy_runtime', lambda:{
+        'version': (installed or foundation())['numpy']['version'], 'path':'/colab/numpy/__init__.py'})
     def run(command, **kwargs):
         calls.append(command)
         if '--dry-run' in command:
@@ -134,3 +136,35 @@ def test_post_install_pip_check_remains_mandatory(tmp_path, monkeypatch):
         deps.install_dependencies(Path('requirements-colab.txt'), tmp_path)
     assert (tmp_path/'pip-check-after.txt').exists()
     assert len([c for c in calls if c[-2:]==['pip','check']])==2
+
+
+def test_snapshot_uses_active_metadata_when_old_numpy_is_shadowed(tmp_path, monkeypatch):
+    active = tmp_path/'active'
+    stale = tmp_path/'stale'
+    for root, version in ((active,'2.5.5'), (stale,'1.26.4')):
+        info = root/f'numpy-{version}.dist-info'
+        info.mkdir(parents=True)
+        (info/'METADATA').write_text(f'Metadata-Version: 2.1\nName: numpy\nVersion: {version}\n')
+    monkeypatch.syspath_prepend(str(stale))
+    monkeypatch.syspath_prepend(str(active))
+    assert deps.metadata.version('numpy') == '2.5.5'
+    assert deps.installed_packages()['numpy']['version'] == deps.metadata.version('numpy')
+
+
+def test_numpy_metadata_import_mismatch_blocks_before_pip(tmp_path, monkeypatch):
+    calls = harness(monkeypatch, [])
+    monkeypatch.setattr(deps, 'numpy_runtime', lambda:{'version':'1.26.4','path':'/old/numpy/__init__.py'})
+    with pytest.raises(ValueError, match='NumPy metadata/import mismatch'):
+        deps.install_dependencies(Path('requirements-colab.txt'), tmp_path)
+    assert not calls
+
+
+def test_numpy_126_on_python_313_stops_with_clear_error_before_constraints(tmp_path, monkeypatch):
+    packages = foundation()
+    packages['numpy']['version'] = '1.26.4'
+    calls = harness(monkeypatch, [], installed=packages)
+    monkeypatch.setattr(deps, 'numpy_runtime', lambda:{'version':'1.26.4','path':'/old/numpy/__init__.py'})
+    monkeypatch.setattr(deps.sys, 'version_info', (3,13,0))
+    with pytest.raises(ValueError, match='Python 3.13.*NumPy'):
+        deps.install_dependencies(Path('requirements-colab.txt'), tmp_path)
+    assert not calls and not (tmp_path/'foundation-constraints.txt').exists()

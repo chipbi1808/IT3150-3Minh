@@ -10,6 +10,7 @@ from PIL import Image
 
 from src.ocr_pipeline.config import load_config
 from .client import APIResponse
+from .errors import OCRError
 
 
 def resize_for_inference(image, config):
@@ -101,5 +102,11 @@ class LocalHunyuanOCRClient:
         started = monotonic()
         with Image.open(BytesIO(png)) as image:
             raw, generation = self.generate(image.convert('RGB'))
-        payload = parse_model_output(raw, mode=self.config['hunyuan']['latex_escape_repair'], generation=generation)
-        return APIResponse(json.dumps(payload, ensure_ascii=False).encode(), 200, monotonic() - started)
+        try:
+            payload = parse_model_output(raw, mode=self.config['hunyuan']['latex_escape_repair'], generation=generation)
+            status = 200
+        except OCRError as error:
+            payload = {'raw_output': raw, 'lines': None, 'generation': generation,
+                       'parse_error': {'code': error.code, 'message': str(error)}}
+            status = 502
+        return APIResponse(json.dumps(payload, ensure_ascii=False).encode(), status, monotonic() - started)

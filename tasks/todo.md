@@ -47,12 +47,14 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); đã được c
 **Mô tả:** Tách parser raw JSON array khỏi envelope adapter. Lấy `repair_latex_json` notebook chuẩn làm candidate để kiểm thử có giới hạn; strict là mặc định, guarded opt-in. Ưu tiên lỗi thực tế HunyuanOCR, không xây parser LaTeX tổng quát.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Code fences/JSON/schema/bbox/order được kiểm nghiêm; kiểm raw math và decoded để bắt cả `\frac`/`\beta`/`\text` bị JSON decode thành ký tự điều khiển. Không bỏ row lỗi/renumber hoặc tự nhận output cắt token là thành công.
-- [ ] Guarded chỉ sửa escaping trong trường text/math `$…$`/`$$…$$` chắc chắn, giữ phần ngoài math và escape đúng; revalidate sau sửa, lưu raw/fixed/repair events riêng. Ca mơ hồ/không khôi phục chắc chắn phải lỗi.
-- [ ] Golden expected độc lập bao phủ escape JSON hợp lệ nhưng đổi LaTeX, escape không hợp lệ, nhiều span, linebreak/backslash/quote, Unicode, delimiter hỏng/truncation; strict mặc định không âm thầm sửa và guarded chưa pass thì không bật deploy.
+- [x] Code fences/JSON/schema/bbox/order được kiểm nghiêm; kiểm raw math và decoded để bắt cả `\frac`/`\beta`/`\text` bị JSON decode thành ký tự điều khiển. Không bỏ row lỗi/renumber hoặc tự nhận output cắt token là thành công.
+- [x] Guarded chỉ sửa escaping trong trường text/math `$…$`/`$$…$$` chắc chắn, giữ phần ngoài math và escape đúng; revalidate sau sửa, lưu raw/fixed/repair events riêng. Ca mơ hồ/không khôi phục chắc chắn phải lỗi.
+- [x] Golden expected độc lập bao phủ escape JSON hợp lệ nhưng đổi LaTeX, escape không hợp lệ, nhiều span, linebreak/backslash/quote, Unicode, delimiter hỏng/truncation; strict mặc định không âm thầm sửa và guarded chưa pass thì không bật deploy.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_hunyuan_parser.py tests/test_hunyuan_adapter.py tests/test_hunyuan_recording.py -q`; test input raw và expected literal độc lập với helper, gồm ca strict parse thành công nhưng phải từ chối công thức hỏng.
 **Phụ thuộc:** T02. **File dự kiến:** `src/hunyuan_ocr/parser.py` (mới), `src/hunyuan_ocr/runtime.py`, `tests/test_hunyuan_parser.py` (mới). **Cỡ:** M.
+
+**Evidence:** 89 focused tests pass; strict bắt single-backslash JSON escapes hợp lệ nhưng sai LaTeX, guarded chỉ whitelist trong dollar math. Đã tái hiện/sửa ca thiếu delimiter bị JSON decode thành control character. Không parser LaTeX tổng quát.
 
 ## T04 — Tách ảnh inference khỏi ảnh crop
 

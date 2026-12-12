@@ -13,7 +13,7 @@ DEFAULT_CONFIG = {
         "max_pixels": 1048576, "max_side": 1600, "max_new_tokens": 4096,
         "do_sample": False, "repetition_penalty": 1.08, "use_cache": True, "prompt": PROMPT,
         "latex_escape_repair": "strict"},
-    "svtr": {"model_path": "models/inference/svtr_viethtr", "device": "cpu"},
+    "svtr": {"model_path": "models/inference/svtr_viethtr", "device": "cpu", "python_executable": None},
     "ocr": {"use_svtr": True},
     "preprocessing": {},
     "server": {"max_bytes": 15 * 1024 * 1024, "max_pixels": 20_000_000},
@@ -59,6 +59,9 @@ def load_config(value=None):
     if type(h["repetition_penalty"]) not in (int, float) or not math.isfinite(h["repetition_penalty"]) or h["repetition_penalty"] <= 0:
         raise ValueError("Invalid repetition penalty")
     svtr_device = config["svtr"]["device"]
+    python = config['svtr']['python_executable']
+    if python is not None and (not isinstance(python, str) or not python.strip() or not Path(python).is_absolute()):
+        raise ValueError('svtr.python_executable must be an absolute path or null')
     if not isinstance(svtr_device, str) or not (svtr_device in {"cpu", "gpu"}
             or (svtr_device.startswith("gpu:") and svtr_device[4:].isdigit())):
         raise ValueError("SVTR device must be cpu, gpu or gpu:<index>")

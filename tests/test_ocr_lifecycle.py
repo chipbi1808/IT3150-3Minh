@@ -26,6 +26,26 @@ def test_startup_errors_propagate():
         OCRPipeline(hunyuan_client=Hunyuan(),svtr_factory=fail)
 
 
+def test_worker_interpreter_selects_adapter_and_closes(monkeypatch):
+    calls=[]
+    class Worker:
+        def __init__(self, model_dir, **kwargs): calls.append(kwargs)
+        def close(self): calls.append('closed')
+    monkeypatch.setattr('src.svtr.worker_proxy.WorkerRecognizer', Worker)
+    pipeline=OCRPipeline({'svtr':{'python_executable':'/worker/bin/python','device':'gpu:0'}},
+                         hunyuan_client=Hunyuan())
+    assert calls==[{'python_executable':'/worker/bin/python','device':'gpu:0'}]
+    pipeline.close()
+    assert calls[-1]=='closed'
+
+
+@pytest.mark.parametrize('value', ['', 'relative/python', 3])
+def test_invalid_worker_interpreter_configuration(value):
+    from src.ocr_pipeline.config import load_config
+    with pytest.raises(ValueError, match='python_executable'):
+        load_config({'svtr':{'python_executable':value}})
+
+
 def test_failure_cleans_workspace_and_opt_in_keeps_artifacts(tmp_path):
     failing=OCRPipeline({'ocr':{'use_svtr':False}},hunyuan_client=Hunyuan(fail=True))
     with pytest.raises(PipelineError):failing.run(image_bytes())

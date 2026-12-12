@@ -15,6 +15,11 @@ from .pipeline import now
 
 def verify_model(model_dir=DEFAULT_MODEL, *, device="cpu"):
     recognizer = SVTRRecognizer(model_dir, device=device)
+    return verify_recognizer(recognizer)
+
+
+def verify_recognizer(recognizer):
+    """Same retained parity checks, also usable in the persistent worker."""
     root = recognizer.directory
     manifest = recognizer.manifest
     validation = manifest["validation"]

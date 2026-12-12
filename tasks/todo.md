@@ -357,3 +357,16 @@ tests bắt. Contract validator, source/notebook syntax/no-output và diff check
 Worker CPU chạy model thật: 3/3 tensor parity, max_abs=0, decoded text trùng;
 crop thật status `ok`, process được reap sau close. GPU installation/kernel/parity,
 library resolution/VRAM/benchmark/API smoke vẫn pending vì local không có CUDA GPU.
+
+### Colab worker không tìm thấy driver — 13/12/2026
+
+- [x] Tái hiện bằng failing test: worker dựng lại LD_LIBRARY_PATH nhưng bỏ sót
+  `/usr/lib64-nvidia`, phù hợp lỗi người dùng `ImportError: libcuda.so.1` khi
+  import Paddle GPU sau khi dependencies đã cài thành công.
+- [x] Thêm đường dẫn driver Colab sau các library directories của venv; tiếp tục
+  loại đường dẫn CUDA/cuDNN của kernel và toolkit stubs. Không đổi dependencies.
+
+Evidence: 21 focused tests; full suite **764 tests + 63 subtests passed**, 1 warning
+TestClient/httpx có sẵn; contract và diff checks đạt. Log người dùng xác nhận Hunyuan
+generate trên GPU FP16, nhưng SVTR chưa qua import; cần cập nhật source và chạy
+lại GPU smoke trên chính Colab để xác nhận import/kernel/parity/library isolation.

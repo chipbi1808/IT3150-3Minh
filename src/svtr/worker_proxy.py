@@ -22,9 +22,12 @@ def worker_environment(python_executable):
     prefix = Path(python_executable).absolute().parent.parent
     libraries = sorted(prefix.glob('lib/python*/site-packages/nvidia/*/lib'))
     libraries += sorted(prefix.glob('lib/python*/site-packages/paddle/libs'))
+    # Colab exposes the host driver here, outside the worker's CUDA runtime.
+    # https://github.com/pytorch/pytorch/issues/107960
     env.update(PATH=str(prefix/'bin') + ':/usr/bin:/bin', PYTHONNOUSERSITE='1',
                LD_LIBRARY_PATH=':'.join(map(str, libraries + [
-                   Path('/usr/local/nvidia/lib64'), Path('/usr/lib/x86_64-linux-gnu')])))
+                   Path('/usr/lib64-nvidia'), Path('/usr/local/nvidia/lib64'),
+                   Path('/usr/lib/x86_64-linux-gnu')])))
     return env
 
 

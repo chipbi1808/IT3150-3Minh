@@ -106,3 +106,20 @@ def test_environment_drops_secrets_and_foreign_loader_paths(monkeypatch):
     assert 'NGROK_AUTHTOKEN' not in env and 'LD_PRELOAD' not in env
     assert '/foreign' not in env.get('LD_LIBRARY_PATH','')
     assert env['PYTHONNOUSERSITE']=='1'
+
+
+def test_colab_driver_remains_visible_after_sanitizing_loader_paths(tmp_path, monkeypatch):
+    prefix = tmp_path/'svtr-gpu'
+    runtime = prefix/'lib/python3.13/site-packages/nvidia/cuda_runtime/lib'
+    paddle = prefix/'lib/python3.13/site-packages/paddle/libs'
+    runtime.mkdir(parents=True)
+    paddle.mkdir(parents=True)
+    monkeypatch.setenv('LD_LIBRARY_PATH',
+                       '/usr/lib64-nvidia:/kernel/cudnn:/usr/local/cuda/lib64/stubs')
+    env = worker_environment(prefix/'bin/python')
+    paths = env['LD_LIBRARY_PATH'].split(':')
+    assert '/usr/lib64-nvidia' in paths
+    assert paths.index(str(runtime)) < paths.index('/usr/lib64-nvidia')
+    assert paths.index(str(paddle)) < paths.index('/usr/lib64-nvidia')
+    assert '/kernel/cudnn' not in paths
+    assert '/usr/local/cuda/lib64/stubs' not in paths

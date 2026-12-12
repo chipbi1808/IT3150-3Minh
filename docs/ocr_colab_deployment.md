@@ -91,6 +91,11 @@ không mở cổng mạng, không dùng pickle hoặc shell. JSON frames có phi
 request ID, size limit và timeout. stdout native của Paddle không đi chung IPC.
 Worker không nhận API/tunnel secrets, PYTHONPATH, PYTHONHOME hoặc LD_PRELOAD;
 LD_LIBRARY_PATH được dựng từ library directories của venv và driver hệ thống.
+Driver search path có `/usr/lib64-nvidia` cho Colab; CUDA/cuDNN trong venv vẫn
+đứng trước các đường dẫn hệ thống. Không kế thừa toàn bộ LD_LIBRARY_PATH của
+kernel hoặc thêm CUDA toolkit stubs. Nếu gặp `ImportError: libcuda.so.1` sau khi
+cài dependencies thành công, cập nhật source worker và chạy lại SVTR smoke;
+không cần cài lại Paddle chỉ để sửa đường dẫn driver.
 Crash/timeout/protocol failure đóng/reap worker, không retry inference. Startup
 lỗi chặn server; stop pipeline đóng worker. Linux parent-death signal cũng kết
 thúc worker khi API parent bị kill. Timeout không phải fallback hay auto restart.

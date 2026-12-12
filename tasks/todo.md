@@ -323,3 +323,37 @@ C04 evidence: thiếu Jedi được tái hiện bằng 2 failing tests trước 
 Evidence người dùng: Python 3.13/Torch 2.14.1+cu130/Torchvision 0.29.1+cu130, dry-run bị constraint NumPy 1.26.4 chặn. Đã tái hiện riêng lỗi snapshot chọn metadata cũ khi NumPy mới có ưu tiên cao hơn; người dùng sau đó xác nhận active metadata=import=2.4.6 tại /usr/local/lib/python3.13/dist-packages/numpy/__init__.py, chứng minh constraint 1.26.4 không phản ánh NumPy đang dùng. Không cần nâng NumPy hoặc tạo lại runtime này.
 
 C05 evidence: 4 failing tests tái hiện snapshot metadata cũ, metadata/import mismatch, NumPy 1.26/Python 3.13 và traceback thiếu lỗi gốc; sau sửa 24 focused tests pass. Full suite 730 tests + 63 subtests pass (49.37s, 1 TestClient/httpx warning có sẵn); canonical contract và notebook syntax/no-output pass. Chưa chạy lại installer/model trên Colab sau bản sửa, GPU smoke vẫn pending.
+
+## SVTR GPU worker V1 — Approved
+
+- [ ] G01 (M): IPC/proxy và worker load-once; kiểm bytes/Unicode, timeout/crash,
+  malformed response, secret/library environment và cleanup bằng process thật.
+  Files: worker/proxy/protocol + tests. Verify: pytest tests/test_svtr_worker.py.
+- [ ] G02 (S, sau G01): config chọn interpreter và pipeline adapter, CPU giữ nguyên;
+  init failure cleanup. Files: config/pipeline + lifecycle tests. Verify focused tests.
+- [ ] G03 (M, sau G01): installer venv không system packages, dry-run/lock/pip check;
+  kernel + actual library + real model smoke. Files: helper/runtime + installer tests.
+  Verify focused tests; GPU installation/kernel/parity pending nếu thiếu GPU.
+- [ ] G04 (M, sau G02/G03): paired crop benchmark CPU/GPU và API timings/VRAM;
+  tests identity/hash, agreement, metrics và unavailable telemetry. Files: benchmark,
+  telemetry + tests. Verify focused tests; model GPU benchmark pending nếu thiếu GPU.
+- [ ] G05 (M, sau G03/G04): notebook GPU mới điều phối source và CPU opt-in;
+  gate smokes, optional benchmark, stop cleanup. Files: notebook/docs + checks.
+  Verify notebook syntax/no-output and deployment tests.
+- [ ] G06 (S, sau G05): full regression, contract, diff/mutation review và evidence;
+  GPU installation/kernel/parity/VRAM/benchmark/API smoke pending nếu thiếu runtime.
+  Files: validation report/task status. Không push/merge.
+
+### Sửa lỗi worker/installer — 12/12/2026
+
+- [x] Tái hiện 5 failing tests: response `status` sai kiểu làm thoát nhánh cleanup;
+  installer thiếu inventory và chưa bảo toàn/kiểm chứng lock khi reuse venv.
+- [x] Kiểm kiểu response trước membership check; lưu inventory/resolution theo venv,
+  kiểm version/URL/SHA-256 sau install, giữ lock khi đổi thư mục evidence và từ chối drift.
+
+Evidence: worker 9/9 tests, installer 8/8 tests; full suite **763 tests + 63 subtests
+passed**, 1 warning TestClient/httpx có sẵn. Ba mutation trong bản sao tạm đều bị
+tests bắt. Contract validator, source/notebook syntax/no-output và diff checks đạt.
+Worker CPU chạy model thật: 3/3 tensor parity, max_abs=0, decoded text trùng;
+crop thật status `ok`, process được reap sau close. GPU installation/kernel/parity,
+library resolution/VRAM/benchmark/API smoke vẫn pending vì local không có CUDA GPU.

@@ -96,3 +96,20 @@ def test_notebook_install_failure_includes_underlying_error_and_saves_log(tmp_pa
     with pytest.raises(RuntimeError,match='NumPy constraint is incompatible'):
         exec(compile(installer,'dependency_cell','exec'),namespace)
     assert 'NumPy constraint is incompatible' in (tmp_path/'ocr-install.log').read_text()
+
+
+def test_isolated_gpu_notebook_keeps_base_off_and_gates_worker_smoke():
+    notebook=json.loads(Path('notebooks/deploy_ocr_colab_svtr_gpu.ipynb').read_text())
+    sources=[''.join(c['source']) for c in notebook['cells']]
+    for index,cell in enumerate(notebook['cells']):
+        if cell['cell_type']=='code':
+            compile(sources[index],f'worker_cell{index}','exec')
+            assert not cell['outputs']
+    installer=next(s for s in sources if 'scripts.colab_dependencies' in s)
+    assert "'--svtr', 'off'" in installer and 'scripts.prepare_svtr_worker' in installer
+    assert 'python_executable' in ''.join(sources)
+    smoke=next(i for i,s in enumerate(sources) if 'src.svtr.worker_smoke' in s)
+    server=next(i for i,s in enumerate(sources) if 'src.ocr_server.app:create_app' in s)
+    assert smoke < server and 'SMOKES_PASSED' in sources[server]
+    assert 'src.svtr.worker_benchmark' in ''.join(sources)
+    assert 'src.svtr.worker_api_benchmark' in ''.join(sources)

@@ -35,3 +35,143 @@ Không khởi động bản model thứ hai trong cùng GPU runtime. Health 200 
 Ngay sau T02: model load, prompt hash, raw output, formula separation, native BF16/FP16 và peak VRAM. Ở T17: thêm before/after/constraints/dry-run/pip check/import/kernel/Paddle runtime và package/model/source revisions, hai presets Base/Base+SVTR, reading order/geometry, tiếng Việt/mixed/formula/EXIF/ảnh lớn, load-once/tuần tự/auth/upload/cleanup, timing/VRAM. Thiếu runtime thì checkpoint pending, chưa có số đo hoặc cam kết model thật.
 
 Nguồn API đã đối chiếu: [PyTorch BF16 capability](https://docs.pytorch.org/docs/stable/generated/torch.cuda.is_bf16_supported.html), [Transformers HunYuanVL processor](https://huggingface.co/docs/transformers/model_doc/hunyuan_vl), [FastAPI lifespan](https://fastapi.tiangolo.com/advanced/lifespan/). Tài liệu Transformers hiện khuyến nghị eager như điểm bắt đầu; implementation giữ attention mặc định của notebook đã thành công theo baseline được chấp thuận, chưa tự ép eager/SDPA.
+
+
+## SVTR GPU worker V1: notebook riêng
+
+Dùng `notebooks/deploy_ocr_colab_svtr_gpu.ipynb` khi Paddle GPU không thể resolve
+cùng foundation Colab. Notebook cũ giữ nguyên trong lượt triển khai worker.
+Spec đã duyệt: `tasks/spec-svtr-gpu-worker.md`.
+
+Chạy tuần tự runtime GPU → Drive → source revision → dependencies → weights →
+config → model smoke → optional benchmark → server → optional tunnel → POST → stop.
+Notebook clone chỉ nhận source đã commit vào remote/bundle. Source mới còn local
+phải được commit chọn lọc rồi đưa qua Git bundle hoặc do người dùng tự publish;
+workflow này không tự push/merge. Không dùng bundle cũ thiếu các module worker.
+
+```python
+USE_SVTR = True
+SVTR_DEVICE = 'gpu:0'  # 'cpu' là lựa chọn tường minh.
+WORKER_BUILD = 'gpu'  # Cùng build có thể benchmark CPU/GPU.
+PADDLE_VERSION = '3.3.0'
+PADDLE_INDEX = 'https://www.paddlepaddle.org.cn/packages/stable/cu130/'
+```
+
+Base installer chạy `--svtr off`, giữ nguyên constraints của Torch và NVIDIA
+packages. Helper worker tạo `/content/svtr-gpu/` không system-site-packages, có
+bootstrap pip riêng khi Python hệ thống thiếu ensurepip, dry-run → khóa URL/hash
+wheel → install → pip check → kiểm package inventory. Không cài Torch vào worker,
+không dùng `--no-deps`, không kéo requirements local pin NumPy 1.26.4 vào Python
+3.13. Nếu đổi CPU/GPU build, CUDA index hoặc phiên bản Paddle, chọn venv path mới;
+helper từ chối đổi selection trong venv đang có. Evidence nằm trong
+`/content/svtr-worker-dependencies/`; log streaming ở `/content/svtr-worker-install.log`.
+
+Installer lưu inventory (phiên bản và metadata nguồn wheel) cùng resolution đã
+khóa trong `.svtr-installation.json` ở venv, đồng thời xuất `inventory.json` và
+`resolution.txt` vào thư mục evidence. Chạy lại vẫn giữ lock đầy đủ, kể cả khi
+đổi thư mục evidence và dry-run không cần cài thêm package. Inventory, nguồn
+wheel hoặc resolution thay đổi sẽ chặn reuse; chọn venv path mới để cài lại.
+Venv đã có dependencies từ installer cũ nhưng chưa có state kiểm chứng cũng cần
+path mới. Trước khi công bố install thành công, URL và SHA-256 trong metadata
+wheel đã cài phải khớp dry-run đã khóa; bước này chưa xác nhận CUDA hoạt động.
+
+Config mới có field tùy chọn:
+
+```json
+{"svtr":{"device":"gpu:0","python_executable":"/content/svtr-gpu/bin/python"}}
+```
+
+`python_executable: null` giữ recognizer trong process hiện tại, bao gồm chế độ
+CPU hiện có. Đường dẫn interpreter phải tuyệt đối; không resolve symlink executable
+sang Python hệ thống vì như vậy mất prefix của venv. Muốn cài CPU-only trong
+notebook mới: `WORKER_BUILD='cpu'`, `SVTR_DEVICE='cpu'`. Không fallback GPU → CPU.
+
+Worker load model một lần, nhận crop bytes đã kiểm hash qua socketpair local;
+không mở cổng mạng, không dùng pickle hoặc shell. JSON frames có phiên bản,
+request ID, size limit và timeout. stdout native của Paddle không đi chung IPC.
+Worker không nhận API/tunnel secrets, PYTHONPATH, PYTHONHOME hoặc LD_PRELOAD;
+LD_LIBRARY_PATH được dựng từ library directories của venv và driver hệ thống.
+Crash/timeout/protocol failure đóng/reap worker, không retry inference. Startup
+lỗi chặn server; stop pipeline đóng worker. Linux parent-death signal cũng kết
+thúc worker khi API parent bị kill. Timeout không phải fallback hay auto restart.
+
+Venv chỉ tách Python packages. Smoke thực tế phải chạy tensor inference/parity
+rồi kiểm `/proc/self/maps`: libcudart/cuDNN và các CUDA compute libraries đã nạp
+phải thuộc venv, libcuda của driver hệ thống được phép. Runtime gọi
+`cudaRuntimeGetVersion` và `cudnnGetVersion` từ đúng paths đã nạp, ghi cả build
+versions và runtime versions. Thiếu library evidence hoặc nạp library ngoài venv
+là lỗi chặn smoke. Sau inference GPU đầu tiên, worker cũng kiểm library paths.
+Smoke kiểm Paddle compiled CUDA, device availability/name, tensor matmul thực
+trên GPU và toàn bộ export fixtures với tolerance gốc. Model/CTC/preprocessing
+và batch size 1 giữ nguyên. Một số CUDA packaging/layout khác có thể bị gate từ
+chối; cần điều tra evidence, không bỏ gate để tiếp tục.
+
+```bash
+python -m scripts.prepare_svtr_worker --venv /content/svtr-gpu \
+  --output /content/svtr-worker-dependencies --device gpu:0
+python -m src.svtr.worker_smoke --python /content/svtr-gpu/bin/python \
+  --model-dir /content/ocr-models/svtr --device gpu:0 \
+  --report /content/ocr-svtr-smoke.json
+```
+
+Các lệnh module chạy từ repository. Smoke report dùng exclusive creation: muốn
+chạy lại dùng tên mới hoặc xóa đúng report runtime cũ như notebook thực hiện.
+Hunyuan và SVTR vẫn dùng chung VRAM; process/venv isolation không làm tăng VRAM.
+
+### Benchmark CPU/GPU
+
+Bật `RUN_BENCHMARK=True` khi đã pass smokes và server đang dừng. GPU worker build
+cần sẵn có cho cả hai chế độ. Notebook chạy Hunyuan/classification một lần để
+snapshot crop ledger, rồi dùng đúng bbox/crop bytes/hash đó cho CPU và GPU. Mỗi
+chế độ có worker mới; benchmark không chạy parity/tensor warmup trong worker trước
+cold timing. Một cold pass và mặc định ba warm passes, từng crop batch size 1.
+Cold sau smoke ở process trước vẫn có thể hưởng OS/driver cache; không gọi đây là
+cold machine/disk-cache benchmark.
+
+| Metric | Định nghĩa |
+|---|---|
+| Model loading | Thời gian constructor recognizer trong worker; gồm bundle checks, Paddle import, predictor initialization |
+| Worker startup | Wall time spawn + imports + model load + IPC init |
+| Cold inference | Lần recognize_bytes đầu tiên của worker mới |
+| Warm inference | Mean per-line latency từng warm pass; đồng thời lưu từng dòng |
+| Mean latency per line | Mean tất cả dòng của các warm passes |
+| Total SVTR | Wall duration từng full pass, không gồm load; crop benchmark không ghi ảnh pad ra disk |
+| End-to-end API | POST → nhận/parse JSON; cold POST đầu và các warm POST, không gồm server startup |
+| VRAM | nvidia-smi sampled peak theo pid@GPU-UUID và toàn GPU theo UUID, kèm khoảng lấy mẫu và lỗi |
+| Agreement | Exact decoded string equality từng crop/pass; ghi thêm CPU/GPU stability, không phải OCR accuracy |
+
+GPU memory sampler lấy mẫu mặc định 50 ms cộng thời gian query; báo actual maximum
+sample gap. Đây là lower bound của peak, có monitoring overhead; global memory
+bao gồm Colab kernel/background processes. Không có NVSMI hoặc N/A thì ghi
+unavailable; thiếu PID entry không phải đo được 0. Paddle peak allocated/reserved
+là allocator counters bổ sung, không thay toàn bộ VRAM của Inference engine.
+
+API benchmark khởi động fresh server CPU rồi GPU tuần tự, dùng cùng bytes ảnh.
+Báo PID Hunyuan/server và worker để đối chiếu sampled process peaks. So bbox/crop
+hash trên từng response; nếu Hunyuan trả geometry/crops khác, ghi not comparable,
+không diễn giải chênh lệch API latency như phép so sánh giữ nguyên đầu vào SVTR.
+Không override output Hunyuan để ép pairing. Reports giữ fingerprints agreement,
+không dump text dự đoán. Fixture/timing fake trong tests không là số đo GPU thật.
+
+```bash
+python -m src.svtr.worker_benchmark --artifact-root /path/to/workspace \
+  --classification-manifest outputs/line_classification/RUN/manifest.json \
+  --python /content/svtr-gpu/bin/python --model-dir /content/ocr-models/svtr \
+  --warm-runs 3 --report /content/svtr-cpu-gpu-benchmark.json
+python -m src.svtr.worker_api_benchmark --config /content/ocr-server.json \
+  --image /content/ocr-demo-input.image --python /content/svtr-gpu/bin/python \
+  --warm-runs 3 --report /content/svtr-api-benchmark.json
+```
+
+Snapshot benchmark được dọn bằng TemporaryDirectory; server vẫn không giữ exam
+images. Cell stop dọn input/smoke/benchmark reports; lưu report được phép trước
+khi dọn nếu cần evidence. Không commit ảnh/weights/secrets/notebook outputs.
+
+Nguồn API: [Python venv](https://docs.python.org/3/library/venv.html),
+[Python subprocess/pass_fds](https://docs.python.org/3/library/subprocess.html),
+[Paddle synchronize](https://www.paddlepaddle.org.cn/documentation/docs/en/api/paddle/device/synchronize_en.html),
+[NVIDIA selective queries](https://docs.nvidia.com/deploy/nvidia-smi/index.html#selective-query-options).
+
+**Chưa có evidence GPU Colab:** GPU installation, kernel smoke, parity, actual
+GPU library resolution, VRAM, CPU/GPU benchmark và end-to-end GPU API smoke đều
+pending đến khi chạy thật. CPU verification không thay các checkpoint này.

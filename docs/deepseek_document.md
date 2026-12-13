@@ -55,16 +55,21 @@ Một đề dùng một manifest; nhiều đề dùng các manifest/thư mục k
 
 Chạy từ repository bằng venv đã cài `requirements.txt`. Nếu chưa có venv,
 tạo venv local rồi cài requirements theo README; không cần requirements GPU.
-Đặt `DEEPSEEK_API_KEY` trong environment của shell. Module không tự đọc `.env`
-và không nhận key qua command line; `.env.example` chỉ có tên biến/placeholders.
-Key DeepSeek được nhập trên máy local, không đặt trong notebook hoặc Colab Secrets.
+CLI tự nạp `.env` trong thư mục chạy lệnh, không tìm lên thư mục cha.
+Chạy từ repository root và lưu key trong `.env` trên máy local:
+
+```dotenv
+DEEPSEEK_API_KEY=replace-with-your-deepseek-key
+DEEPSEEK_MODEL=deepseek-flash
+```
+
+Biến môi trường đã đặt sẵn được ưu tiên hơn `.env`; `--model` được ưu tiên hơn
+`DEEPSEEK_MODEL`. Giá trị trong `.env` được đọc nguyên văn, không nội suy `${...}`.
+Không cần `export` khi dùng `.env`. File `.env` đã được gitignore; `.env.example`
+chỉ chứa placeholders. Key DeepSeek không đặt trong notebook hoặc Colab Secrets.
 `OCR_API_KEY` ở Colab là key riêng do người dùng tự đặt để bảo vệ OCR server.
 
 ```bash
-read -rsp 'DeepSeek API key: ' DEEPSEEK_API_KEY
-export DEEPSEEK_API_KEY
-export DEEPSEEK_MODEL=deepseek-flash
-
 .venv/bin/python -m src.llm_correction \
   --input /path/to/exam-de-001/exam-input.json \
   --output /path/to/exam-de-001/corrected.json

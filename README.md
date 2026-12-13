@@ -6,7 +6,8 @@ Unified OCR runner có CLI và FastAPI. HunyuanOCR Base nhận dạng/layout/rea
 
 Hai notebook triển khai có mục **Xuất một đề gồm nhiều ảnh**: khai báo thứ tự ảnh,
 tải ZIP chứa JSON OCR nguyên bản và `exam-input.json`. Trên local, đặt
-`DEEPSEEK_API_KEY` trong environment rồi chạy:
+`DEEPSEEK_API_KEY` trong `.env` tại repository root rồi chạy các lệnh bên dưới
+từ thư mục đó. CLI tự nạp `.env`, ưu tiên biến môi trường đã đặt sẵn:
 
 ```bash
 .venv/bin/python -m src.llm_correction \

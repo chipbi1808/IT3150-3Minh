@@ -63,8 +63,8 @@ workflow này không tự push/merge. Không dùng bundle cũ thiếu các modul
 
 Capture nhiều ảnh đã bật sẵn: chạy cell để chọn ảnh, rồi nhập các số thứ tự theo
 danh sách notebook hiển thị. Phải liệt kê đủ mỗi ảnh đúng một lần; thư mục và ZIP
-kết quả tự có tên mới mỗi lần chạy. Key DeepSeek chỉ nhập ở terminal local sau
-khi tải ZIP, theo [hướng dẫn sửa chính tả](deepseek_document.md); Colab chỉ cần
+kết quả tự có tên mới mỗi lần chạy. Key DeepSeek được lưu trong `.env` trên máy
+local, theo [hướng dẫn sửa chính tả](deepseek_document.md); Colab chỉ cần
 `OCR_API_KEY` trong Secrets, thêm `NGROK_AUTHTOKEN` nếu chủ động bật tunnel.
 
 ```python

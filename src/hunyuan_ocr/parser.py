@@ -12,7 +12,7 @@ from .errors import OCRError
 TEXT_STRING = re.compile(r'"text"\s*:\s*"((?:[^"\\]|\\[\s\S])*)"')
 MATH = re.compile(r'\$\$[^$]*?\$\$|(?<!\$)\$(?!\$)[^$\n]*?\$(?!\$)')
 # Only commands seen in OCR-style formulas; extend with a failing real-output fixture.
-COMMANDS = frozenset('frac dfrac tfrac beta alpha text nu rho theta begin end sqrt left right geq leq cdot times pm sum int mathrm mathbb overline quad qquad in neq equiv'.split())
+COMMANDS = frozenset('frac dfrac tfrac beta alpha text nu rho theta begin end sqrt left right geq geqslant leq cdot times pm sum int mathrm mathbb overline quad qquad in neq equiv'.split())
 
 
 def _math_escapes(content, mode, base, events):

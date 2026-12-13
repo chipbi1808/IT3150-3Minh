@@ -14,7 +14,7 @@ def test_strict_preserves_correctly_encoded_content(text):
     assert result['repair_events']==[]
 
 
-@pytest.mark.parametrize('command', ['frac{a}{b}','beta','text{đúng}','nu','rho','alpha'])
+@pytest.mark.parametrize('command', ['frac{a}{b}','beta','text{đúng}','nu','rho','alpha','geqslant'])
 def test_single_backslash_math_never_silently_decodes_corrupt(command):
     raw='[{"box":[0,0,10,10],"text":"$'+chr(92)+command+'$"}]'
     with pytest.raises(OCRError):parse_model_output(raw)
@@ -22,6 +22,16 @@ def test_single_backslash_math_never_silently_decodes_corrupt(command):
     assert repaired['lines'][0]['text']=='$'+chr(92)+command+'$'
     assert repaired['raw_output']==raw and repaired['fixed_output']!=raw
     assert repaired['repair_events']
+
+
+@pytest.mark.parametrize('raw', [
+    r'[{"box":[0,0,10,10],"text":"$\geqslantExtra$"}]',
+    r'[{"box":[0,0,10,10],"text":"ngoài \geqslant"}]',
+    r'[{"box":[0,0,10,10],"text":"$\geqslant"}]',
+])
+def test_geqslant_recovery_requires_exact_command_and_complete_math_boundaries(raw):
+    with pytest.raises(OCRError):
+        parse_model_output(raw, mode='guarded')
 
 
 def test_repair_leaves_other_text_and_valid_math_escapes_untouched():

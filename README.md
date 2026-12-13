@@ -136,6 +136,10 @@ Response chỉ là Document Construct JSON, không crop/base64. Error body `{"er
 
 Parser strict mặc định, kiểm cả raw LaTeX để ngăn escape JSON hợp lệ làm đổi `\frac`, `\beta`, `\text`. `hunyuan.latex_escape_repair="guarded"` là opt-in có golden tests, chỉ phục hồi dollar-math xác định chắc chắn, lưu raw/fixed/repair events; ca mơ hồ báo lỗi. Không phải parser LaTeX tổng quát. Output cắt token không thành tài liệu rỗng giả.
 
+Notebook GPU worker đã chọn `guarded` cho demo, gồm recovery `\geqslant` được
+kiểm bằng fixture tổng hợp. Cập nhật source và config trên Colab nếu smoke ở
+revision cũ báo `UNSAFE_LATEX_ESCAPE`; không bỏ kiểm tra smoke.
+
 Notebook triển khai: [`deploy_ocr_colab.ipynb`](notebooks/deploy_ocr_colab.ipynb). Hướng dẫn weights/Drive/Git bundle/tunnel, early smoke và cleanup ở [Colab deployment](docs/ocr_colab_deployment.md). Notebook mới chỉ gọi source, không copy OCR logic. Notebook `hunyuanocr_api_colab.ipynb` là lịch sử API, không là config mặc định.
 
 Hai preset chuẩn bị CER/WER/Formula CER, omission và latency khi có ground truth; chưa chạy toàn benchmark, không có số đo chất lượng từ mock. Checkpoint GPU ngay sau T02 và T17 **pending** vì chưa có runtime Colab kết nối trong phiên triển khai. Theo dõi [evidence](docs/ocr_refactor_validation.md), [task progress](tasks/todo.md), [architecture](docs/architecture.md) và [Construct contract](docs/document_construct.md).

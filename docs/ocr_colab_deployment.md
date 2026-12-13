@@ -67,6 +67,19 @@ kết quả tự có tên mới mỗi lần chạy. Key DeepSeek được lưu t
 local, theo [hướng dẫn sửa chính tả](deepseek_document.md); Colab chỉ cần
 `OCR_API_KEY` trong Secrets, thêm `NGROK_AUTHTOKEN` nếu chủ động bật tunnel.
 
+Notebook GPU worker chọn `hunyuan.latex_escape_repair='guarded'` cho demo;
+default của thư viện và notebook cũ vẫn là `strict`. Chế độ này chỉ escape lại
+backslash của các lệnh được cho phép trong dollar-math có delimiter đầy đủ,
+gồm `\frac` và `\geqslant`; không đổi nội dung công thức. Raw/fixed output và
+repair events được lưu để đối chiếu. Lệnh chưa hỗ trợ, delimiter mơ hồ và output
+bị cắt vẫn gây lỗi smoke; không bỏ assertion để tiếp tục.
+
+Nếu smoke cũ báo `UNSAFE_LATEX_ESCAPE` với `\geqslant`, cập nhật source bằng cell
+có `REPO_URL`, rồi dùng config `guarded` và chạy lại cell upload dưới **Model
+smoke gates**. Không cần cài lại dependencies hoặc giải nén lại weights cho sửa
+parser này. Notebook đang mở từ revision cũ vẫn có thể ghi đè config về `strict`:
+dùng cell config mới hoặc sửa đúng giá trị đó trước khi chạy lại smoke.
+
 ```python
 USE_SVTR = True
 SVTR_DEVICE = 'gpu:0'  # 'cpu' là lựa chọn tường minh.

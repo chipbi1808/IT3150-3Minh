@@ -147,21 +147,21 @@ hạn, rollback an toàn và ghi JSON đầy đủ cho toàn đề.
 các trang thành Markdown. Tách renderer khỏi contract Construct legacy.
 
 **Acceptance criteria:**
-- [ ] Python API/CLI xuất đúng một `document.md` cho đề hai hoặc nhiều trang,
+- [x] Python API/CLI xuất đúng một `document.md` cho đề hai hoặc nhiều trang,
   sort theo page_index/reading_order; một newline giữa dòng, hai giữa trang;
   không lặp số câu hoặc tự viết lại câu nối qua ranh giới trang.
-- [ ] Công thức, số, Unicode, newline nội tại, nội dung lặp có chủ ý và fallback
+- [x] Công thức, số, Unicode, newline nội tại, nội dung lặp có chủ ý và fallback
   giữ nguyên; không rò mask IDs/warnings/metadata, không gọi API/import model
   hoặc mở crop. Input thiếu/trùng thứ tự và status/content sai bị từ chối.
-- [ ] Ghi atomic/no-overwrite; JSON input không thay đổi; exit 0/2/1 theo plan,
+- [x] Ghi atomic/no-overwrite; JSON input không thay đổi; exit 0/2/1 theo plan,
   content source lấy từ `content` đã validate, không tự sửa JSON nguồn.
 
 **Verification:**
-- [ ] `.venv/bin/python -m pytest tests/test_document_export.py -q`;
+- [x] `.venv/bin/python -m pytest tests/test_document_export.py -q`;
   golden bytes cho hai trang có câu nối, formula và dòng fallback.
-- [ ] `.venv/bin/python -m src.document_export --help` và
+- [x] `.venv/bin/python -m src.document_export --help` và
   `.venv/bin/python -m compileall -q src/document_export`.
-- [ ] Chạy subprocess chặn network/model imports; đọc Markdown và so chuỗi
+- [x] Chạy subprocess chặn network/model imports; đọc Markdown và so chuỗi
   LaTeX/số với originals, xác nhận chỉ có một file Markdown cho cả manifest.
 
 **Dependencies:** D04.
@@ -170,6 +170,8 @@ các trang thành Markdown. Tách renderer khỏi contract Construct legacy.
 `src/llm_correction/inputs.py` (expose validator output dùng chung),
 `tests/test_document_export.py`.
 **Estimated scope:** M.
+
+**Evidence D05:** 277 tests + 7 subtests (correction/export + Construct/metadata regression) pass. Renderer subprocess chặn requests/model/network vẫn xuất đúng Markdown. D05 dùng thêm helper atomic bytes tách từ writer JSON hiện có để tránh lặp logic; tests cleanup/no-overwrite được giữ.
 
 ## D06 — Lưu JSON nhiều ảnh từ notebook và hướng dẫn sử dụng
 

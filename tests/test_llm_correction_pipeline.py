@@ -102,7 +102,7 @@ def test_existing_output_and_io_failure_never_publish_or_call_again(tmp_path, mo
     monkeypatch.setattr(io.os, "link", fail_link)
     with pytest.raises(OSError):
         run_correction(path, output, client=client)
-    assert not output.exists() and not list(tmp_path.glob(".json-*.tmp"))
+    assert not output.exists() and not list(tmp_path.glob(".*.tmp"))
 
 
 def test_cli_failure_does_not_leak_key_or_exam_text(tmp_path, monkeypatch, capsys):

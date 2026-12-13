@@ -110,7 +110,13 @@ def write_json_exclusive(path: Path, value: dict) -> str:
     content = (
         json.dumps(value, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
     ).encode("utf-8")
-    fd, temporary = tempfile.mkstemp(prefix=".json-", suffix=".tmp", dir=path.parent)
+    return write_bytes_exclusive(path, content)
+
+
+def write_bytes_exclusive(path: Path, content: bytes) -> str:
+    """Publish complete bytes atomically, refusing files and dangling symlinks."""
+    path = Path(path)
+    fd, temporary = tempfile.mkstemp(prefix=".artifact-", suffix=".tmp", dir=path.parent)
     try:
         with os.fdopen(fd, "wb") as stream:
             stream.write(content)

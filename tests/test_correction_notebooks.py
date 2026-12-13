@@ -1,7 +1,9 @@
 """Capture complete ordered notebook responses; never publish a partial exam."""
 
 import json
+import os
 from pathlib import Path
+import subprocess
 from types import SimpleNamespace
 import sys
 
@@ -113,7 +115,7 @@ def test_capture_refuses_credential_leaking_endpoints(tmp_path, url):
 def test_notebook_optional_capture_cells_execute_with_explicit_image_order(tmp_path, monkeypatch, name):
     notebook = json.loads((Path("notebooks") / name).read_text())
     cells = ["".join(c["source"]) for c in notebook["cells"]]
-    upload = next(s for s in cells if "CAPTURE_EXAM = False" in s)
+    upload = next(s for s in cells if "CAPTURE_EXAM =" in s)
     save = next(s for s in cells if "capture_exam(" in s)
     downloaded = []
     files = SimpleNamespace(upload=lambda: {"last.jpg": b"second", "first.png": b"first"},
@@ -135,3 +137,47 @@ def test_notebook_optional_capture_cells_execute_with_explicit_image_order(tmp_p
         if cell["cell_type"] == "code":
             compile("".join(cell["source"]), "notebook", "exec")
             assert not cell["outputs"]
+
+
+def test_gpu_notebook_bootstrap_selects_published_branch_and_imports_from_outside_repo(tmp_path):
+    repo = Path(__file__).resolve().parents[1]
+    notebook = json.loads((repo / "notebooks/deploy_ocr_colab_svtr_gpu.ipynb").read_text())
+    source = next("".join(c["source"]) for c in notebook["cells"]
+                  if "REPO_URL =" in "".join(c["source"]))
+    bootstrap = source.split("if not REPO.exists():", 1)[0]
+    bootstrap = bootstrap.replace("Path('/content/ocr-pipeline')", f"Path({str(repo)!r})")
+    script = bootstrap + "\nfrom src.llm_correction.capture import capture_exam\n"
+    script += "assert BRANCH == 'feature/llm-correction-local'\nassert SOURCE_BUNDLE is None\n"
+    result = subprocess.run([sys.executable, "-I", "-c", script], cwd=tmp_path,
+                            capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("order", ["2,1", "", "1", "1,1", "0,1", "1,3", "first,second"])
+def test_gpu_notebook_prompts_for_complete_page_order_and_can_capture_twice(tmp_path, monkeypatch, order):
+    notebook = json.loads(Path("notebooks/deploy_ocr_colab_svtr_gpu.ipynb").read_text())
+    sources = ["".join(c["source"]) for c in notebook["cells"]]
+    upload = next(s for s in sources if "CAPTURE_EXAM =" in s)
+    save = next(s for s in sources if "capture_exam(" in s)
+    downloaded = []
+    files = SimpleNamespace(upload=lambda: {"last.jpg": b"second", "first.png": b"first"},
+                            download=downloaded.append)
+    monkeypatch.setitem(sys.modules, "google.colab", SimpleNamespace(files=files))
+    monkeypatch.setattr("builtins.input", lambda prompt: order)
+    monkeypatch.setenv("OCR_API_KEY", "test")
+    session = OCRSession()
+    monkeypatch.setattr(requests.Session, "post", lambda self, *a, **k: session.post(*a, **k))
+    namespace = {"Path": lambda p: tmp_path / Path(p).name, "BASE_URL": "https://example.test", "os": os}
+    exec(compile(upload, "upload", "exec"), namespace)
+    if order != "2,1":
+        with pytest.raises(ValueError):
+            exec(compile(save, "capture", "exec"), namespace)
+        assert not session.calls and not downloaded
+        return
+    for _ in range(2):
+        exec(compile(save, "capture", "exec"), namespace)
+    assert len(set(downloaded)) == 2
+    manifests = list(tmp_path.rglob("exam-input.json"))
+    assert len(manifests) == 2
+    for manifest in manifests:
+        assert [p["lines"][0]["original"] for p in load_exam(manifest)["pages"]] == ["first", "second"]

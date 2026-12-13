@@ -10,6 +10,12 @@ mỗi request và giữ nguyên output Document Construct.
 Trong `notebooks/deploy_ocr_colab.ipynb` hoặc
 `notebooks/deploy_ocr_colab_svtr_gpu.ipynb`, sau khi server sẵn sàng:
 
+Notebook GPU worker mặc định lấy branch `feature/llm-correction-local` từ GitHub,
+đã đặt đường dẫn import và bật capture. Chỉ cần chạy cell upload, chọn ảnh, rồi
+chạy cell tiếp và nhập thứ tự bằng số, ví dụ `2,1,3` theo danh sách được in ra.
+Mỗi lần chạy tạo thư mục/ZIP mới; không cần sửa tên file trong code. Có thể điền
+`EXAM_IMAGE_ORDER` thủ công nếu muốn. Notebook cũ vẫn dùng các bước thủ công sau:
+
 1. Đến phần **Xuất một đề gồm nhiều ảnh**, bật `CAPTURE_EXAM = True`, chạy cell
    upload và chọn tất cả PNG/JPEG của cùng một đề.
 2. Điền `EXAM_IMAGE_ORDER = ['trang-1.png', 'trang-2.jpg', ...]` theo thứ tự trang
@@ -51,8 +57,12 @@ Chạy từ repository bằng venv đã cài `requirements.txt`. Nếu chưa có
 tạo venv local rồi cài requirements theo README; không cần requirements GPU.
 Đặt `DEEPSEEK_API_KEY` trong environment của shell. Module không tự đọc `.env`
 và không nhận key qua command line; `.env.example` chỉ có tên biến/placeholders.
+Key DeepSeek được nhập trên máy local, không đặt trong notebook hoặc Colab Secrets.
+`OCR_API_KEY` ở Colab là key riêng do người dùng tự đặt để bảo vệ OCR server.
 
 ```bash
+read -rsp 'DeepSeek API key: ' DEEPSEEK_API_KEY
+export DEEPSEEK_API_KEY
 export DEEPSEEK_MODEL=deepseek-flash
 
 .venv/bin/python -m src.llm_correction \

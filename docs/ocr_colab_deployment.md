@@ -51,10 +51,21 @@ cùng foundation Colab. Notebook cũ giữ nguyên trong lượt triển khai wo
 Spec đã duyệt: `tasks/spec-svtr-gpu-worker.md`.
 
 Chạy tuần tự runtime GPU → Drive → source revision → dependencies → weights →
-config → model smoke → optional benchmark → server → optional tunnel → POST → stop.
+config → model smoke → optional benchmark → server → optional tunnel → POST →
+upload đề nhiều ảnh → nhập thứ tự trang → tải ZIP → stop.
+Notebook mặc định fetch branch `feature/llm-correction-local` từ `origin` và đặt
+repo vào đường dẫn import của kernel. `SOURCE_BUNDLE=None` giữ luồng online;
+file bundle cũ trong `/content` không tự thay thế source GitHub. Muốn dùng offline
+thì đặt rõ `SOURCE_BUNDLE=Path('/content/ocr-source.bundle')` trước cell source.
 Notebook clone chỉ nhận source đã commit vào remote/bundle. Source mới còn local
 phải được commit chọn lọc rồi đưa qua Git bundle hoặc do người dùng tự publish;
 workflow này không tự push/merge. Không dùng bundle cũ thiếu các module worker.
+
+Capture nhiều ảnh đã bật sẵn: chạy cell để chọn ảnh, rồi nhập các số thứ tự theo
+danh sách notebook hiển thị. Phải liệt kê đủ mỗi ảnh đúng một lần; thư mục và ZIP
+kết quả tự có tên mới mỗi lần chạy. Key DeepSeek chỉ nhập ở terminal local sau
+khi tải ZIP, theo [hướng dẫn sửa chính tả](deepseek_document.md); Colab chỉ cần
+`OCR_API_KEY` trong Secrets, thêm `NGROK_AUTHTOKEN` nếu chủ động bật tunnel.
 
 ```python
 USE_SVTR = True

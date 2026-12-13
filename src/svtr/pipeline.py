@@ -1,4 +1,4 @@
-"""Run SVTR on verified text crops and publish independent immutable artifacts."""
+"""Run SVTR on verified text/mixed crops and publish immutable artifacts."""
 
 import re
 from copy import deepcopy
@@ -48,8 +48,8 @@ def recognize_line(root, directory, line, get_recognizer):
     )}
     record.update(text=None, confidence=None, status="skipped", issues=[],
                   elapsed_seconds=0.0, preprocessing=None, model_input=None)
-    if line["label"] != "text":
-        record["skip_reason"] = "LABEL_NOT_TEXT"
+    if line["label"] not in ("text", "mixed"):
+        record["skip_reason"] = "FORMULA_ONLY"
         return record
     try:
         data = resolve_path(root, line["crop_path"]).read_bytes()
@@ -99,7 +99,7 @@ def run_svtr(classification_manifest, artifact_root, run_id, model_dir=DEFAULT_M
     root = Path(artifact_root).resolve(strict=True)
     manifest, manifest_bytes, source_path = load_manifest(root, classification_manifest)
     run = reserve_run(root, run_id)
-    # Lazily initialize so no-text and upstream-failed runs need no Paddle/model.
+    # Formula-only and upstream-failed runs need no Paddle/model.
     active = recognizer
 
     def get_recognizer():

@@ -2,6 +2,13 @@
 
 Dùng `notebooks/deploy_ocr_colab.ipynb` trong GPU runtime sạch. Notebook chỉ điều phối source; tham chiếu thực nghiệm là luồng INLINE_PROMPT_V2 cuối `Hunyoan.ipynb`. Bản thực nghiệm có cell thử cũ không chạy tuần tự đầy đủ; không dùng nó làm server notebook.
 
+Khi bật `USE_SVTR`, cả notebook này và `notebooks/deploy_ocr_colab_svtr_gpu.ipynb`
+gọi module repo để chạy SVTR trên toàn bộ crop `text`/`mixed`. Dòng có chữ cái
+ngoài công thức được nhận dạng; số và dấu câu ngoài công thức chưa đủ để chọn
+dòng. Quy tắc nằm trong repo, không có bản sao trong cell notebook. Sau khi đổi
+source, cập nhật checkout Colab từ branch/bundle mới và dừng/khởi động lại server.
+Git bundle chỉ chứa commits; thay đổi local chưa commit không được đưa vào bundle.
+
 1. Bật GPU, kiểm name/compute support. Native BF16 được kiểm với `including_emulation=False`, ghi emulation riêng. T4 dùng FP16 tường minh. Không đổi model/prompt/resize/attention để vượt lỗi mà không có phép thử đối chiếu.
 2. Mount Drive, clone repository, checkout branch/revision cần demo. Nếu branch chưa được người dùng công bố, local xuất `git bundle create /tmp/ocr-source.bundle feature/ocr-pipeline-colab`, upload bundle vào `/content/ocr-source.bundle`. Notebook clone remote rồi fetch bundle; không push hoặc merge remote.
 3. Trong GPU runtime mới, chỉ cài overlay `requirements-colab.txt` qua `scripts.colab_dependencies`. Chọn USE_SVTR/SVTR_DEVICE/PADDLE_VERSION/PADDLE_INDEX trước cell dependencies. Installer snapshot/constraints foundation → ghi pip check trước (kể cả IPython thiếu Jedi) → dry-run phải giải quyết toàn bộ conflicts/kiểm consumers → cài resolution đã khóa → so before/after → pip check sau → imports/CUDA/Paddle kernel process mới. Không import local requirements, không thay phiên bản foundation hoặc dùng --no-deps. Runtime đã downgrade phải xóa/tạo lại, không chỉ restart kernel. Xem README phần Dependencies trên Colab.

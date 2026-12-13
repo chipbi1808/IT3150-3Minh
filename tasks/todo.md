@@ -370,3 +370,19 @@ Evidence: 21 focused tests; full suite **764 tests + 63 subtests passed**, 1 war
 TestClient/httpx có sẵn; contract và diff checks đạt. Log người dùng xác nhận Hunyuan
 generate trên GPU FP16, nhưng SVTR chưa qua import; cần cập nhật source và chạy
 lại GPU smoke trên chính Colab để xác nhận import/kernel/parity/library isolation.
+
+### Routing SVTR cho dòng có chữ ngoài công thức — 13/12/2026
+
+- [x] Tái hiện việc bỏ sót `mixed` bằng 15 failing tests trước sửa; giữ classifier v2,
+  mở rộng stage SVTR và benchmark crop/API sang `text`/`mixed` trên cùng crop bytes.
+- [x] Kiểm Unicode, chữ trước/sau/giữa công thức, delimiter lỗi; công thức chỉ có
+  số/dấu câu bên ngoài vẫn skip và không mở crop. Giữ Hunyuan/LaTeX/Construct.
+- [x] Đồng bộ README, hướng dẫn SVTR/Colab, architecture, Construct và spec worker.
+
+Evidence: 59 focused tests đạt trước bổ sung case benchmark failure; full suite cuối
+**782 tests + 63 subtests passed**, 1 warning TestClient/httpx có sẵn. Contract CLI và
+diff checks đạt. Mutation bỏ routing mixed trong bản sao tạm làm 10 cases thất bại,
+5 formula cases vẫn đạt. `POST /ocr` với injected models trả 200, mixed/formula/mixed
+có SVTR status ok/skipped/ok và giữ nội dung Construct. Deployment tests kiểm syntax/
+no-output của cả hai notebook; notebook tiếp tục gọi module repo. GPU smoke trên
+Colab cho revision mới chưa chạy; không suy OCR accuracy hoặc latency từ fake models.

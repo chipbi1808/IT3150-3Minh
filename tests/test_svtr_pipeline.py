@@ -49,21 +49,22 @@ def mutate(root, manifest, report, change, index=0):
     write_json(manifest, report)
 
 
-def test_only_text_calls_model_and_sources_are_immutable(tmp_path):
+def test_text_and_mixed_call_model_and_sources_are_immutable(tmp_path):
     manifest, source = classified(tmp_path, ["", "$x$", "Ta có $x$", "Việt Nam"])
     original = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
-    # Formula/mixed crops are never opened: remove them before the run.
+    # Formula-only crops are never opened: remove them before the run.
     sidecar = page(tmp_path, source)
     for line in sidecar["lines"]:
-        if line["label"] != "text":
+        if line["label"] == "formula":
             (tmp_path / line["crop_path"]).unlink()
     remaining = {p: b for p, b in original.items() if p.exists()}
     recognizer = FakeRecognizer()
     result = pipeline.run_svtr(manifest, tmp_path, "svtr", recognizer=recognizer)
-    assert len(recognizer.calls) == 2
-    assert result["counts"] == {"recognized": 2, "empty": 0, "skipped": 2, "failed": 0}
+    assert len(recognizer.calls) == 3
+    assert result["counts"] == {"recognized": 3, "empty": 0, "skipped": 1, "failed": 0}
     output = page(tmp_path, result)
-    assert [r["status"] for r in output["lines"]] == ["ok", "skipped", "skipped", "ok"]
+    assert [r["status"] for r in output["lines"]] == ["ok", "skipped", "ok", "ok"]
+    assert output["lines"][1]["skip_reason"] == "FORMULA_ONLY"
     assert all("hunyuan_content" not in r for r in output["lines"])
     assert all(p.read_bytes() == b for p, b in remaining.items())
     snapshot = tmp_path / result["source_classification"]["snapshot_path"]
@@ -114,13 +115,44 @@ def test_manifest_rejected_before_reserving_run(tmp_path):
     assert not (tmp_path / "outputs/svtr/svtr").exists()
 
 
-def test_no_text_and_no_content_need_no_model(tmp_path, monkeypatch):
-    manifest, _ = classified(tmp_path, bodies=[body(["$x$", "a $x$"]), body([])])
+def test_formula_only_and_no_content_need_no_model(tmp_path, monkeypatch):
+    manifest, _ = classified(tmp_path, bodies=[body(["$x$", "1. $$x$$."]), body([])])
     monkeypatch.setattr(pipeline, "SVTRRecognizer", lambda *_: pytest.fail("must not load model"))
     result = pipeline.run_svtr(manifest, tmp_path, "svtr", model_dir=tmp_path / "missing")
     assert result["model"] is None and result["status"] == "success"
     assert result["counts"]["skipped"] == 2 and page(tmp_path, result, 1)["lines"] == []
     assert main(["--classification-manifest", str(manifest), "--artifact-root", str(tmp_path), "--run-id", "cli"]) == 0
+
+
+@pytest.mark.parametrize("content,expected", [
+    ("Ta có $$x=1$$", "ok"),
+    ("$$x=1$$ đúng", "ok"),
+    ("$$x$$ và $$y$$", "ok"),
+    ("α $$x$$", "ok"),
+    ("e\u0302\u0301 $$x$$", "ok"),
+    ("(II) $$x$$", "ok"),
+    (r"Ta có \(x=1\)", "ok"),
+    (r"\[x=1\] đúng", "ok"),
+    ("$x=1", "ok"),
+    ("Ta có $$x=1", "ok"),
+    ("  $$x=1$$  ", "skipped"),
+    ("1. $$x=1$$", "skipped"),
+    ("$$x=1$$.", "skipped"),
+    ("$$x$$ = $$y$$; 2", "skipped"),
+    ("$$x$$ $$y$$", "skipped"),
+])
+def test_letters_outside_math_route_the_whole_crop_to_svtr(tmp_path, content, expected):
+    manifest, classification = classified(tmp_path, [content])
+    line = page(tmp_path, classification)["lines"][0]
+    crop = tmp_path / line["crop_path"]
+    crop_bytes = crop.read_bytes()
+    if expected == "skipped":
+        crop.unlink()
+    recognizer = FakeRecognizer()
+    result = pipeline.run_svtr(manifest, tmp_path, "svtr", recognizer=recognizer)
+    output = page(tmp_path, result)["lines"][0]
+    assert output["status"] == expected
+    assert recognizer.calls == ([crop_bytes] if expected == "ok" else [])
 
 
 @pytest.mark.parametrize("prediction_status,expected", [("empty_prediction", "review_required"), ("failed", "failed")])

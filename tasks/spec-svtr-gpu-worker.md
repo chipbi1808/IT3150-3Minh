@@ -127,3 +127,19 @@ Colab là điều kiện cần kiểm chứng bằng runtime thật, không ph�
   tích hợp worker cần thiết. Notebook cũ giữ nguyên trong lượt implementation này.
 - GPU installation, kernel smoke, parity, VRAM, benchmark và end-to-end GPU API
   smoke đều pending nếu không có runtime Colab thật. Không push/merge.
+
+## Bổ sung routing SVTR — 13/12/2026
+
+Theo yêu cầu người dùng, mở rộng SVTR sang `mixed`: dòng có chữ cái Unicode
+ngoài công thức đều chạy nhận dạng trên toàn bộ crop. Giữ nguyên classifier v2
+và các delimiter hiện có; số/dấu câu ngoài công thức không đủ để đổi `formula`
+thành `mixed`. Delimiter lỗi vẫn là `mixed`, được nhận dạng và giữ cảnh báo nguồn.
+Các dòng `text` tiếp tục chạy như trước, kể cả nội dung rỗng hoặc chỉ có số.
+
+`formula` được bỏ qua với `FORMULA_ONLY`; không đọc crop/load model nếu cả run
+không có `text`/`mixed`. CPU/GPU và benchmark crop/API dùng cùng tập nhãn.
+Worker protocol, preprocessing và policy Construct `preserve_predictions` giữ
+nguyên: Hunyuan/LaTeX là nội dung provisional, SVTR prediction lưu riêng.
+Notebook tiếp tục gọi module của branch; cần cập nhật source và restart server
+trên Colab để nhận thay đổi. Tests phải kiểm dòng mixed, công thức có số/dấu câu,
+Unicode, crop integrity, enrichment và luồng OCRPipeline như notebook sử dụng.

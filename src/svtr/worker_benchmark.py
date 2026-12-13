@@ -20,7 +20,7 @@ def load_crops(root, manifest_path):
     for entry in manifest['pages']:
         page = load_page(root, entry, manifest['run_id'], seen)
         for line in page['lines']:
-            if line['label'] != 'text':
+            if line['label'] not in ('text', 'mixed'):
                 continue
             data = resolve_path(root, line['crop_path']).read_bytes()
             if sha256(data).hexdigest() != line['crop_sha256']:
@@ -32,7 +32,7 @@ def load_crops(root, manifest_path):
             crops.append({k: line[k] for k in ('page_id','line_id','reading_order','bbox','crop_sha256')})
             crops[-1]['data'] = data
     if not crops:
-        raise ValueError('Benchmark requires at least one text crop')
+        raise ValueError('Benchmark requires at least one text or mixed crop')
     return crops
 
 

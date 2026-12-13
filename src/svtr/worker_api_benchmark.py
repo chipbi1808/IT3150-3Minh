@@ -37,9 +37,10 @@ def measure_api(url, data, mime, key, *, warm_runs=3):
         document = response.json()
         timings.append(perf_counter()-start)
         validate_document(document)
-        text_lines = [line for page in document['pages'] for line in page['lines'] if line['label']=='text']
-        if not text_lines or any(line['svtr']['status'] not in {'ok','empty_prediction'} for line in text_lines):
-            raise RuntimeError('SVTR API benchmark requires successful real text-region inference')
+        eligible_lines = [line for page in document['pages'] for line in page['lines']
+                          if line['label'] in ('text', 'mixed')]
+        if not eligible_lines or any(line['svtr']['status'] not in {'ok','empty_prediction'} for line in eligible_lines):
+            raise RuntimeError('SVTR API benchmark requires successful real text/mixed-region inference')
         identity, predictions = [], []
         for page in document['pages']:
             for line in page['lines']:

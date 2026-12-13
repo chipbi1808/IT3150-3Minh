@@ -51,9 +51,12 @@ def test_real_stages_keep_predictions_formula_order_and_geometry(use_svtr):
     assert lines[0]['svtr']['text']==('SVTR Việt' if use_svtr else None)
     assert lines[0]['construct']['selected_content']=='Tiếng Việt'
     assert lines[1]['svtr']['text'] is None and lines[1]['hunyuan_content']=='$x^2$'
+    assert lines[2]['svtr']['text']==('SVTR Việt' if use_svtr else None)
+    assert lines[2]['svtr']['status']==('ok' if use_svtr else 'skipped')
+    assert lines[2]['construct']['selected_content']=='Có $a$'
     assert all(l['source_polygon'] for l in lines)
     assert document['pipeline']['artifacts']['ephemeral'] is True
-    assert s.calls==int(use_svtr)
+    assert s.calls==2*int(use_svtr)
 
 
 def test_failed_countercheck_retains_complete_document():

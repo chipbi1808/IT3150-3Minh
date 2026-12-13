@@ -44,6 +44,17 @@ def test_crop_ledger_validates_source_hash_and_geometry(tmp_path):
     with pytest.raises(ValueError,match='hash'):load_crops(tmp_path,manifest)
 
 
+def test_crop_ledger_includes_mixed_and_skips_formula_only(tmp_path):
+    manifest, report = classified(tmp_path, ['text', 'Ta có $$x$$', '1. $$x$$.'])
+    lines = page(tmp_path, report)['lines']
+    (tmp_path / lines[2]['crop_path']).unlink()
+    crops = load_crops(tmp_path, manifest)
+    assert [crop['line_id'] for crop in crops] == [line['line_id'] for line in lines[:2]]
+    assert [crop['data'] for crop in crops] == [
+        (tmp_path / line['crop_path']).read_bytes() for line in lines[:2]
+    ]
+
+
 def test_unavailable_gpu_telemetry_is_not_reported_as_zero(monkeypatch):
     monkeypatch.setattr('src.svtr.worker_telemetry.subprocess.run',lambda *a,**kw: (_ for _ in ()).throw(FileNotFoundError()))
     with VRAMSampler() as sample:pass
@@ -51,12 +62,13 @@ def test_unavailable_gpu_telemetry_is_not_reported_as_zero(monkeypatch):
     assert sample.report()['gpu_peak_mib']=={}
 
 
-def test_api_measurement_checks_crop_identity_on_every_request(monkeypatch):
+@pytest.mark.parametrize('texts', [None, ['Ta có $$x=1$$']])
+def test_api_measurement_checks_crop_identity_on_every_request(monkeypatch, texts):
     from copy import deepcopy
     from src.svtr.worker_api_benchmark import measure_api
     from src.ocr_pipeline import OCRPipeline
     from tests.test_ocr_pipeline import Hunyuan, SVTR, image_bytes
-    document=OCRPipeline(hunyuan_client=Hunyuan(),svtr_recognizer=SVTR()).run(image_bytes())
+    document=OCRPipeline(hunyuan_client=Hunyuan(texts),svtr_recognizer=SVTR()).run(image_bytes())
     calls=[]
     class Response:
         def raise_for_status(self):pass
@@ -107,7 +119,9 @@ def test_measure_api_real_http_and_detects_changed_crop():
         server.shutdown();server.server_close();thread.join(timeout=2)
 
 
-@pytest.mark.parametrize('texts,status',[(['text'],'failed'),(['$x$'],'skipped')])
+@pytest.mark.parametrize('texts,status',[
+    (['text'],'failed'), (['Ta có $$x$$'],'failed'), (['$x$'],'skipped'),
+])
 def test_api_benchmark_rejects_failed_or_absent_svtr_inference(monkeypatch,texts,status):
     from src.ocr_pipeline import OCRPipeline
     from tests.test_ocr_pipeline import Hunyuan, SVTR, image_bytes

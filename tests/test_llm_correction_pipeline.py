@@ -1,7 +1,6 @@
 """Whole-exam batching, rollback and a reviewable CLI result without network."""
 
 import json
-from pathlib import Path
 import subprocess
 import sys
 
@@ -126,7 +125,7 @@ def post(self, url, **kwargs):
     records=json.loads(kwargs['json']['messages'][1]['content'])['lines']
     edits=[{'span_id':s['span_id'],'replacement':'diện'} for r in records for s in r['spans'] if s['text']=='diên']
     r=requests.Response(); r.status_code=200; r._content_consumed=True
-    r._content=json.dumps({'choices':[{'finish_reason':'stop','message':{'content':json.dumps({'edits':edits})}}]}).encode()
+    r._content=json.dumps({'choices':[{'finish_reason':'stop','message':{'role':'assistant','content':json.dumps({'edits':edits})}}]}).encode()
     return r
 requests.Session.post=post
 raise SystemExit(main(sys.argv[1:]))

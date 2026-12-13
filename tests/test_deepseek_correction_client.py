@@ -126,3 +126,12 @@ def test_oversized_or_invalid_utf8_response_is_rejected():
         client = DeepSeekClient(api_key="test", session=FakeSession(r))
         with pytest.raises(CorrectionError):
             client.correct(RECORDS)
+
+
+def test_response_must_be_an_assistant_message():
+    result = response('{"edits":[]}')
+    body = json.loads(result.content)
+    body["choices"][0]["message"]["role"] = "user"
+    client = DeepSeekClient(api_key="test", session=FakeSession(response(body=body)))
+    with pytest.raises(CorrectionError):
+        client.correct(RECORDS)

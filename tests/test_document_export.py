@@ -117,3 +117,28 @@ raise SystemExit(main(sys.argv[1:]))
     again = subprocess.run([sys.executable, "-m", "src.document_export", "--input", str(source), "--output", str(target)],
                            capture_output=True, text=True)
     assert again.returncode == 1
+
+
+def test_verified_source_and_empty_line_have_success_exit_zero(tmp_path, monkeypatch, capsys):
+    from src.document_construct import construct_document
+    from tests.test_document_construct import line, page
+    from src.llm_correction.__main__ import main as correction_main
+    from src.document_export.__main__ import main as export_main
+    import requests
+    import json
+    doc = construct_document([page([line("$x=2$", status="reviewed", final_text="$x=2$", label="formula"),
+                                    line("", order=2, status="reviewed", final_text="")])])
+    write_json(tmp_path / "verified.json", doc)
+    manifest = tmp_path / "exam.json"
+    write_json(manifest, {"document_id": "verified", "pages": [
+        {"page_index": 1, "source_json": "verified.json", "source_page_id": "p1"}]})
+    def forbidden(*args, **kwargs):
+        raise AssertionError("No editable words; network must not be called")
+    monkeypatch.setattr(requests.Session, "post", forbidden)
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "offline-test")
+    output = tmp_path / "corrected.json"
+    assert correction_main(["--input", str(manifest), "--output", str(output)]) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "ok"
+    target = tmp_path / "document.md"
+    assert export_main(["--input", str(output), "--output", str(target)]) == 0
+    assert target.read_bytes() == b"$x=2$\n"

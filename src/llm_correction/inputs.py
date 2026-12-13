@@ -7,6 +7,7 @@ from jsonschema import Draft202012Validator
 
 from src.contracts.io import ensure_json_value, read_json, relative_path, resolve_path
 from src.contracts.validation import StrictValidator
+from src.document_construct.assembly import page_inventory, positive_int, valid_id
 from src.document_construct.validation import validate_document
 from .protection import validate_changes
 
@@ -39,6 +40,7 @@ def validate_source_document(document):
             or document["gaps"] or document["unresolved"]):
         raise ValueError("Incomplete or failed upstream document")
     inventory = document["source_inventory"]
+    page_inventory(inventory)
     actual = {p["page_id"]: p for p in document["pages"]}
     if (len(inventory) != len(actual)
             or {e.get("page_id") for e in inventory} != set(actual)):
@@ -49,12 +51,13 @@ def validate_source_document(document):
             raise ValueError("Upstream page order mismatch")
         lines = source["lines"]
         _orders(lines, "reading_order")
-        if "line_count" in entry and entry["line_count"] != len(lines):
+        if "line_count" in entry and (type(entry["line_count"]) is not int or entry["line_count"] != len(lines)):
             raise ValueError("Upstream line count mismatch")
         if "expected_lines" in entry:
             expected = entry["expected_lines"]
             if (not isinstance(expected, list) or len(expected) != len(lines)
-                    or any(not isinstance(e, dict) for e in expected)
+                    or any(not isinstance(e, dict) or not valid_id(e.get("line_id"))
+                           or not positive_int(e.get("reading_order")) for e in expected)
                     or {(e.get("line_id"), e.get("reading_order")) for e in expected}
                     != {(l["line_id"], l["reading_order"]) for l in lines}):
                 raise ValueError("Upstream line inventory mismatch")
@@ -104,30 +107,27 @@ def validate_corrected_document(document):
     """Validate structure, inventory and statuses without loading source files."""
     _check_schema(document, "corrected document")
     _orders(document["pages"], "page_index")
-    sources, pages = set(), {}
+    sources, page_line_ids = set(), {}
+    warning_refs = {(w["page_index"], w.get("line_id")) for w in document["warnings"]}
     for page in document["pages"]:
         relative_path(page["source_json"])
         identity = (page["source_json"], page["source_page_id"])
         if identity in sources:
             raise ValueError("Duplicate source page")
         sources.add(identity)
-        pages[page["page_index"]] = page
+        page_line_ids[page["page_index"]] = {l["line_id"] for l in page["lines"]}
         _orders(page["lines"], "reading_order")
         if len({l["line_id"] for l in page["lines"]}) != len(page["lines"]):
             raise ValueError("Duplicate line ID")
         for line in page["lines"]:
             if (line["status"] == "corrected") != (line["content"] != line["original"]):
                 raise ValueError("Correction content/status mismatch")
-            if line["status"] == "fallback" and not any(
-                w["page_index"] == page["page_index"] and w.get("line_id") == line["line_id"]
-                for w in document["warnings"]
-            ):
+            if line["status"] == "fallback" and (page["page_index"], line["line_id"]) not in warning_refs:
                 raise ValueError("Fallback requires a line warning")
         validate_changes(page)
     for warning in document["warnings"]:
-        page = pages.get(warning["page_index"])
-        if page is None or ("line_id" in warning
-                            and warning["line_id"] not in {l["line_id"] for l in page["lines"]}):
+        ids = page_line_ids.get(warning["page_index"])
+        if ids is None or ("line_id" in warning and warning["line_id"] not in ids):
             raise ValueError("Warning references missing page or line")
     expected = "review_required" if document["warnings"] else "ok"
     if document["status"] != expected:

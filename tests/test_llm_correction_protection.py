@@ -63,7 +63,8 @@ def test_formula_or_unknown_label_is_not_opened(label):
     assert not protect_page(correction_page("dien tich x", label=label)).spans
 
 
-@pytest.mark.parametrize("replacement", ["", "diện  tích", "diện2", "$x=3$", "diện.", "diện\n", "diện\x00", "\u0301"])
+@pytest.mark.parametrize("replacement", ["", "diện  tích", "diện2", "$x=3$", "diện.", "diện\n", "diện\x00", "\u0301",
+                                        "αβ", "ₓ", "hai", "cm", "X"])
 def test_replacement_cannot_introduce_nonletters_or_delete_a_word(replacement):
     protected = protect_page(correction_page("Tính diên tích $x=2$."))
     span = next(s for s in protected.spans.values() if s.word == "diên")
@@ -119,3 +120,8 @@ def test_repeated_numeric_set_does_not_allow_swapping_formulas():
     page["lines"][0]["content"] = "Tính $x=2$, $y=1$."
     with pytest.raises(ValueError):
         validate_changes(page)
+
+
+def test_unicode_subscript_or_accented_variable_cannot_be_opened_as_prose():
+    protected = protect_page(correction_page("Tính diên tích ₓ x́."))
+    assert {s.word for s in protected.spans.values()} == {"Tính", "diên", "tích"}

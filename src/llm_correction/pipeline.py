@@ -6,7 +6,7 @@ from pathlib import Path
 from src.contracts.io import write_json_exclusive
 from .client import CorrectionError, DeepSeekClient
 from .inputs import load_exam, validate_corrected_document
-from .protection import apply_edits, protect_page, validate_changes
+from .protection import apply_edits, protect_page
 
 
 def _payload_size(records):
@@ -65,7 +65,6 @@ def _correct(document, client, max_chars, max_lines):
                 else:
                     line["content"] = contents[line["line_id"]]
                     line["status"] = "corrected" if line["content"] != line["original"] else "unchanged"
-        validate_changes(page)
     document["status"] = "review_required" if document["warnings"] else "ok"
     validate_corrected_document(document)
     return document

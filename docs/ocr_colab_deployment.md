@@ -14,7 +14,7 @@ Git bundle chỉ chứa commits; thay đổi local chưa commit không được 
 3. Trong GPU runtime mới, chỉ cài overlay `requirements-colab.txt` qua `scripts.colab_dependencies`. Chọn USE_SVTR/SVTR_DEVICE/PADDLE_VERSION/PADDLE_INDEX trước cell dependencies. Installer snapshot/constraints foundation → ghi pip check trước (kể cả IPython thiếu Jedi) → dry-run phải giải quyết toàn bộ conflicts/kiểm consumers → cài resolution đã khóa → so before/after → pip check sau → imports/CUDA/Paddle kernel process mới. Không import local requirements, không thay phiên bản foundation hoặc dùng --no-deps. Runtime đã downgrade phải xóa/tạo lại, không chỉ restart kernel. Xem README phần Dependencies trên Colab.
 4. Chuẩn bị Drive archives: Hunyuan mặc định `/content/drive/MyDrive/models/hunyuanocr_15.zip`, SVTR `/content/drive/MyDrive/models/svtr_viethtr.zip`. Sửa path theo Drive thực tế. ZIP phải chứa files ở root, không thêm thư mục bao ngoài. SVTR là export hiện có gồm inference.json/pdiparams, dictionary, architecture, validation/dynamic outputs và export_manifest; không dùng training checkpoint trực tiếp cho inference.
 5. Helper `python -m scripts.prepare_ocr_colab_weights` kiểm ZIP path traversal, checksum cache và SVTR export contract, không ghi đè cache khác. Nếu Hunyuan chưa có archive, notebook tải Base về runtime; không commit weights/cache/archives lên Git.
-6. Cấu hình `OCR_CONFIG`, model paths và `ocr.use_svtr`; lấy `OCR_API_KEY` từ Colab Secrets, không in key. Có thể thêm `NGROK_AUTHTOKEN` nếu bật tunnel. `latex_escape_repair` mặc định strict; guarded là opt-in đã có golden tests cho dollar-math xác định chắc chắn, không sửa mọi backslash.
+6. Cấu hình `OCR_CONFIG`, model paths và `ocr.use_svtr`; lấy `OCR_API_KEY` từ Colab Secrets, không in key. Có thể thêm `NGROK_AUTHTOKEN` nếu bật tunnel. `latex_escape_repair` mặc định strict; guarded là opt-in có tests cho bốn kiểu delimiter và arbitrary macro; chỉ sửa escape trong row.text và math có ranh giới rõ, không sửa mọi backslash.
 7. Chạy smoke command nguồn trước server, để process smoke thoát và giải phóng GPU trước khi server load model:
 
 ```bash
@@ -34,7 +34,7 @@ python -m uvicorn src.ocr_server.app:create_app --factory \
 
 Không khởi động bản model thứ hai trong cùng GPU runtime. Health 200 xác nhận startup xong, chưa xác minh độ chính xác OCR. Server startup logs ở `/content/ocr-server.log` chỉ dùng chẩn đoán runtime; không có API key hoặc nội dung bài thi trong application logs mặc định.
 
-9. POST ảnh PNG/JPEG được phép sử dụng qua multipart `image`, Bearer key, timeout client phù hợp (notebook demo 600 giây). Chỉ nhận JSON Document Construct. Base/SVTR predictions và LaTeX/order nguyên trạng; SVTR lỗi riêng region vẫn có Hunyuan/diagnostic. Busy trả 429; đợi job thật hoàn tất mới thử lại. Client timeout không hủy GPU inference. Nếu OOM/kernel treo, dừng/restart runtime; chưa có queue/deadline/supervisor nâng cao.
+9. POST ảnh PNG/JPEG được phép sử dụng qua multipart `image`, Bearer key, timeout client phù hợp (notebook demo 600 giây). Chỉ nhận JSON Document Construct. Base/SVTR predictions và LaTeX/order nguyên trạng; SVTR lỗi riêng region vẫn có Hunyuan/diagnostic. Busy trả429; health activity phải idle trước request tiếp. Client timeout không tự hủy inference; supervisor áp deadline 480s, dọn child/SVTR rồi reload tối đa một lần. Startup/recovery 360s, cleanup 5s; recovery fail trả503, deadline đã cleanup trả504. Driver lỗi nặng có thể vẫn cần runtime mới. Không có queue hoặc cache JSON server.
 10. Stop tunnel/server bằng cell cuối; xóa ảnh mẫu và smoke JSON. Server tự dọn workspace ảnh/crops sau mỗi job kể cả lỗi. Không lưu ảnh bài thi lâu dài trên Colab; không lưu notebook output chứa bài thi/secret vào Git. Model cache có thể giữ.
 
 ## Evidence cần ghi khi có runtime
@@ -69,9 +69,9 @@ local, theo [hướng dẫn sửa chính tả](deepseek_document.md); Colab ch�
 
 Notebook GPU worker chọn `hunyuan.latex_escape_repair='guarded'` cho demo;
 default của thư viện và notebook cũ vẫn là `strict`. Chế độ này chỉ escape lại
-backslash của các lệnh được cho phép trong dollar-math có delimiter đầy đủ,
-gồm `\frac` và `\geqslant`; không đổi nội dung công thức. Raw/fixed output và
-repair events được lưu để đối chiếu. Lệnh chưa hỗ trợ, delimiter mơ hồ và output
+backslash trong `$…$`, `$$…$$`, `\(…\)` và `\[…\]` có delimiter đầy đủ,
+không whitelist tên lệnh; `\operatorname`, `\underbrace` và tên mới theo cùng policy. Không đổi prompt/model hoặc nội dung công thức. Raw/fixed output và
+repair events được lưu để đối chiếu. Encoding/delimiter mơ hồ, JSON/bbox lỗi và output
 bị cắt vẫn gây lỗi smoke; không bỏ assertion để tiếp tục.
 
 Nếu smoke cũ báo `UNSAFE_LATEX_ESCAPE` với `\geqslant`, cập nhật source bằng cell
@@ -129,7 +129,7 @@ cài dependencies thành công, cập nhật source worker và chạy lại SVTR
 không cần cài lại Paddle chỉ để sửa đường dẫn driver.
 Crash/timeout/protocol failure đóng/reap worker, không retry inference. Startup
 lỗi chặn server; stop pipeline đóng worker. Linux parent-death signal cũng kết
-thúc worker khi API parent bị kill. Timeout không phải fallback hay auto restart.
+thúc worker khi API parent bị kill. Pipeline cho phép một lần restart cùng cấu hình tại ranh giới ảnh; thất bại thì giữ Hunyuan và cảnh báo, không fallback CPU hoặc retry từng dòng. Supervisor toàn OCR có một reload budget riêng.
 
 Venv chỉ tách Python packages. Smoke thực tế phải chạy tensor inference/parity
 rồi kiểm `/proc/self/maps`: libcudart/cuDNN và các CUDA compute libraries đã nạp
@@ -211,3 +211,14 @@ Nguồn API: [Python venv](https://docs.python.org/3/library/venv.html),
 **Chưa có evidence GPU Colab:** GPU installation, kernel smoke, parity, actual
 GPU library resolution, VRAM, CPU/GPU benchmark và end-to-end GPU API smoke đều
 pending đến khi chạy thật. CPU verification không thay các checkpoint này.
+
+## Chạy capture và resume theo tên cell
+
+Sau **Model smoke gates**, chạy cell mở đầu `assert SMOKES_PASSED`, rồi cell `response = requests.post` để xem một ảnh. Mixed/formula-only hoặc SVTR warning không làm thất bại tài liệu hợp lệ; smoke model bắt buộc vẫn giữ. Tiếp theo:
+
+1. **Xuất một đề gồm nhiều ảnh**: chạy `CAPTURE_EXAM = True`, chọn tất cả ảnh.
+2. Chạy cell `from uuid import uuid4`, nhập thứ tự trang. Cell in report complete/partial/blocked và tự tải ZIP, gồm cả khi lỗi ảnh.
+3. Nếu partial/blocked: sửa nguyên nhân key/server/storage nếu có, chạy **Resume captured exam**, chọn run; nhập `RETRY` để chạy lại failed/unknown. Ảnh thành công đã kiểm hash không gửi lại. Giữ nguyên input/tên/thứ tự và model/config.
+4. Chỉ khi complete mới dùng `exam-input.json` với DeepSeek local. Tải ZIP trước **Stop and remove demo input/diagnostics**. Không xóa runtime khi chưa giữ output.
+
+Health giữ status ready/not_ready; activity cho biết idle/busy/recovering/unavailable, degraded/readiness.svtr cho biết countercheck có sẵn. HTTP200 chưa đủ để kết luận GPU idle. 429/503 chỉ retry request đã bị từ chối trước inference; timeout/reset thành unknown_outcome. Tổng budget chờ 600s/ảnh không reset theo poll/retry. Đổi runtime/model/config phải tạo run mới hoặc thực hiện khôi phục có kiểm chứng; notebook chưa tự restore ZIP sang runtime mới.

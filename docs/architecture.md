@@ -20,7 +20,9 @@ Construct giữ `pages[].lines[]`, IDs/order/bbox/crop hashes, transforms/proven
 
 `pipeline` metadata ở document root chứa model descriptors, config hash, stage timings và artifact lifetime. Server dọn workspace tạm sau khi lấy JSON, kể cả lỗi. Reference crop trong JSON có thể đã hết hạn và không tải ảnh được; không trả crop bytes. Raw OCR có thể chứa nội dung bài thi nên chỉ nằm trong response hoặc diagnostic opt-in, không application log mặc định. CLI giữ artifacts khi người dùng chọn; `document.json` là nguồn có cấu trúc, MD/TXT legacy chỉ để xuất bản nháp.
 
-FastAPI chỉ wrapper: lifespan load một pipeline, GET /health readiness/device, POST /ocr upload có Bearer environment key, byte/pixel/format limits và error JSON. Request body được chặn trước multipart spooling. Một worker/một lock đặt bên trong công việc inference; caller timeout không giải phóng slot sớm. Busy 429, không scheduler, queue deadlines hoặc degraded state machine. Không hủy CUDA job bằng timeout HTTP. OOM/treo cần restart runtime demo.
+FastAPI parent giữ auth/upload/lock và một OCR process load-once; OCR child giữ Hunyuan và SVTR worker hiện có. Socketpair JSON có version/ID/size bound dùng codec chung, không pickle. Python API/CLI vẫn in-process. Parent không load Torch/Paddle và child không nhận API/tunnel secrets. Job deadline 480 s, startup/recovery 360 s, cleanup 5 s; timeout/crash/OOM kết thúc/reap process và SVTR đã đăng ký PID/start time trước khi tối đa một reload. Không tự retry ảnh, không nhả slot trước khi cleanup xác nhận. Cleanup/recovery fail thì unavailable; workspace có marker chỉ được dọn khi owned và process đã dừng. Driver lỗi nặng vẫn có thể cần runtime mới.
+
+`/health.status` giữ `ready`/`not_ready`, thêm `activity=idle|busy|recovering|unavailable`, `degraded`, reason code và readiness từng model. SVTR chết vẫn giữ Hunyuan và HTTP 200/degraded nếu còn phục vụ; recovering/unavailable trả 503. Health đọc lifecycle/PID đã đăng ký, không thử inference GPU. HTTP 200 không đồng nghĩa idle. `/ocr` success giữ nguyên Construct; busy429, unavailable503, deadline504 và errors có envelope cũ. Client timeout không tự kết thúc job; unknown outcome không được retry mù.
 
 Colab notebook chỉ mount/cache/clone/config/start/tunnel/check. Git bundle hỗ trợ source feature chưa push; weights nằm ngoài Git. Server dependencies tách legacy MFR để không xung đột Transformers. Early GPU smoke và T17 pending cho đến khi có runtime và evidence thực.
 
@@ -57,3 +59,11 @@ tường minh và lưu response bytes/manifest; không gọi DeepSeek trên Cola
 File output dùng writer atomic/no-overwrite chung tại `src/contracts/io.py`.
 [Chi tiết sử dụng](deepseek_document.md) và
 [evidence](deepseek_document_validation.md) tách kiểm chứng offline với API thật.
+
+## Capture có thể tiếp tục
+
+`capture_exam_run()` lưu inventory có schema version/hash/thứ tự và trạng thái từng ảnh vào `exam-progress.json`, ghi response atomic trước progress. Lỗi ảnh giữ mọi JSON thành công và tiếp tục ảnh sau; auth/disk/server không phục hồi thì block. Resume opt-in kiểm marker/input/hash/model-config identity, khóa độc quyền và nhận orphan response đã commit. Chỉ `complete` có manifest `exam-input.json`; DeepSeek/export giữ guard đủ bài. Lost response thành `unknown_outcome`, không tự gửi lại; 429/503 chỉ retry khi code xác nhận chưa nhận job, chờ có tổng budget600 s/ảnh. Capture không có đảm bảo exactly-once xuyên đứt mạng hoặc runtime Colab bị xóa.
+
+Normalizer quét trực tiếp row.text, hỗ trợ bốn delimiter, không tra tên macro; run chẵn đã encode không đổi. JSON quote/slash/Unicode và standalone n/r/t giữ nghĩa JSON; standalone b/f, run lẻ mơ hồ, delimiter hỏng và output truncated vẫn fail. Raw và offset gốc được bảo toàn, không thay prompt/model.
+
+Normalization có tính idempotent: fixed output chạy lại không thêm backslash/events. Event offset tính bằng ký tự trên raw gốc, gồm fence/khoảng trắng; raw/fixed/events đi qua artifacts tới Construct. Unicode JSON `\uXXXX` hợp lệ được ưu tiên kể cả khi trùng tên macro, HT/LF/CR được phép trong math. Không suy ra ý định LaTeX từ encoding mơ hồ; xem bảng quyết định trong [plan](../tasks/plan.md).

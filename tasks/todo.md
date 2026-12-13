@@ -386,3 +386,435 @@ diff checks đạt. Mutation bỏ routing mixed trong bản sao tạm làm 10 ca
 có SVTR status ok/skipped/ok và giữ nội dung Construct. Deployment tests kiểm syntax/
 no-output của cả hai notebook; notebook tiếp tục gọi module repo. GPU smoke trên
 Colab cho revision mới chưa chạy; không suy OCR accuracy hoặc latency từ fake models.
+
+## Chuẩn hóa JSON/LaTeX theo ngữ cảnh — triển khai local 13/12/2026
+
+Phần tiếp theo mở rộng T03 theo yêu cầu mới, không thay hoặc đánh dấu hoàn tất
+các mục GPU phía trên. Thiết kế và bảng quyết định:
+[bổ sung trong plan.md](plan.md#bổ-sung-chuẩn-hóa-jsonlatex-không-phụ-thuộc-tên-lệnh--13122026).
+**Đã triển khai theo yêu cầu thực hiện plan; local verified, GPU pending.** Không tạo thêm tracker
+hoặc checklist trùng. Mỗi task viết test RED rồi sửa tối thiểu và kết thúc GREEN.
+
+## N01 — Chuẩn hóa dollar-math không kiểm tra tên lệnh
+
+**Mô tả:** Thay regex chọn text và whitelist bằng scanner có ngữ cảnh array/row,
+quote và backslash; đưa đường `$…$`/`$$…$$` qua normalizer trước decode JSON.
+Giữ nguyên API strict/guarded, baseline prompt và phần validation còn lại.
+
+**Tiêu chí nghiệm thu:**
+- [x] Tên lệnh bất kỳ và control symbol rõ ràng trong dollar-math được encode
+  theo cùng quy tắc; `unknown`, `geqslantExtra`, `operatorname`, `myFutureMacro`
+  không bị từ chối vì tên. Xóa `COMMANDS`, không thay bằng allowlist khác.
+- [x] Chỉ sửa giá trị `row.text`; key, bbox, nested text, chuỗi chứa chữ `"text"`,
+  văn bản ngoài math và các cặp backslash đã đúng giữ nguyên. Giữ quote boundary.
+- [x] Golden expected literal độc lập và tests cũ chuyển theo behavior mới;
+  strict vẫn từ chối raw cần repair, JSON/schema/geometry/truncation không bị nới.
+
+**Kiểm chứng:** `.venv/bin/python -m pytest tests/test_hunyuan_parser.py tests/test_hunyuan_adapter.py -q`.
+Không có build riêng; kiểm import normalizer qua parser tests. So raw/fixed/decoded
+trên corpus tổng hợp, không chạy model hoặc đưa bài thi vào Git.
+
+**Phụ thuộc:** review thiết kế; T03 đã có. **Cỡ:** M, 4 file.
+**File dự kiến:** `src/hunyuan_ocr/normalization.py` (mới),
+`src/hunyuan_ocr/parser.py`, `tests/test_hunyuan_parser.py`,
+`tests/fixtures/hunyuan_latex_normalization.json` (mới).
+
+## N02 — Hoàn thiện delimiter và chính sách backslash mơ hồ
+
+**Mô tả:** Mở cùng scanner sang `\(…\)`/`\[…\]`, mapping nguồn và các trường hợp
+JSON escape hợp lệ trùng LaTeX theo bảng quyết định trong plan.
+
+**Tiêu chí nghiệm thu:**
+- [x] Cả bốn delimiter hỗ trợ raw singleton và cách encode đúng; literal dollar,
+  nhiều span, Unicode tiếng Việt và math nhiều dòng không làm sai ranh giới.
+  Sau decode, delimiter tương thích classifier v2 mà không đổi classifier.
+- [x] Runs chẵn 2/4/6/8 không bị double escape; chạy normalization hai lần không
+  đổi thêm. JSON quote/slash/Unicode và whitespace có precedence rõ, test riêng
+  `nabla`/`nu`/`frac`/`text`/`underbrace` trước khi decode control escapes.
+- [x] Runs lẻ mơ hồ từ 3, singleton cuối string, delimiter chưa đóng/mismatched,
+  control/Unicode lỗi phải fail có raw; không chèn nội dung để salvage JSON.
+
+**Kiểm chứng:** `.venv/bin/python -m pytest tests/test_hunyuan_parser.py tests/test_line_classification.py -q`.
+Dùng corpus delimiter để so normalizer/strict decoder/classifier; expected không
+được tạo bằng normalizer.
+
+**Phụ thuộc:** N01. **Cỡ:** M, tối đa 4 file như N01.
+
+### Checkpoint A — Corpus chuẩn hóa và policy đã rõ
+
+- [x] N01/N02 GREEN; không còn lookup tên lệnh trong production normalizer/parser.
+- [x] Có bảng raw → fixed → decoded cho command mới, JSON escape đúng và ca lỗi;
+  idempotence và sửa đúng phạm vi đều đạt, không thay prompt/model để vượt test.
+- [x] Review chính sách JSON precedence, runs lẻ mơ hồ và bốn delimiter trước N03.
+
+## N03 — Giữ provenance qua runtime, smoke và pipeline
+
+**Mô tả:** Xác nhận cùng normalizer chạy ở model smoke và recognize của runtime;
+raw/fixed/events đi qua artifact pipeline tới Construct mà không mất nội dung.
+
+**Tiêu chí nghiệm thu:**
+- [x] Fake generation có lệnh mới + text/formula/mixed đi qua smoke và runtime;
+  strict/guarded cho kết quả đúng policy, model/prompt/generation config giữ nguyên.
+- [x] Raw nguyên bản, fixed, parser mode và events giữ đúng; offset trỏ về ký tự
+  raw gốc cả khi có fence/khoảng trắng/Unicode. Command trong event chỉ là metadata.
+- [x] Construct giữ chữ/công thức, line IDs, thứ tự và bbox; lỗi parse vẫn có
+  diagnostic thay vì document rỗng hoặc tự retry/fallback generation.
+
+**Kiểm chứng:** `.venv/bin/python -m pytest tests/test_hunyuan_runtime.py tests/test_ocr_deployment.py tests/test_ocr_pipeline.py -q`.
+Dùng model/generation giả lập và các stage thật; ghi rõ đây không là kiểm GPU.
+
+**Phụ thuộc:** N02 và Checkpoint A. **Cỡ:** M, tối đa 5 file.
+**File dự kiến:** `src/hunyuan_ocr/runtime.py`, `src/hunyuan_ocr/smoke.py`,
+`src/hunyuan_ocr/pipeline.py`, `tests/test_hunyuan_runtime.py`, `tests/test_ocr_pipeline.py`.
+Chỉ sửa các entrypoint nếu tests chứng minh thiếu truyền provenance; không refactor
+runtime chỉ để chạm đủ file.
+
+## N04 — Corpus sinh và các input cố làm sai vùng sửa
+
+**Mô tả:** Bổ sung kiểm invariant bằng dữ liệu tổng hợp có seed cố định, kiểm bộ
+quét không quay về logic danh sách lệnh hay sửa ngoài vùng khi input bất thường.
+
+**Tiêu chí nghiệm thu:**
+- [x] Tên command mới sinh tại test time, JSON encode chuẩn và tổ hợp runs 1–8,
+  delimiter/quote/Unicode kiểm preservation và idempotence; không thêm dependency.
+- [x] Duplicate keys, nested object, quote chưa escape, array bị cắt, NaN/Inf,
+  bbox sai và output truncated vẫn fail; lỗi/metadata không log nội dung hoặc key.
+- [x] Input dài trong giới hạn hiện có xử lý bằng số lượt quét cố định, con trỏ
+  tăng đơn điệu; không dùng regex có backtracking bùng nổ hoặc ngưỡng latency flaky.
+
+**Kiểm chứng:** `.venv/bin/python -m pytest tests/test_hunyuan_normalization_properties.py tests/test_hunyuan_parser.py tests/test_ocr_api_serialization.py -q`.
+Review vòng quét để kiểm O(n); đảo một guard vùng sửa hoặc parity trong bản sao
+tạm và chứng minh tests bắt được, luôn phục hồi source sau kiểm tra.
+
+**Phụ thuộc:** N03. **Cỡ:** M, tối đa 4 file.
+**File dự kiến:** `tests/test_hunyuan_normalization_properties.py` (mới),
+`tests/test_ocr_api_serialization.py`, `src/hunyuan_ocr/normalization.py`,
+`src/hunyuan_ocr/parser.py` nếu có lỗi tái hiện cần sửa.
+
+### Checkpoint B — Tích hợp và các chốt kiểm tra còn tác dụng
+
+- [x] Fake generation → runtime/smoke → Construct nhận lệnh mới mà không tra tên.
+- [x] Raw/provenance, lỗi thật, schema và JSON chặt chẽ vẫn được bảo toàn.
+- [x] Corpus/invariants/mutation bắt sai vùng sửa và double escape; không có skip,
+  xóa assertion hoặc đổi tolerance để làm xanh.
+
+## N05 — Đồng bộ notebook và hướng dẫn chạy demo
+
+**Mô tả:** Thay mô tả whitelist bằng policy chuẩn hóa ngữ cảnh trong docs/notebook;
+người chạy Colab cập nhật source/config rồi chạy lại smoke bằng cell nhận diện rõ.
+
+**Tiêu chí nghiệm thu:**
+- [x] Notebook GPU tiếp tục dùng `guarded`, không chứa bản sao logic parser,
+  giữ gate Hunyuan/SVTR và output rỗng trong file; không đổi dependencies/weights.
+- [x] Smoke lấy config từ notebook xử lý một command tự tạo chưa từng có fixture
+  trước đó; invalid/truncated vẫn chặn server và không thay prompt.
+- [x] Docs nêu JSON precedence, delimiters, idempotence, giới hạn runs mơ hồ và
+  cách xem raw/fixed/events; không còn hướng dẫn phải thêm tên lệnh mới vào code.
+
+**Kiểm chứng:** `.venv/bin/python -m pytest tests/test_ocr_deployment.py -q`;
+kiểm cú pháp/no-output notebook bằng tests, đối chiếu hướng dẫn với source từng cell.
+
+**Phụ thuộc:** N04 và Checkpoint B. **Cỡ:** M, 5 file.
+**File dự kiến:** `notebooks/deploy_ocr_colab_svtr_gpu.ipynb`,
+`tests/test_ocr_deployment.py`, `README.md`, `docs/architecture.md`,
+`docs/ocr_colab_deployment.md`.
+
+## N06 — Regression và bàn giao evidence
+
+**Mô tả:** Kiểm lại toàn pipeline, ghi kết quả thật và các phần chưa chạy; không
+biến unit/fake tests thành bằng chứng inference GPU hoặc độ chính xác OCR.
+
+**Tiêu chí nghiệm thu:**
+- [x] Full suite, contract CLI và diff checks đạt; review diff không có whitelist
+  trá hình, regression hoặc sửa file ngoài scope. Ghi tổng tests và limits thực tế.
+- [x] Nếu có Colab, chạy lại cell **Model smoke gates**, server/POST ảnh và capture
+  nhiều ảnh với command mới, kiểm raw/fixed/events. Nếu chưa có runtime thì ghi
+  GPU/API smoke pending; không bỏ assertion hoặc tự tick các task GPU cũ.
+- [x] Chỉ commit file liên quan nếu triển khai được duyệt; không đưa log bài thi,
+  `.env`, weights/artifacts hoặc thay đổi sẵn có ngoài scope vào commit.
+
+**Kiểm chứng:** `.venv/bin/python -m pytest tests/ -q`;
+`.venv/bin/python -m src.contracts examples/pipeline_scenarios.json`;
+`git diff --check`. Evidence model thật cần do Colab thực hiện riêng.
+
+**Phụ thuộc:** N05. **Cỡ:** S cho evidence; sửa lỗi phát hiện thêm theo slice riêng.
+**File dự kiến:** `docs/ocr_refactor_validation.md`, cập nhật trạng thái N01–N06 ở
+`tasks/todo.md`; chỉ ghi ngày/lệnh/kết quả, không ghi dữ liệu bài thi nhạy cảm.
+
+### Checkpoint cuối — Chuẩn hóa không lệ thuộc lệnh
+
+- [x] N01–N06 được kiểm chứng; thay tên command trong input không đòi đổi code.
+- [x] Các quyết định theo ngữ cảnh/encoding được review; không hứa suy ra ý định
+  từ mọi output mơ hồ, không tuyên bố LaTeX đúng toán học chỉ vì JSON đã parse.
+- [x] Bàn giao revision, lệnh chạy và trạng thái Colab thật; plan/checklist cũ
+  không bị ghi đè, tiến độ không liên quan giữ nguyên.
+
+## Giữ tiến độ và phục hồi OCR — triển khai local 13/12/2026
+
+Thiết kế: [phần phục hồi trong plan.md](plan.md). **R01–R10 đã triển khai và kiểm chứng local**;
+N01–N06 vẫn phụ trách normalizer, không nhân bản hoặc tự đánh dấu xong.
+Mỗi task viết RED trước sửa, kết thúc focused tests GREEN. Chỉ tạo file mới khi
+cần cho slice; không có build riêng, dùng pytest/schema/import/contract checks.
+Source/prompt/weights/DeepSeek contract và tiến độ GPU cũ giữ nguyên trừ thay đổi
+được nêu rõ trong từng task. Task R05–R07 mở rộng non-goals lifecycle V1 cũ và
+cần review kiến trúc trước tích hợp, không suy là spec worker đã duyệt từ trước.
+
+## R01 — Giữ kết quả từng ảnh khi capture chưa hoàn tất
+
+**Mô tả:** Thêm progress contract và `capture_exam_run()` trả report complete/
+partial/blocked; chuyển orchestration sang lưu từng response hợp lệ thay vì xóa
+cả thư mục khi gặp lỗi một ảnh. Wrapper `capture_exam()` cũ chỉ trả Path khi đủ bài.
+
+**Tiêu chí nghiệm thu:**
+- [x] Progress schema có đủ inventory/thứ tự/hash/trạng thái/attempts; response
+  nguyên bản được ghi atomic, progress cập nhật atomic sau đó; không lưu key/ảnh.
+- [x] Ảnh 1 thành công, ảnh 2 trả lỗi cục bộ, ảnh 3 vẫn được gửi và lưu. Chỉ tạo
+  `exam-input.json` khi tất cả ảnh hợp lệ; partial có progress và lỗi ảnh, không
+  rollback JSON thành công hoặc giả document đầy đủ.
+- [x] Lỗi chung auth/storage block run có progress; wrapper cũ báo incomplete
+  có tham chiếu progress và giữ files. Không sửa/xóa thư mục không có ownership.
+
+**Kiểm chứng:** `.venv/bin/python -m pytest tests/test_correction_notebooks.py tests/test_capture_progress.py -q`.
+Đổi tests rollback sang preservation có chủ đích; giữ tests không công bố
+manifest thiếu trang, không overwrite thư mục khác hoặc leak key vào lỗi.
+**Phụ thuộc:** review phần phục hồi trong plan. **Cỡ:** M, 5 file.
+**File dự kiến:** `src/llm_correction/capture.py`, `src/llm_correction/capture_progress.py`
+(mới), `schemas/exam_capture.schema.json` (mới), `tests/test_capture_progress.py`
+(mới), `tests/test_correction_notebooks.py`.
+
+## R02 — Resume đúng ảnh còn thiếu
+
+**Mô tả:** Cho mở lại run được sở hữu, kiểm input và tận dụng response đã lưu;
+không cần gửi lại ảnh thành công sau exception hoặc capture process chết.
+
+**Tiêu chí nghiệm thu:**
+- [x] Resume opt-in kiểm marker/schema/document ID/thứ tự/hash trước HTTP;
+  response thành công được hash/schema validate rồi skip, không overwrite hoặc
+  trộn input/config khác. Có khóa độc quyền run trên Colab/Linux.
+- [x] Real capture process chết trước/sau atomic publish không làm mất JSON;
+  response đã ghi nhưng progress chưa cập nhật được nhận lại, không gọi OCR lần hai.
+- [x] `running` sau crash trở thành unknown_outcome; không tự POST lại. Ảnh
+  failed/unknown chỉ chạy lại theo resume explicit khi server idle. Complete sau
+  resume xuất manifest có thứ tự gốc, tương thích `load_exam()` hiện tại.
+
+**Kiểm chứng:** `.venv/bin/python -m pytest tests/test_capture_resume.py tests/test_capture_progress.py tests/test_llm_correction_inputs.py -q`.
+Tests dùng process thật bị terminate và output tree tạm, không chỉ mock exception.
+**Phụ thuộc:** R01. **Cỡ:** M, 4 file.
+**File dự kiến:** `src/llm_correction/capture.py`, `src/llm_correction/capture_progress.py`,
+`tests/test_capture_resume.py` (mới), `tests/test_capture_progress.py`.
+
+### Checkpoint phục hồi A — Không mất công việc đã làm
+
+- [x] Chuỗi success/failure/success giữ cả hai response đúng thứ tự và lỗi ở giữa.
+- [x] Resume chỉ gọi ảnh được yêu cầu chạy lại; input đổi/tamper/concurrent run bị chặn.
+- [x] Không có `exam-input.json` giả hoàn chỉnh, không sửa contract DeepSeek để nuốt thiếu trang.
+
+## R03 — Chờ HTTP có giới hạn và xử lý kết quả chưa rõ
+
+**Mô tả:** Tách chính sách lỗi transport khỏi vòng lưu ảnh; quyết định rõ ảnh nào
+failed, trường hợp nào block và request nào được phép gửi lại mà chưa chạy inference.
+
+**Tiêu chí nghiệm thu:**
+- [x] HTTP 400/413/415/500/502 là lỗi ảnh; 401/403 block; 429/503 chỉ retry khi
+  response xác nhận chưa nhận job, backoff 2 s và dùng chung budget chờ 600 s/ảnh.
+- [x] Read timeout/reset/mất kết nối sau gửi là unknown_outcome, không retry mù;
+  nếu chưa có health xác nhận idle thì giữ progress và pause. Trạng thái busy/
+  recovering được kiểm bằng response, không coi HTTP 200 bất kỳ là idle.
+- [x] Error JSON/raw response bounded được lưu không chứa Authorization/secrets;
+  lỗi ghi kết quả dừng inference mới. Preflight kiểm ảnh có lỗi metadata rõ ràng
+  trước khi gửi, nhưng vẫn ghi từng ảnh lỗi thay vì hủy cả bài.
+
+**Kiểm chứng:** `.venv/bin/python -m pytest tests/test_capture_transport.py tests/test_capture_progress.py -q`.
+Fake clock/HTTP cho budget; không sleep nhiều phút hoặc gọi server công khai.
+**Phụ thuộc:** R02; behavior health thực được nối ở R07/R08. **Cỡ:** M, 4 file.
+**File dự kiến:** `src/llm_correction/capture.py`, `src/llm_correction/capture_transport.py`
+(mới), `tests/test_capture_transport.py` (mới), `tests/test_capture_progress.py`.
+
+## R04 — SVTR unavailable không làm mất Hunyuan
+
+**Mô tả:** Đọc lifecycle thực của worker, giảm lỗi lặp từng region, cho phục hồi
+có giới hạn tại ranh giới ảnh và trả health không báo ready giả.
+
+**Tiêu chí nghiệm thu:**
+- [x] Worker crash/channel đóng → Hunyuan vẫn có Document Construct hợp lệ với
+  warning và SVTR unavailable; không IPC lỗi lặp mọi dòng, không fallback CPU/model.
+- [x] `/health` có activity và readiness từng model; closed worker không báo
+  SVTR ready. Degraded còn phục vụ Hunyuan được phân biệt với recovering/unavailable;
+  giữ `status=ready/not_ready` cũ, thêm activity/degraded/reason code. Health
+  không đợi inference đang giữ lock để trả kết quả.
+- [x] Tối đa 1 lần phục hồi SVTR/vòng đời pipeline, chỉ giữa hai ảnh, cùng config;
+  không rerun Hunyuan hoặc retry trên từng region. Startup/smoke sai vẫn chặn.
+
+**Kiểm chứng:** `.venv/bin/python -m pytest tests/test_svtr_worker.py tests/test_ocr_lifecycle.py tests/test_ocr_api_health.py tests/test_ocr_pipeline.py -q`.
+Dùng worker subprocess thật với fake model; death/close/restart budget và recovery
+failure có tests, không tuyên bố kiểm CUDA từ các fake này.
+**Phụ thuộc:** R03. **Cỡ:** M, tối đa 5 file.
+**File dự kiến:** `src/svtr/worker_proxy.py`, `src/ocr_pipeline/pipeline.py`,
+`src/ocr_server/app.py`, `tests/test_svtr_worker.py`, `tests/test_ocr_api_health.py`.
+Tận dụng policy tolerate-region-errors đã có, không refactor SVTR stage không cần thiết.
+
+### Checkpoint phục hồi B — Lỗi có phạm vi và trạng thái thật
+
+- [x] Parser theo N01–N04 đã qua checkpoint riêng; R03/R04 không che lỗi JSON thật.
+- [x] 429/503 có budget; unknown outcomes không bị tự chạy lại, auth/disk block rõ.
+- [x] SVTR down vẫn giữ Hunyuan/warning, health phản ánh đúng; review lifecycle mới.
+
+## R05 — OCR process dùng lại và giao tiếp riêng
+
+**Mô tả:** Tạo adapter cho process OCR giữ model load-once, là nền để enforce
+deadline; chưa thay default FastAPI ở slice này. Giữ CLI/Python API in-process.
+
+**Tiêu chí nghiệm thu:**
+- [x] Process mới load pipeline một lần và xử lý nhiều ảnh tuần tự; parent không
+  import/load Torch/Paddle. JSON frame private có ID/version/size bound, không pickle.
+- [x] Tái dùng codec frame hiện có qua module chung, SVTR protocol vẫn tương thích;
+  không truyền API/tunnel secrets vào child, không mở endpoint/service bên ngoài.
+- [x] Startup lỗi/IPC hỏng/close nhiều lần dọn process hữu hạn; child không sống
+  mồ côi sau parent chết. Contract success/error/describe giống runner hiện tại.
+
+**Kiểm chứng:** `.venv/bin/python -m pytest tests/test_ocr_server_process.py tests/test_svtr_worker.py tests/test_ocr_lifecycle.py -q`.
+Real subprocess với fake model; kiểm load count, bytes/hash, malformed frames và cleanup.
+**Phụ thuộc:** R04 và checkpoint B. **Cỡ:** M, 5 file.
+**File dự kiến:** `src/ocr_server/pipeline_process.py` (mới),
+`src/ocr_server/pipeline_worker.py` (mới), `src/contracts/ipc.py` (mới),
+`src/svtr/worker_protocol.py` (giữ exports/protocol qua codec chung),
+`tests/test_ocr_server_process.py` (mới).
+
+## R06 — Deadline kết thúc được job treo
+
+**Mô tả:** Giám sát deadline bằng monotonic, sở hữu workspace và xử lý toàn bộ
+process tree trước khi cho GPU slot nhận ảnh khác; không dùng cancel thread làm recovery.
+
+**Tiêu chí nghiệm thu:**
+- [x] Budget config validate rõ: startup/recovery 360 s, job 480 s, cleanup 5 s;
+  hang/crash được terminate/kill/reap cả OCR child và SVTR descendant đã xác minh
+  ownership. Không overlap process/model hoặc nhả slot trước khi cleanup xác nhận.
+- [x] Mỗi job có temp root thuộc supervisor; forced kill vẫn dọn đúng root có
+  marker, không xóa directory ngoài ownership. Public artifact metadata giữ ephemeral.
+- [x] Reload toàn pipeline tối đa 1 lần/vòng đời parent; không tự retry ảnh lỗi.
+  Nếu chưa xác nhận child cũ đã chết hoặc recovery fail, báo unavailable và giữ
+  tiến độ thay vì spawn thêm. Không thay prompt/device/weights để vượt lỗi.
+
+**Kiểm chứng:** `.venv/bin/python -m pytest tests/test_ocr_server_process.py tests/test_ocr_lifecycle.py -q`.
+Real process hang/crash/descendant và fake timeout ngắn; kiểm process đã reap,
+workspace cleanup, không còn descendant, restart budget và job kế tiếp.
+**Phụ thuộc:** R05. **Cỡ:** M, 5 file.
+**File dự kiến:** `src/ocr_server/pipeline_process.py`, `src/ocr_server/pipeline_worker.py`,
+`src/ocr_pipeline/pipeline.py` (temp workspace parent tùy chọn),
+`src/ocr_pipeline/config.py` (budget server), `tests/test_ocr_server_process.py`.
+
+### Checkpoint phục hồi C — Deadline không chỉ là timeout phía client
+
+- [x] Child treo → cleanup xác nhận → không model/job overlap; startup/restart cũng bounded.
+- [x] CLI in-process và SVTR protocol giữ tương thích, không leak secrets/process/temp files.
+- [x] Review trước khi bật supervisor trong API: scope này mở rộng non-goals V1,
+  GPU lifecycle thực phải kiểm lại trên Colab, không đánh đồng với fake subprocess.
+
+## R07 — FastAPI dùng supervisor và health phục hồi
+
+**Mô tả:** Đưa process adapter vào factory production, giữ upload/auth/response
+contract và một GPU slot; expose lifecycle để capture biết có thể gửi ảnh tiếp hay chưa.
+
+**Tiêu chí nghiệm thu:**
+- [x] Production API dùng supervisor, dependency injection test vẫn rõ ràng;
+  HTTP 200 giữ Document Construct, lỗi 503/504 dùng envelope hiện có. 401 và giới
+  hạn upload không đổi; không có fallback inline khi supervisor startup lỗi.
+- [x] Parent health trả lời được khi child busy/hang/recovering, readiness không
+  lấy từ config tĩnh; SVTR unavailable nhưng Hunyuan còn phục vụ là degraded.
+- [x] Client disconnect không nhả slot sớm; deadline chỉ cho job mới sau cleanup.
+  Request khi busy/recovering bị từ chối trước inference, giúp retry policy biết
+  chưa nhận job. Không tạo queue hoặc job-result cache/server retention mới.
+
+**Kiểm chứng:** `.venv/bin/python -m pytest tests/test_ocr_api_health.py tests/test_ocr_api_upload.py tests/test_ocr_api_serialization.py tests/test_ocr_server_process.py -q`.
+Kiểm HTTP/lifecycle bằng server real localhost + fake child trong tests tích hợp.
+**Phụ thuộc:** R06 và checkpoint C. **Cỡ:** M, 5 file.
+**File dự kiến:** `src/ocr_server/app.py`, `tests/test_ocr_api_health.py`,
+`tests/test_ocr_api_upload.py`, `tests/test_ocr_api_serialization.py`,
+`examples/ocr_server_config.json`.
+
+## R08 — Notebook xuất kết quả và resume khi có ảnh lỗi
+
+**Mô tả:** Dùng capture report mới, hiển thị ảnh thành công/lỗi/chưa rõ, tải ZIP
+ngay cả khi chưa đủ bài và cho chọn resume trên output cũ mà không đoán thứ tự ảnh.
+
+**Tiêu chí nghiệm thu:**
+- [x] POST demo với mixed/formula-only hoặc SVTR region failure hiển thị coverage/
+  warning, không assert cả cell thất bại khi tài liệu hợp lệ. Hunyuan/SVTR model
+  smoke/startup gates vẫn giữ; parser lỗi thật không được báo success.
+- [x] Capture in bảng progress/counts và tải ZIP complete/partial/blocked sau
+  lỗi cục bộ hoặc ngắt có kiểm soát; không chỉ tạo ZIP ở đường thành công. Có thao
+  tác new run/resume rõ, giữ output identity và thứ tự trang qua các lần chạy.
+- [x] Chờ idle/recovery theo health mới trước ảnh tiếp sau timeout, không tự gửi
+  lại ảnh unknown. Client read 600 s và wait budget không bị reset trong loop;
+  không cần sửa code thư mục mỗi lần chạy lại notebook.
+
+**Kiểm chứng:** `.venv/bin/python -m pytest tests/test_correction_notebooks.py tests/test_capture_resume.py tests/test_capture_transport.py tests/test_ocr_deployment.py -q`.
+Execute notebook cells với fake transport, kiểm ZIP contents, schema và no-output.
+**Phụ thuộc:** R07, N05; R01–R03 là helper đã có. **Cỡ:** M, tối đa 5 file.
+**File dự kiến:** `notebooks/deploy_ocr_colab_svtr_gpu.ipynb`,
+`tests/test_correction_notebooks.py`, `src/llm_correction/capture.py`,
+`src/llm_correction/capture_transport.py`, `tests/test_capture_resume.py`.
+
+### Checkpoint phục hồi D — Luồng notebook chạy hết phần có thể xử lý
+
+- [x] Success/failure/success → partial ZIP có 2 JSON và lỗi giữa, không mất inventory.
+- [x] Resume → chỉ chạy phần được chọn, complete mới có manifest dùng cho DeepSeek.
+- [x] Mixed/formula/SVTR warning không chặn demo hợp lệ; timeout/health không gây gửi trùng.
+
+## R09 — Hướng dẫn vận hành và giới hạn phục hồi
+
+**Mô tả:** Đồng bộ tài liệu theo contract progress, retry và supervisor mới, phân
+biệt sửa lỗi ảnh với việc tạo lại runtime khi GPU/driver không còn hoạt động.
+
+**Tiêu chí nghiệm thu:**
+- [x] Docs có bảng complete/partial/blocked, các trạng thái ảnh, file nào tải/
+  giữ và cách resume; DeepSeek chỉ đọc manifest complete, không xuất thiếu trang ngầm.
+- [x] Nêu rõ deadline/restart budgets, 429/503/504, unknown outcomes và không
+  exactly-once qua đứt mạng; chỉ dẫn đúng cell theo tiêu đề/dòng code, không cần đếm.
+- [x] Ghi scope supervisor/restart mở rộng spec V1, privacy/cleanup và các ca
+  cần runtime mới. Không đưa key/ảnh/weights vào Git, không công bố GPU verified từ mock.
+
+**Kiểm chứng:** Đối chiếu prose với defaults/source, schema/example progress và
+code cells; kiểm liên kết nội bộ và `git diff --check`. Không cần tests cho prose.
+**Phụ thuộc:** R08. **Cỡ:** M, 5 file.
+**File dự kiến:** `README.md`, `docs/architecture.md`, `docs/ocr_colab_deployment.md`,
+`docs/deepseek_document.md`, `tasks/spec-svtr-gpu-worker.md` (addendum phạm vi đã được review).
+
+## R10 — Fault matrix toàn luồng và evidence bàn giao
+
+**Mô tả:** Chạy các kịch bản từng làm dừng nửa chừng trên cùng luồng capture/API/
+child pipeline; ghi kết quả tests và Colab thật tách biệt.
+
+**Tiêu chí nghiệm thu:**
+- [x] Fault matrix trong plan có tests, gồm kill capture thật, lỗi ảnh thứ hai,
+  malformed JSON/truncation, SVTR chết, busy/timeout, disk/auth, child hang và
+  recovery fail. Không mất response đã lưu hoặc công bố complete sai.
+- [x] Full suite/contract/diff/mutation review đạt; cập nhật tests policy cũ có
+  lý do, không xóa/skip guard. N06 có thể dùng cùng full run tại cùng revision.
+- [x] Colab thật nếu có: load-once, FP16/BF16, SVTR GPU/library/parity, memory
+  cleanup/reload, ảnh nhiều trang và partial→resume. Không có runtime thì giữ
+  GPU pending; bàn giao revision, phần chưa làm và điều kiện phục hồi thực tế.
+
+**Kiểm chứng:** `.venv/bin/python -m pytest tests/ -q`;
+`.venv/bin/python -m src.contracts examples/pipeline_scenarios.json`;
+`git diff --check`. Process/HTTP integration dùng localhost, không API bên ngoài.
+**Phụ thuộc:** R09, N05. Chốt N06 bằng cùng full-suite run sau khi thêm tests R10,
+không dùng kết quả trước revision có tests cuối. **Cỡ:** M, tối đa 3 file evidence/tests.
+**File dự kiến:** `tests/test_ocr_recovery_integration.py` (mới),
+`docs/ocr_refactor_validation.md`, cập nhật trạng thái `tasks/todo.md`.
+
+### Checkpoint cuối — Không mất kết quả khi lỗi giữa bài
+
+- [x] R01–R10 + N01–N06 có evidence; lỗi cục bộ tiếp tục, lỗi chung pause có progress.
+- [x] Không hứa chữa được GPU/runtime đã chết; resume cần input còn nguyên và output đã lưu/tải về.
+- [x] Source/contract/CLI tương thích đã kiểm, các mục GPU cũ chưa có evidence không tự tick.
+
+### Evidence thực hiện 13/12/2026
+
+N01–N06 và R01–R10 hoàn tất phần local. Full suite **1.136 tests +65 subtests pass (63,08s)**, một warning TestClient/httpx đã có; contract CLI và git diff --check đạt. Kiểm thử thực HTTP localhost → supervisor → OCR stages dùng synthetic generation: ảnh2 lỗi, ảnh1/3 còn nguyên, resume chỉ gửi ảnh2; deadline504 rồi xử lý ảnh3 bằng process thay thế. Notebook cells execute với partial ZIP/resume, raw/fixed/events giữ qua Construct.
+
+Review thêm đã sửa: fingerprint bỏ lifecycle availability/PID/loading; succeeded bắt buộc hash; health streaming có deadline tổng; valid JSON backslash pairs/delimiter và Unicode controls; registry child/PID/start time sau owner crash; OOM recycle; idle SVTR death; storage/cleanup lỗi không giữ lock hoặc reload chồng. Ba mutation (scope row.text, complete guard, reload budget) đều làm regression test fail; đã khôi phục source trước full run.
+
+Điều chỉnh file dự kiến: corpus golden/invariants dùng literals độc lập trong test thay file fixture JSON mới; provenance runtime/Construct đã có nên tái dùng, bổ sung integration assertions. Thêm module nhỏ contracts/process_ownership.py cho đăng ký SVTR con trước inference để cleanup sau owner crash có căn cứ; không thêm dependency.
+
+**GPU Colab vẫn pending:** CUDA model thật, library/parity, memory cleanup/reload và multi-image GPU demo chưa có runtime để chạy. Các checkbox GPU của kế hoạch cũ phía trên giữ nguyên. Checkbox điều kiện “nếu có runtime, nếu không ghi pending” trong N06/R10 xác nhận đã ghi giới hạn này, không xác nhận GPU hoạt động.

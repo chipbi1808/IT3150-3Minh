@@ -108,21 +108,21 @@ nhận dữ liệu đã bảo vệ, trả edits đã qua validation để dựng
 hạn, rollback an toàn và ghi JSON đầy đủ cho toàn đề.
 
 **Acceptance criteria:**
-- [ ] `.venv/bin/python -m src.llm_correction --input exam-input.json --output
+- [x] `.venv/bin/python -m src.llm_correction --input exam-input.json --output
   outputs/de-001/corrected.json` xử lý đúng nhiều ảnh và mixed lines, giữ source
   refs/IDs/order; formula-only/empty không gọi API; không cắt giữa từ/công thức.
-- [ ] Batch sai hoặc API lỗi giữ originals và warning; batch tốt còn được giữ.
+- [x] Batch sai hoặc API lỗi giữ originals và warning; batch tốt còn được giữ.
   401/403 ngăn request tiếp; thiếu key/config lỗi được phát hiện trước chạy.
   Mọi dòng vẫn có đúng một record, status/root warning nhất quán.
-- [ ] Ghi UTF-8 atomic không ghi đè mặc định; input/config/I/O lỗi không để file
+- [x] Ghi UTF-8 atomic không ghi đè mặc định; input/config/I/O lỗi không để file
   đích nửa chừng; exit 0/2/1 đúng plan và caller nhận được report rõ ràng.
 
 **Verification:**
-- [ ] `.venv/bin/python -m pytest tests/test_llm_correction_pipeline.py -q`;
+- [x] `.venv/bin/python -m pytest tests/test_llm_correction_pipeline.py -q`;
   dùng fake client, có lỗi một batch và 401 sau batch đầu.
-- [ ] `.venv/bin/python -m src.llm_correction --help` và
+- [x] `.venv/bin/python -m src.llm_correction --help` và
   `.venv/bin/python -m compileall -q src/llm_correction`.
-- [ ] CLI subprocess với fake HTTP transport qua test harness: kiểm JSON output,
+- [x] CLI subprocess với fake HTTP transport qua test harness: kiểm JSON output,
   exit code, giới hạn batch, input hashes, no-overwrite và lỗi ghi file.
 
 **Dependencies:** D03.
@@ -133,11 +133,13 @@ hạn, rollback an toàn và ghi JSON đầy đủ cho toàn đề.
 
 ### Checkpoint B — JSON correction dùng được
 
-- [ ] D03–D04 và D01–D02 focused tests cùng đạt, không phụ thuộc API/GPU thật.
-- [ ] Hai ảnh một đề tạo một JSON; mọi công thức/số đối chiếu với originals;
+- [x] D03–D04 và D01–D02 focused tests cùng đạt, không phụ thuộc API/GPU thật.
+- [x] Hai ảnh một đề tạo một JSON; mọi công thức/số đối chiếu với originals;
   lỗi API/edits sai không làm mất dòng hoặc biến fallback thành corrected.
-- [ ] Review output mẫu và warnings; phân biệt correction thành công với OCR
+- [x] Review output mẫu và warnings; phân biệt correction thành công với OCR
   verified, không tuyên bố mock chứng minh chất lượng sửa chữ.
+
+**Evidence D04 / B:** 112 focused tests pass; CLI subprocess fake HTTP xuất JSON thật/exit 2, rollback/no-overwrite/lỗi atomic publish/auth abort được kiểm.
 
 ## D05 — Xuất một document.md cho cả đề
 

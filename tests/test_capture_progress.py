@@ -162,3 +162,11 @@ def test_storage_failure_blocks_before_sending_another_inference(tmp_path,monkey
     progress=json.loads((tmp_path/'exam/exam-progress.json').read_text())
     assert progress['status']=='blocked'
     assert not (tmp_path/'exam/exam-input.json').exists()
+
+
+def test_capture_report_identifies_each_image_and_local_failure(tmp_path):
+    report=run_capture(tmp_path,ScriptedSession([ocr_response('one'),error_response(502,'HUNYUAN_FAILED'),ocr_response('three')]))
+    assert [(row['index'],row['name'],row['status']) for row in report['images']]==[
+        (1,'one.png','succeeded'),(2,'two.jpg','failed'),(3,'three.png','succeeded')]
+    assert report['images'][1]['error_code']=='OCR_HTTP_502'
+    assert all(set(row)=={'index','name','status','attempts','error_code'} for row in report['images'])

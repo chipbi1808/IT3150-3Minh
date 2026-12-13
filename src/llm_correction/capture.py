@@ -195,6 +195,8 @@ def capture_exam_run(images, image_order, *, document_id, base_url, api_key, out
             save_progress(output,progress)
             return {'status':progress['status'],'progress_path':output/'exam-progress.json',
                     'manifest_path':manifest_path if complete else None,
+                    'images':[{key:row[key] for key in ('index','name','status','attempts','error_code')}
+                              for row in progress['images']],
                     'counts':{s:sum(r['status']==s for r in progress['images']) for s in
                               ('pending','running','succeeded','failed','unknown_outcome','blocked')}}
     finally:

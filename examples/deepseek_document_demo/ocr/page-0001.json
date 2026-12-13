@@ -1,0 +1,122 @@
+{
+  "artifact_format_version": 1,
+  "stage": "document_construct",
+  "policy": {
+    "svtr_review_threshold": 0.95,
+    "comparison": "unicode_nfc_exact",
+    "image_bytes_checked": false,
+    "selection_policy": "preserve_predictions"
+  },
+  "source_inventory": [
+    {
+      "page_id": "p1",
+      "page_index": 1,
+      "line_count": 2
+    }
+  ],
+  "pages": [
+    {
+      "page_id": "p1",
+      "page_index": 1,
+      "lines": [
+        {
+          "page_id": "p1",
+          "line_id": "l1",
+          "reading_order": 1,
+          "bbox": [
+            0,
+            30,
+            400,
+            50
+          ],
+          "crop_path": "crops/l1.png",
+          "crop_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "hunyuan_content": "Câu 1. Cho hình tròn có $r=2$.",
+          "label": "mixed",
+          "classification": {
+            "method": "rule_based",
+            "rules_version": "2",
+            "delimiter_status": "valid",
+            "reason_codes": [
+              "MATH_WITH_SURROUNDING_CONTENT"
+            ],
+            "warnings": []
+          },
+          "construct": {
+            "selected_content": "Câu 1. Cho hình tròn có $r=2$.",
+            "selected_source": "hunyuan",
+            "verification_status": "unverified",
+            "is_provisional": true,
+            "reason": "PRESERVE_PREDICTIONS",
+            "issues": [],
+            "export_ranges": {
+              "document.md": [
+                0,
+                34
+              ],
+              "document.txt": [
+                0,
+                34
+              ]
+            }
+          }
+        },
+        {
+          "page_id": "p1",
+          "line_id": "l2",
+          "reading_order": 2,
+          "bbox": [
+            0,
+            60,
+            400,
+            80
+          ],
+          "crop_path": "crops/l2.png",
+          "crop_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "hunyuan_content": "Tính diên tích và",
+          "label": "text",
+          "classification": {
+            "method": "rule_based",
+            "rules_version": "2",
+            "delimiter_status": "absent",
+            "reason_codes": [
+              "NO_MATH_DELIMITERS"
+            ],
+            "warnings": []
+          },
+          "construct": {
+            "selected_content": "Tính diên tích và",
+            "selected_source": "hunyuan",
+            "verification_status": "unverified",
+            "is_provisional": true,
+            "reason": "PRESERVE_PREDICTIONS",
+            "issues": [],
+            "export_ranges": {
+              "document.md": [
+                35,
+                56
+              ],
+              "document.txt": [
+                35,
+                56
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "gaps": [],
+  "unresolved": [],
+  "issues": [],
+  "is_complete": true,
+  "is_provisional": true,
+  "is_fully_verified": false,
+  "verification_summary": {
+    "total_lines": 2,
+    "verified": 0,
+    "unverified": 2,
+    "pending_review": 0
+  },
+  "status": "review_required"
+}

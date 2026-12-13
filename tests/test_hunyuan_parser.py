@@ -25,11 +25,10 @@ def test_single_backslash_math_never_silently_decodes_corrupt(command):
 
 
 @pytest.mark.parametrize('raw', [
-    r'[{"box":[0,0,10,10],"text":"$\geqslantExtra$"}]',
     r'[{"box":[0,0,10,10],"text":"ngoài \geqslant"}]',
     r'[{"box":[0,0,10,10],"text":"$\geqslant"}]',
 ])
-def test_geqslant_recovery_requires_exact_command_and_complete_math_boundaries(raw):
+def test_recovery_requires_complete_math_boundaries(raw):
     with pytest.raises(OCRError):
         parse_model_output(raw, mode='guarded')
 
@@ -42,7 +41,6 @@ def test_repair_leaves_other_text_and_valid_math_escapes_untouched():
 
 
 @pytest.mark.parametrize('raw', [
-    r'[{"box":[0,0,10,10],"text":"$\unknown$"}]',
     r'[{"box":[0,0,10,10],"text":"$\frac{a}{b}"}]',
     r'[{"box":[0,0,10,10],"text":"ngoài \alpha"}]',
     '[{"box":[0,0,10,10],"text":"$a$',
@@ -63,3 +61,8 @@ def test_clipping_keeps_original_and_order_and_truncation_is_error():
     assert [r['text'] for r in result['lines']]==['b','a']
     assert result['lines'][0]['original_box']==[-1,0,10,10]
     with pytest.raises(OCRError,match='truncated'):parse_model_output(raw,generation={'truncated':True})
+
+@pytest.mark.parametrize('command', ['geqslantExtra', 'unknown'])
+def test_new_macro_names_do_not_need_parser_changes(command):
+    raw = '[{"box":[0,0,10,10],"text":"$'+chr(92)+command+'$"}]'
+    assert parse_model_output(raw,mode='guarded')['lines'][0]['text'] == '$'+chr(92)+command+'$'

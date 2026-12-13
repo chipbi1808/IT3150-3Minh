@@ -115,7 +115,8 @@ def test_isolated_gpu_notebook_keeps_base_off_and_gates_worker_smoke():
     assert 'src.svtr.worker_api_benchmark' in ''.join(sources)
 
 
-def test_gpu_notebook_config_smoke_preserves_unescaped_frac_and_geqslant(tmp_path, monkeypatch):
+@pytest.mark.parametrize('command',['geqslant','futureMacroGeneratedForSmoke'])
+def test_gpu_notebook_config_smoke_preserves_arbitrary_math_commands(tmp_path, monkeypatch, command):
     import os
     import sys
     from types import SimpleNamespace
@@ -131,12 +132,12 @@ def test_gpu_notebook_config_smoke_preserves_unescaped_frac_and_geqslant(tmp_pat
                  'SVTR_DIR': tmp_path / 'svtr', 'NATIVE_BF16': False, 'USE_SVTR': True,
                  'SVTR_DEVICE': 'gpu:0', 'WORKER_PYTHON': str(tmp_path / 'bin/python')}
     exec(compile(source, 'notebook_config', 'exec'), namespace)
-    raw = r'[{"box":[0,0,500,500],"text":"Tiếng Việt $\frac{x}{2} \geqslant 0$"}]'
+    raw = r'[{"box":[0,0,500,500],"text":"Tiếng Việt $\frac{x}{2} \geqslant 0$"}]'.replace('geqslant',command)
     class Fake:
         def describe(self): return {'device': 'cuda:0', 'precision': 'fp16'}
         def generate(self, image): return raw, {'truncated': False}
     report = smoke_report(namespace['config'], Image.new('RGB', (10, 10)), client=Fake())
     assert 'parse_error' not in report
     assert report['raw_output'] == raw
-    assert report['regions'][0]['text'] == r'Tiếng Việt $\frac{x}{2} \geqslant 0$'
-    assert [event['command'] for event in report['repair_events']] == ['frac', 'geqslant']
+    assert report['regions'][0]['text'] == r'Tiếng Việt $\frac{x}{2} \geqslant 0$'.replace('geqslant',command)
+    assert [event['command'] for event in report['repair_events']] == ['frac', command]

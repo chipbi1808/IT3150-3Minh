@@ -222,3 +222,9 @@ Sau **Model smoke gates**, chạy cell mở đầu `assert SMOKES_PASSED`, rồi
 4. Chỉ khi complete mới dùng `exam-input.json` với DeepSeek local. Tải ZIP trước **Stop and remove demo input/diagnostics**. Không xóa runtime khi chưa giữ output.
 
 Health giữ status ready/not_ready; activity cho biết idle/busy/recovering/unavailable, degraded/readiness.svtr cho biết countercheck có sẵn. HTTP200 chưa đủ để kết luận GPU idle. 429/503 chỉ retry request đã bị từ chối trước inference; timeout/reset thành unknown_outcome. Tổng budget chờ 600s/ảnh không reset theo poll/retry. Đổi runtime/model/config phải tạo run mới hoặc thực hiện khôi phục có kiểm chứng; notebook chưa tự restore ZIP sang runtime mới.
+
+## Chẩn đoán lỗi startup
+
+Cell `assert SMOKES_PASSED` tự in exit code và tối đa 80 dòng cuối log khi server thoát hoặc chưa ready hết thời gian chờ. Lỗi khởi tạo Hunyuan/SVTR được chuyển từ process con về server, giữ loại lỗi, thông điệp và traceback có giới hạn; credential được che trước khi hiển thị. Lỗi xử lý ảnh vẫn dùng error contract hiện có.
+
+Process Hunyuan dùng cùng interpreter với smoke và kế thừa `LD_LIBRARY_PATH` nền để không mất đường tìm thư viện native khi bật supervisor. SVTR tiếp tục dựng đường thư viện riêng của worker environment. Nếu smoke pass nhưng startup fail, đọc nguyên nhân mới trong output của cell; chưa thể suy ra lỗi driver, weights hay dependency chỉ từ exit code 3.

@@ -281,3 +281,14 @@ Mục này cập nhật các giới hạn V1 ghi ở các phiên trước: norma
 Giới hạn: chưa có Colab/CUDA runtime kết nối, không có bằng chứng inference GPU/parity/library/VRAM/cleanup thực; các checkpoint GPU cũ vẫn pending. Fake model không đo OCR accuracy. Không bảo đảm tự chữa driver/kernel hỏng hoặc exactly-once qua mất response; runtime không còn output cần bản sao ZIP và bước khôi phục riêng. Notebook không có tự restore ZIP vào runtime mới.
 
 Kiểm chứng cuối trên checkout sạch của source revision `14482c4`: 1.137 tests +65 subtests pass (78,70s), không dùng thay đổi notebook cũ hoặc files chưa commit trong máy người dùng. Report notebook hiển thị index/tên/trạng thái/error code từng ảnh. `.env` không được đọc hoặc đưa vào Git.
+
+## Startup sau báo lỗi Colab exit code 3 — 13/12/2026
+
+Log người dùng xác nhận server nhận error frame ở bước init, nhưng supervisor thay nguyên nhân bằng `OCR pipeline stage failed`. RED bằng process thật tái hiện mất thông điệp ở OCR/SVTR, gồm SVTR lồng trong OCR và factory ném PipelineError trước khi có pipeline. Bản sửa giữ diagnostics chỉ khi init, tránh gọi describe/health trên None, che credential và giới hạn kích thước. Notebook tự hiển thị log tail khi startup fail/timeout.
+
+Một regression riêng được tái hiện bằng thư viện native symlink tới libc: smoke subprocess nạp được qua LD_LIBRARY_PATH, nhưng OCR supervisor cũ bỏ biến này và không nạp được. Supervisor hiện giữ loader path nền cho Hunyuan; isolation của SVTR không đổi. Đây là bằng chứng local về khác biệt môi trường, chưa xác nhận là nguyên nhân trên Colab của người dùng.
+
+- Full suite: **1.152 passed +65 subtests, 80,97s**, một warning Starlette/TestClient/httpx có sẵn; contract validator và git diff --check đạt.
+- 92 tests tập trung cho startup/log/notebook/process/SVTR đạt; init failures vẫn reap child, lỗi job không phát tán arbitrary model message.
+- Mutation bỏ nhánh startup diagnostics làm test factory PipelineError fail vì mất nguyên nhân; source khôi phục trước khi kiểm lại.
+- Không gọi provider, không đọc .env, không thay weights/prompt/precision/dependency pins. Chưa chạy lại GPU Colab; nguyên nhân model init thực tế vẫn cần output mới từ runtime đó.

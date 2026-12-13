@@ -42,20 +42,20 @@ spans và dựng kết quả bằng edits hợp lệ. Chứng minh cơ chế gi�
 DeepSeek trước khi tích hợp provider.
 
 **Acceptance criteria:**
-- [ ] Inline/display math với cả bốn delimiter, công thức nhiều dòng, số nguyên,
+- [x] Inline/display math với cả bốn delimiter, công thức nhiều dòng, số nguyên,
   thập phân, phân số, mũ, mã/biến/đơn vị mơ hồ được giữ nguyên; formula-only không
   mở span chữ, delimiter lỗi giữ nguyên trang và cảnh báo.
-- [ ] Chỉ chấp nhận replacement là chữ/combining marks, không rỗng; giữ chính
+- [x] Chỉ chấp nhận replacement là chữ/combining marks, không rỗng; giữ chính
   xác mọi span bất biến theo thứ tự/liên kết, dấu câu, whitespace và xuống dòng;
   ID lạ/trùng, xóa từ, chèn số/công thức/control chars khiến rollback batch.
-- [ ] Unicode NFC/NFD trong phần bất biến không bị normalize; input không mutate;
+- [x] Unicode NFC/NFD trong phần bất biến không bị normalize; input không mutate;
   không chấp nhận hoán đổi số/công thức dù tập hợp số vẫn giống nhau.
 
 **Verification:**
-- [ ] `.venv/bin/python -m pytest tests/test_llm_correction_protection.py -q`;
+- [x] `.venv/bin/python -m pytest tests/test_llm_correction_protection.py -q`;
   viết test guard thất bại trước implementation.
-- [ ] `.venv/bin/python -m compileall -q src/llm_correction`.
-- [ ] Mutation có mục tiêu trên bản sao tạm: bỏ check ID hoặc mở số cho sửa phải
+- [x] `.venv/bin/python -m compileall -q src/llm_correction`.
+- [x] Mutation có mục tiêu trên bản sao tạm: bỏ check ID hoặc mở số cho sửa phải
   bị test phát hiện; xem một mixed line trước/sau ở mức chuỗi Unicode.
 
 **Dependencies:** D01.
@@ -65,10 +65,12 @@ DeepSeek trước khi tích hợp provider.
 
 ### Checkpoint A — Contract và bảo vệ dữ liệu
 
-- [ ] D01–D02 đạt focused tests; mỗi trang/dòng input có mapping duy nhất.
-- [ ] Guard bảo vệ vùng bất biến bằng reconstruction, không chỉ prompt/so số.
-- [ ] Review contract, giới hạn từ đơn, toán không delimiter và cách nhóm đề với
+- [x] D01–D02 đạt focused tests; mỗi trang/dòng input có mapping duy nhất.
+- [x] Guard bảo vệ vùng bất biến bằng reconstruction, không chỉ prompt/so số.
+- [x] Review contract, giới hạn từ đơn, toán không delimiter và cách nhóm đề với
   người dùng trước khi chốt thiết kế triển khai; chưa cần API key để kiểm chứng.
+
+**Evidence D02 / A:** 68 tests D01–D02 pass; hai mutation mở protected words/cho ID trùng đều bị test bắt. Người dùng đã yêu cầu thực hiện kế hoạch.
 
 ## D03 — Sửa một batch qua DeepSeek API
 

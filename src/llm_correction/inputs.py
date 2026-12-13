@@ -1,0 +1,127 @@
+"""Explicit exam inventory and a small correction contract, separate from OCR."""
+
+from functools import lru_cache
+from pathlib import Path
+
+from jsonschema import Draft202012Validator
+
+from src.contracts.io import ensure_json_value, read_json, relative_path, resolve_path
+from src.contracts.validation import StrictValidator
+from src.document_construct.validation import validate_document
+
+
+@lru_cache(maxsize=2)
+def _validator(kind):
+    schema = read_json(Path(__file__).resolve().parents[2] / "schemas/corrected_document.schema.json")
+    Draft202012Validator.check_schema(schema)
+    if kind == "input":
+        schema = {"$defs": schema["$defs"], "$ref": "#/$defs/input"}
+    return StrictValidator(schema)
+
+
+def _check_schema(value, kind):
+    ensure_json_value(value)
+    if next(_validator(kind).iter_errors(value), None) is not None:
+        # Do not reflect exam text from a schema error into CLI logs.
+        raise ValueError(f"Invalid {kind} schema")
+
+
+def _orders(records, field):
+    if sorted(record[field] for record in records) != list(range(1, len(records) + 1)):
+        raise ValueError(f"Duplicate or missing {field}")
+
+
+def validate_source_document(document):
+    """Validate a complete notebook response, without opening images or crops."""
+    validate_document(document)
+    if (document["status"] == "failed" or not document["is_complete"]
+            or document["gaps"] or document["unresolved"]):
+        raise ValueError("Incomplete or failed upstream document")
+    inventory = document["source_inventory"]
+    actual = {p["page_id"]: p for p in document["pages"]}
+    if (len(inventory) != len(actual)
+            or {e.get("page_id") for e in inventory} != set(actual)):
+        raise ValueError("Upstream page inventory mismatch")
+    for entry in inventory:
+        source = actual[entry["page_id"]]
+        if entry.get("page_index") != source["page_index"]:
+            raise ValueError("Upstream page order mismatch")
+        lines = source["lines"]
+        _orders(lines, "reading_order")
+        if "line_count" in entry and entry["line_count"] != len(lines):
+            raise ValueError("Upstream line count mismatch")
+        if "expected_lines" in entry:
+            expected = entry["expected_lines"]
+            if (not isinstance(expected, list) or len(expected) != len(lines)
+                    or any(not isinstance(e, dict) for e in expected)
+                    or {(e.get("line_id"), e.get("reading_order")) for e in expected}
+                    != {(l["line_id"], l["reading_order"]) for l in lines}):
+                raise ValueError("Upstream line inventory mismatch")
+
+
+def load_exam(manifest_path):
+    """Read all declared pages before correction; leave every source unchanged."""
+    path = Path(manifest_path).resolve()
+    manifest = read_json(path)
+    _check_schema(manifest, "input")
+    _orders(manifest["pages"], "page_index")
+    document = {"schema_version": 1, "document_id": manifest["document_id"],
+                "status": "ok", "pages": [], "warnings": []}
+    cache, seen = {}, set()
+    for entry in sorted(manifest["pages"], key=lambda p: p["page_index"]):
+        source_path = resolve_path(path.parent, entry["source_json"])
+        identity = (source_path, entry["source_page_id"])
+        if identity in seen:
+            raise ValueError("Duplicate source page")
+        seen.add(identity)
+        if source_path not in cache:
+            cache[source_path] = read_json(source_path)
+            validate_source_document(cache[source_path])
+        upstream = cache[source_path]
+        source = next((p for p in upstream["pages"]
+                       if p["page_id"] == entry["source_page_id"]), None)
+        if source is None:
+            raise ValueError("Missing source page")
+        page = {**entry, "lines": []}
+        for line in sorted(source["lines"], key=lambda l: l["reading_order"]):
+            original = line["construct"]["selected_content"]
+            label = line.get("label", "unknown")
+            page["lines"].append({"line_id": line["line_id"],
+                                  "reading_order": line["reading_order"],
+                                  "label": label if label in ("text", "mixed", "formula") else "unknown",
+                                  "original": original, "content": original, "status": "unchanged"})
+        document["pages"].append(page)
+        if upstream["status"] == "review_required" or upstream["is_provisional"]:
+            document["warnings"].append({"code": "UPSTREAM_REVIEW_REQUIRED",
+                                         "page_index": entry["page_index"]})
+    document["status"] = "review_required" if document["warnings"] else "ok"
+    validate_corrected_document(document)
+    return document
+
+
+def validate_corrected_document(document):
+    """Validate structure, inventory and statuses without loading source files."""
+    _check_schema(document, "corrected document")
+    _orders(document["pages"], "page_index")
+    sources, pages = set(), {}
+    for page in document["pages"]:
+        relative_path(page["source_json"])
+        identity = (page["source_json"], page["source_page_id"])
+        if identity in sources:
+            raise ValueError("Duplicate source page")
+        sources.add(identity)
+        pages[page["page_index"]] = page
+        _orders(page["lines"], "reading_order")
+        if len({l["line_id"] for l in page["lines"]}) != len(page["lines"]):
+            raise ValueError("Duplicate line ID")
+        for line in page["lines"]:
+            if (line["status"] == "corrected") != (line["content"] != line["original"]):
+                raise ValueError("Correction content/status mismatch")
+    for warning in document["warnings"]:
+        page = pages.get(warning["page_index"])
+        if page is None or ("line_id" in warning
+                            and warning["line_id"] not in {l["line_id"] for l in page["lines"]}):
+            raise ValueError("Warning references missing page or line")
+    expected = "review_required" if document["warnings"] else "ok"
+    if document["status"] != expected:
+        raise ValueError("Correction status/warnings mismatch")

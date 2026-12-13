@@ -3,6 +3,9 @@
 Ngày cập nhật: 13/12/2026. Trạng thái: **kiến trúc/phạm vi đã được chấp thuận; đang triển khai tuần tự**.
 Nguồn yêu cầu: bản “Refactor OCR Pipeline & Colab Deployment” đính kèm và review mới nhất của người dùng. Checklist: [todo.md](todo.md). Notebook chuẩn: [Hunyoan.ipynb](../notebooks/Hunyoan.ipynb).
 
+
+Phạm vi V1 trong phần nền bên dưới là lịch sử; addendum ngày 13/12 về normalizer/capture/supervisor thay thế các giới hạn timeout và degraded-health cũ.
+
 ## Mục tiêu và giới hạn
 
 Tạo `feature/ocr-pipeline-colab` từ HEAD mới nhất của `vlm-pipeline`. Đưa cấu hình HunyuanOCR Base đã thử thành công vào source; tái dùng preprocessing → Hunyuan → parser/classification → SVTR tùy chọn → Document Construct V1. Có Python API, CLI và FastAPI wrapper; Colab chỉ chuẩn bị runtime, weights và gọi source.
@@ -533,4 +536,4 @@ Unit/integration dùng pytest hiện có, schema check qua tests, contract CLI v
 rollback/xóa kết quả cũ được thay thành kiểm preservation theo yêu cầu mới, vẫn
 chặn manifest hoàn chỉnh giả hoặc sửa thư mục không sở hữu.
 
-Đã triển khai parser/capture/API/notebook và supervisor, hoàn tất kiểm chứng local: 1.136 tests + 65 subtests; contract CLI và diff checks đạt. Ba mutation có chủ đích đều bị tests bắt và source đã khôi phục. Các checkpoint Colab/GPU cũ giữ pending. Nhật ký/evidence tại docs/ocr_refactor_validation.md.
+Đã triển khai parser/capture/API/notebook và supervisor, hoàn tất kiểm chứng local: 1.137 tests + 65 subtests; contract CLI và diff checks đạt. Ba mutation có chủ đích đều bị tests bắt và source đã khôi phục. Các checkpoint Colab/GPU cũ giữ pending. Nhật ký/evidence tại docs/ocr_refactor_validation.md.

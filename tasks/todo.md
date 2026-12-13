@@ -811,10 +811,12 @@ không dùng kết quả trước revision có tests cuối. **Cỡ:** M, tối 
 
 ### Evidence thực hiện 13/12/2026
 
-N01–N06 và R01–R10 hoàn tất phần local. Full suite **1.136 tests +65 subtests pass (63,08s)**, một warning TestClient/httpx đã có; contract CLI và git diff --check đạt. Kiểm thử thực HTTP localhost → supervisor → OCR stages dùng synthetic generation: ảnh2 lỗi, ảnh1/3 còn nguyên, resume chỉ gửi ảnh2; deadline504 rồi xử lý ảnh3 bằng process thay thế. Notebook cells execute với partial ZIP/resume, raw/fixed/events giữ qua Construct.
+N01–N06 và R01–R10 hoàn tất phần local. Full suite **1.137 tests +65 subtests pass (78,70s)**, một warning TestClient/httpx đã có; contract CLI và git diff --check đạt. Kiểm thử thực HTTP localhost → supervisor → OCR stages dùng synthetic generation: ảnh2 lỗi, ảnh1/3 còn nguyên, resume chỉ gửi ảnh2; deadline504 rồi xử lý ảnh3 bằng process thay thế. Notebook cells execute với partial ZIP/resume, raw/fixed/events giữ qua Construct.
 
 Review thêm đã sửa: fingerprint bỏ lifecycle availability/PID/loading; succeeded bắt buộc hash; health streaming có deadline tổng; valid JSON backslash pairs/delimiter và Unicode controls; registry child/PID/start time sau owner crash; OOM recycle; idle SVTR death; storage/cleanup lỗi không giữ lock hoặc reload chồng. Ba mutation (scope row.text, complete guard, reload budget) đều làm regression test fail; đã khôi phục source trước full run.
 
 Điều chỉnh file dự kiến: corpus golden/invariants dùng literals độc lập trong test thay file fixture JSON mới; provenance runtime/Construct đã có nên tái dùng, bổ sung integration assertions. Thêm module nhỏ contracts/process_ownership.py cho đăng ký SVTR con trước inference để cleanup sau owner crash có căn cứ; không thêm dependency.
 
 **GPU Colab vẫn pending:** CUDA model thật, library/parity, memory cleanup/reload và multi-image GPU demo chưa có runtime để chạy. Các checkbox GPU của kế hoạch cũ phía trên giữ nguyên. Checkbox điều kiện “nếu có runtime, nếu không ghi pending” trong N06/R10 xác nhận đã ghi giới hạn này, không xác nhận GPU hoạt động.
+
+Kiểm chứng cuối trên checkout sạch của source revision `14482c4`: 1.137 tests +65 subtests pass (78,70s), không dùng thay đổi notebook cũ hoặc files chưa commit trong máy người dùng. Report notebook hiển thị index/tên/trạng thái/error code từng ảnh. `.env` không được đọc hoặc đưa vào Git.

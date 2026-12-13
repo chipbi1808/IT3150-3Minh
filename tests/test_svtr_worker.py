@@ -123,3 +123,15 @@ def test_colab_driver_remains_visible_after_sanitizing_loader_paths(tmp_path, mo
     assert paths.index(str(paddle)) < paths.index('/usr/lib64-nvidia')
     assert '/kernel/cudnn' not in paths
     assert '/usr/local/cuda/lib64/stubs' not in paths
+
+
+def test_dead_worker_health_and_single_explicit_recovery(worker):
+    first = worker.process
+    with pytest.raises(RuntimeError): worker.recognize_bytes(b'crash')
+    assert not worker.available
+    assert worker.recover() is True
+    assert worker.available and worker.process.pid != first.pid
+    assert worker.recognize_bytes(b'ok')['status'] == 'ok'
+    with pytest.raises(RuntimeError): worker.recognize_bytes(b'crash')
+    assert worker.recover() is False
+    assert not worker.available

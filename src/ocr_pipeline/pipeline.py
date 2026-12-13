@@ -68,6 +68,14 @@ class OCRPipeline:
         return {'hunyuan': self.hunyuan.describe() if self.hunyuan else None,
                 'svtr': self.svtr.describe() if self.svtr else {'enabled': False}}
 
+    def health(self):
+        ready = not self._closed and self.hunyuan is not None
+        svtr_ready = self.svtr is not None and getattr(self.svtr, 'available', True)
+        degraded = ready and self.config['ocr']['use_svtr'] and not svtr_ready
+        return {'status':'ready' if ready else 'not_ready', 'activity':'idle' if ready else 'unavailable',
+                'readiness':{'hunyuan':ready,'svtr':bool(svtr_ready)}, 'degraded':bool(degraded),
+                'reason_code':'SVTR_UNAVAILABLE' if degraded else None}
+
     def close(self):
         for model in (self.hunyuan, self.svtr):
             if model is not None and callable(getattr(model, 'close', None)):
@@ -75,9 +83,12 @@ class OCRPipeline:
         self.hunyuan = self.svtr = None
         self._closed = True
 
-    def run(self, image):
+    def run(self, image, *, workspace_parent=None):
         if self._closed:
             raise PipelineError('PIPELINE_CLOSED', 'OCR pipeline is closed')
+        if self.svtr is not None and not getattr(self.svtr, 'available', True):
+            recover = getattr(self.svtr, 'recover', None)
+            if recover is not None: recover()
         keep = self.config['artifacts']['keep']
         parent = Path(self.config['artifacts']['directory']) if keep else None
         if parent is not None:
@@ -85,7 +96,7 @@ class OCRPipeline:
         workspace = (Path(tempfile.mkdtemp(prefix='ocr-', dir=parent)).resolve() if keep else None)
         if keep:
             return self._run(image, workspace, keep=True)
-        with tempfile.TemporaryDirectory(prefix='ocr-') as directory:
+        with tempfile.TemporaryDirectory(prefix='ocr-', dir=workspace_parent) as directory:
             return self._run(image, Path(directory), keep=False)
 
     def _run(self, image, root, *, keep):

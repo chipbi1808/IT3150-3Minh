@@ -24,4 +24,36 @@ FastAPI chỉ wrapper: lifespan load một pipeline, GET /health readiness/devic
 
 Colab notebook chỉ mount/cache/clone/config/start/tunnel/check. Git bundle hỗ trợ source feature chưa push; weights nằm ngoài Git. Server dependencies tách legacy MFR để không xung đột Transformers. Early GPU smoke và T17 pending cho đến khi có runtime và evidence thực.
 
-Hai ablation presets: `base`, `base_svtr`, cùng Hunyuan baseline; chưa có benchmark metric chất lượng nếu thiếu ground truth. LLM Correction, RAG, grading và frontend thuộc giai đoạn/branch khác.
+Hai ablation presets: `base`, `base_svtr`, cùng Hunyuan baseline; chưa có benchmark metric chất lượng nếu thiếu ground truth. RAG, grading và frontend chưa triển khai. Correction local bên dưới không là một preset OCR hoặc stage trong server.
+
+## Correction local và xuất đề nhiều ảnh
+
+```text
+Các JSON Document Construct từ notebook
+  + exam-input.json (document_id, page_index toàn đề, source JSON/page ID)
+  → llm_correction.inputs: kiểm schema/inventory, chọn construct.selected_content
+  → protection: scan math toàn trang, mở word spans, giữ ledger literal local
+  → client: DeepSeek JSON edits theo span ID, giới hạn/timeouts/no retry
+  → pipeline: validate edits, reconstruction, fallback batch, corrected.json
+  → document_export: revalidate vùng bất biến, sort trang/dòng, một document.md
+```
+
+Module `src/llm_correction/` chạy sau khi nhận JSON, không ghi lại raw predictions,
+policy hoặc export ranges Construct. Schema mới là
+`schemas/corrected_document.schema.json`: giữ source refs, label, original,
+content, trạng thái và warnings; không đưa metadata GPU/crop vào output gọn.
+Thứ tự toàn đề do manifest khai báo, vì mỗi API request riêng có thể cùng trả
+`page_index=1` và ID dòng giống nhau. Renderer chỉ cần JSON correction, không
+đọc lại ảnh hoặc JSON nguồn và không import HTTP client/model runtime.
+
+Spans chữ chỉ gồm chữ Latin Unicode và combining marks. Số, math, layout và
+span mơ hồ không mở cho sửa; thay đổi chỉ được dựng từ ledger gốc. Delimiter
+math lỗi giữ nguyên trang; toán không delimiter mơ hồ giữ nguyên dòng. API lỗi
+hoặc edits sai rollback toàn batch; auth lỗi ngừng các batch tiếp theo. Output
+không tự trở thành human-verified; guard không chứng minh mọi sửa chữ đúng nghĩa.
+
+Helper `llm_correction.capture` dành cho notebook chỉ upload ảnh theo thứ tự
+tường minh và lưu response bytes/manifest; không gọi DeepSeek trên Colab.
+File output dùng writer atomic/no-overwrite chung tại `src/contracts/io.py`.
+[Chi tiết sử dụng](deepseek_document.md) và
+[evidence](deepseek_document_validation.md) tách kiểm chứng offline với API thật.

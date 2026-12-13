@@ -139,7 +139,9 @@ và fallback các batch còn lại. Batch lỗi không hủy các batch tốt tr
 
 Code scan công thức trên toàn trang trước khi chia batch, mở đúng các word
 spans bằng chữ Unicode/combining marks, rồi dựng kết quả bằng cách thay các span
-đó trên bản gốc. DeepSeek chỉ trả `edits` theo ID, không viết lại tài liệu.
+đó trên bản gốc. Chỉ mở chữ Latin Unicode và combining marks; không nhận
+replacement là tên biến/đơn vị/số viết bằng chữ đã được nhận diện trong danh sách
+bảo vệ hoặc ký hiệu toán Unicode. DeepSeek chỉ trả `edits` theo ID, không viết lại tài liệu.
 Số, dấu câu, khoảng trắng, dòng, vùng LaTeX và thứ tự không nằm trong quyền sửa.
 Renderer kiểm lại reconstruction trước khi ghi, nên sửa tay số trong `content`
 nhưng giữ nguyên `original` cũng bị từ chối.

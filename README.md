@@ -1,6 +1,34 @@
 # OCR Pipeline — HunyuanOCR Base + SVTR, Colab demo
 
-Branch `feature/ocr-pipeline-colab` có unified runner, CLI và FastAPI. HunyuanOCR Base nhận dạng/layout/reading order; SVTR nhận diện đối chứng toàn bộ crop dòng text/mixed, gồm dòng có chữ cái ngoài công thức. Dòng formula không chạy SVTR; số và dấu câu ngoài công thức chưa đủ để chọn dòng. Construct giữ cả hai prediction, dùng Hunyuan làm nội dung provisional và giữ nguyên LaTeX. Lỗi SVTR riêng region có text null/diagnostic, không làm mất tài liệu. LLM Correction, RAG, grading và frontend ở ngoài branch.
+Unified OCR runner có CLI và FastAPI. HunyuanOCR Base nhận dạng/layout/reading order; SVTR nhận diện đối chứng toàn bộ crop dòng text/mixed, gồm dòng có chữ cái ngoài công thức. Dòng formula không chạy SVTR; số và dấu câu ngoài công thức chưa đủ để chọn dòng. Construct giữ cả hai prediction, dùng Hunyuan làm nội dung provisional và giữ nguyên LaTeX. Lỗi SVTR riêng region có text null/diagnostic, không làm mất tài liệu. Branch `feature/llm-correction-local` bổ sung bước sửa chính tả DeepSeek và ghép Markdown chạy local sau khi lấy JSON; RAG, grading và frontend chưa triển khai.
+
+## Sửa chính tả DeepSeek và ghép đề nhiều ảnh
+
+Hai notebook triển khai có mục **Xuất một đề gồm nhiều ảnh**: khai báo thứ tự ảnh,
+tải ZIP chứa JSON OCR nguyên bản và `exam-input.json`. Trên local, đặt
+`DEEPSEEK_API_KEY` trong environment rồi chạy:
+
+```bash
+.venv/bin/python -m src.llm_correction \
+  --input /path/to/exam-input.json --output outputs/de-001/corrected.json
+
+.venv/bin/python -m src.document_export \
+  --input outputs/de-001/corrected.json --output outputs/de-001/document.md
+```
+
+Một manifest tương ứng một đề, mọi ảnh/trang ghép vào **một** `document.md`.
+Code chỉ cho sửa word spans được phép, giữ nguyên số/công thức/ký hiệu/dấu câu
+và khoảng trắng; API lỗi giữ bản gốc với warning. Exit 2 nghĩa file đã xuất nhưng
+cần xem cảnh báo, vẫn có thể chạy bước tiếp theo. Không ghi đè file đã tồn tại.
+Renderer chạy offline từ `corrected.json`, không cần API key hoặc GPU.
+
+[Hướng dẫn và schema](docs/deepseek_document.md),
+[JSON mẫu](examples/deepseek_document_demo/corrected.json),
+[Markdown hai trang mẫu](examples/deepseek_document_demo/document.md),
+[evidence và giới hạn kiểm chứng](docs/deepseek_document_validation.md).
+Ví dụ dùng edits giả lập; chất lượng DeepSeek thật chưa được xác minh nếu chưa
+chạy smoke có API key. Toán không delimiter được xử lý bảo thủ, chưa phục dựng
+hình/bảng hoặc khử ảnh chồng lấn.
 
 Cấu hình chuẩn trích từ [`Hunyoan.ipynb`](notebooks/Hunyoan.ipynb), luồng cuối `INLINE_PROMPT_V2`: Transformers **5.13.0**, processor **backend="pil"**, attention mặc định, 1048576 pixels/1600 cạnh dài, 4096 tokens, sampling tắt, penalty 1.08, cache bật. BF16 chỉ dùng khi GPU hỗ trợ native; `precision="fp16"` có thể đặt rõ cho T4. Không tự load LoRA hoặc quay lại prompt line-level cũ.
 

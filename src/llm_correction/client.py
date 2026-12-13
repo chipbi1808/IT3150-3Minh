@@ -1,0 +1,92 @@
+"""DeepSeek JSON mode with bounded, validated responses and no implicit retries."""
+
+import math
+import os
+import re
+
+import requests
+
+from src.contracts.io import loads_json
+from .prompts import messages
+from .protection import validate_edits
+
+ENDPOINT = "https://api.deepseek.com/chat/completions"
+MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+
+
+class CorrectionError(Exception):
+    """Sanitized provider failure; fatal authentication errors stop later calls."""
+
+    def __init__(self, code, *, fatal=False):
+        super().__init__(code)
+        self.code = code
+        self.fatal = fatal
+
+
+class DeepSeekClient:
+    def __init__(self, *, api_key=None, model=None, timeout=(10, 90), max_tokens=4096, session=None):
+        api_key = os.environ.get("DEEPSEEK_API_KEY", "") if api_key is None else api_key
+        model = os.environ.get("DEEPSEEK_MODEL", "deepseek-flash") if model is None else model
+        if (not isinstance(api_key, str) or not api_key.strip()
+                or any(ord(c) < 33 or ord(c) == 127 for c in api_key)):
+            raise ValueError("Set DEEPSEEK_API_KEY to a valid API key")
+        if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", model):
+            raise ValueError("Invalid DEEPSEEK_MODEL")
+        if (not isinstance(timeout, (tuple, list)) or len(timeout) != 2
+                or any(type(t) not in (int, float) or not math.isfinite(t) or t <= 0 for t in timeout)):
+            raise ValueError("Timeouts must be positive finite connect/read seconds")
+        if type(max_tokens) is not int or not 1 <= max_tokens <= 16384:
+            raise ValueError("max_tokens must be an integer in [1, 16384]")
+        self._key, self.model = api_key, model
+        self.timeout, self.max_tokens = tuple(timeout), max_tokens
+        self._owns_session = session is None
+        self._session = requests.Session() if session is None else session
+        if self._owns_session:
+            # Do not let .netrc replace the explicit bearer credential.
+            self._session.trust_env = False
+
+    def close(self):
+        if self._owns_session:
+            self._session.close()
+
+    def correct(self, records):
+        # Official contract: https://api-docs.deepseek.com/guides/json_mode/
+        # https://api-docs.deepseek.com/api/create-chat-completion/
+        request = {"model": self.model, "messages": messages(records),
+                   "response_format": {"type": "json_object"}, "stream": False,
+                   "thinking": {"type": "disabled"}, "temperature": 0,
+                   "max_tokens": self.max_tokens}
+        try:
+            with self._session.post(ENDPOINT, json=request,
+                                    headers={"Authorization": "Bearer " + self._key},
+                                    timeout=self.timeout, allow_redirects=False, stream=True) as response:
+                if response.status_code in (401, 403):
+                    raise CorrectionError("AUTH_ERROR", fatal=True)
+                if response.status_code != 200:
+                    raise CorrectionError(f"HTTP_{response.status_code}")
+                data = bytearray()
+                for chunk in response.iter_content(chunk_size=8192):
+                    data.extend(chunk)
+                    if len(data) > MAX_RESPONSE_BYTES:
+                        raise CorrectionError("INVALID_RESPONSE")
+            envelope = loads_json(data.decode("utf-8"))
+            if (not isinstance(envelope, dict) or not isinstance(envelope.get("choices"), list)
+                    or len(envelope["choices"]) != 1):
+                raise ValueError("Invalid choices")
+            choice = envelope["choices"][0]
+            if (not isinstance(choice, dict) or choice.get("finish_reason") != "stop"
+                    or not isinstance(choice.get("message"), dict)):
+                raise ValueError("Incomplete response")
+            content = choice["message"].get("content")
+            if not isinstance(content, str) or not content.strip():
+                raise ValueError("Empty response")
+            result = loads_json(content)
+            if not isinstance(result, dict) or set(result) != {"edits"}:
+                raise ValueError("Invalid edit object")
+            allowed = {s["span_id"] for record in records for s in record["spans"]}
+            validate_edits(result["edits"], allowed)
+            return result["edits"]
+        except requests.RequestException:
+            raise CorrectionError("NETWORK_ERROR") from None
+        except (ValueError, UnicodeError):
+            raise CorrectionError("INVALID_RESPONSE") from None

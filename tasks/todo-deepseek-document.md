@@ -78,20 +78,20 @@ DeepSeek trước khi tích hợp provider.
 nhận dữ liệu đã bảo vệ, trả edits đã qua validation để dựng nội dung.
 
 **Acceptance criteria:**
-- [ ] Request dùng env key/model, HTTPS endpoint cố định, JSON mode, prompt có ví
+- [x] Request dùng env key/model, HTTPS endpoint cố định, JSON mode, prompt có ví
   dụ edits, connect/read timeout và giới hạn tokens; không gửi ảnh, nhận lệnh
   từ nội dung OCR, tự chọn provider/model khác hoặc log secrets/nội dung đề.
-- [ ] Fake transport chứng minh nhận correction hợp lệ; từ chối response sai
+- [x] Fake transport chứng minh nhận correction hợp lệ; từ chối response sai
   envelope, blank, cắt dở/non-stop, duplicate JSON keys, extra fields, ID sai và
   replacement phá guard; JSON mode không được coi là schema validation.
-- [ ] Phân loại 401/403, 429, 5xx, timeout/network lỗi; không retry ngầm. Prompt
+- [x] Phân loại 401/403, 429, 5xx, timeout/network lỗi; không retry ngầm. Prompt
   cấm đổi nghĩa, ngữ pháp, số viết bằng chữ, giải đề hoặc viết lại câu.
 
 **Verification:**
-- [ ] `.venv/bin/python -m pytest tests/test_deepseek_correction_client.py -q`;
+- [x] `.venv/bin/python -m pytest tests/test_deepseek_correction_client.py -q`;
   fake transport kiểm cả request body lẫn cách xử lý response/lỗi.
-- [ ] `.venv/bin/python -m compileall -q src/llm_correction`.
-- [ ] Đối chiếu request/finish_reason với tài liệu DeepSeek dẫn trong plan;
+- [x] `.venv/bin/python -m compileall -q src/llm_correction`.
+- [x] Đối chiếu request/finish_reason với tài liệu DeepSeek dẫn trong plan;
   test chặn network thật và bắt log để xác nhận không lộ key/đề.
 
 **Dependencies:** D02.
@@ -99,6 +99,8 @@ nhận dữ liệu đã bảo vệ, trả edits đã qua validation để dựng
 `src/llm_correction/prompts.py`, `tests/test_deepseek_correction_client.py`,
 `.env.example` (chỉ thêm placeholders DeepSeek, không đọc/commit `.env`).
 **Estimated scope:** M.
+
+**Evidence D03:** 101 focused tests D01–D03 pass; fake HTTP kiểm JSON mode/headers/timeouts, blank/truncated/malformed responses, auth/rate/network errors và giới hạn response.
 
 ## D04 — Chạy cả đề và xuất corrected.json
 

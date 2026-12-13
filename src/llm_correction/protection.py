@@ -100,19 +100,26 @@ def protect_page(page):
     return protected
 
 
-def apply_edits(protected, edits, *, allowed_ids=None):
-    """All-or-nothing validation; splice letters into untouched source strings."""
+def validate_edits(edits, allowed_ids):
+    """Validate the provider's only writable fields against the current batch."""
     if not isinstance(edits, list):
         raise ValueError("Edits must be a list")
-    allowed = set(protected.spans) if allowed_ids is None else allowed_ids
-    seen, replacements = set(), {}
+    seen = set()
     for edit in edits:
         if (not isinstance(edit, dict) or set(edit) != {"span_id", "replacement"}
                 or not isinstance(edit["span_id"], str)
-                or edit["span_id"] not in allowed or edit["span_id"] not in protected.spans
+                or edit["span_id"] not in allowed_ids
                 or edit["span_id"] in seen or not letters_only(edit["replacement"])):
             raise ValueError("Invalid spelling edit")
         seen.add(edit["span_id"])
+
+
+def apply_edits(protected, edits, *, allowed_ids=None):
+    """All-or-nothing validation; splice letters into untouched source strings."""
+    allowed = set(protected.spans) if allowed_ids is None else set(allowed_ids) & set(protected.spans)
+    validate_edits(edits, allowed)
+    replacements = {}
+    for edit in edits:
         span = protected.spans[edit["span_id"]]
         replacements.setdefault(span.line_id, []).append((span, edit["replacement"]))
     content = dict(protected.originals)

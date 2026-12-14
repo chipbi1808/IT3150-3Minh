@@ -104,18 +104,28 @@ mọi mã khác 0 đều là không có output. File đích đã có sẽ bị t
 chọn tên/thư mục mới khi chạy lại. Ghi file theo cơ chế atomic, không công bố
 file đích nửa chừng.
 
+**Mặc định hiện tại là `--mode full-document`.** Hai nguồn OCR thô của toàn đề
+được gửi cùng một request. `corrected.json` chứa Markdown/review, có
+`mode=full_document`; context nằm cạnh file, ví dụ `corrected-context/`.
+Renderer hiện tại đọc được định dạng này và định dạng spans cũ. Chọn
+`--mode spans` để dùng lại correction theo word spans; không tự đổi mode theo
+kiểu client được truyền vào hoặc tự fallback sang mode khác khi lỗi API.
+
 Mặc định model là `deepseek-flash`; `DEEPSEEK_MODEL` hoặc `--model` có thể chọn
-model khác phù hợp API. Tham số CLI: `--connect-timeout 10`, `--read-timeout 90`
-(giây, timeout kết nối/đọc, không phải deadline toàn đề), `--max-tokens 4096`,
-`--max-batch-chars 12000`, `--max-batch-lines 20`. Giới hạn batch đo trên JSON
+model khác phù hợp API. Mặc định toàn bài: connect timeout 10, read timeout 180
+giây, max tokens 8192, max input chars 120000. Timeout không phải deadline toàn
+đề. Trong `--mode spans`, read timeout mặc định 90, max tokens 4096,
+`--max-batch-chars 12000`, `--max-batch-lines 20`. Hai flag batch chỉ nhận ở
+mode spans, không bị bỏ qua ngầm ở mode toàn bài. Giới hạn batch đo trên JSON
 payload chứa context và spans, không chỉ chiều dài dòng OCR. Dòng quá lớn được
 giữ nguyên với `BATCH_LIMIT_EXCEEDED`, không cắt ngang từ/công thức. Giới hạn
 cho phép: batch chars 1–120000, lines 1–100, max tokens 1–16384.
 
 Endpoint cố định `https://api.deepseek.com/chat/completions`, không streaming,
 không retry hoặc theo redirect. JSON mode dùng `response_format=json_object`,
-prompt yêu cầu JSON và ví dụ edits; vẫn kiểm nội dung trắng, `finish_reason`,
-schema/ID/ký tự và giới hạn response 2 MiB. Nguồn tham số và các trường hợp
+prompt yêu cầu JSON theo contract của mode; vẫn kiểm nội dung trắng,
+`finish_reason`, contract và giới hạn response 2 MiB. Mode spans kiểm thêm
+ID/ký tự editable. Nguồn tham số và các trường hợp
 blank/truncated: [JSON Output](https://api-docs.deepseek.com/guides/json_mode/),
 [Chat Completions](https://api-docs.deepseek.com/api/create-chat-completion/).
 
@@ -126,6 +136,16 @@ tự manifest rồi gửi cả hai trong **một request**. Gồm toàn bộ dò
 word-span guard cũ bỏ qua; mốc trang/vùng giúp đối chiếu nhưng không xuất vào
 bản chép. SVTR thiếu/lỗi được đánh dấu `[KHÔNG CÓ SVTR]`, không thay ngầm bằng
 Hunyuan. Không dùng các Markdown đã qua correction làm nguồn OCR lần nữa.
+Đây là mặc định của CLI correction chuẩn và các run mới của `src.exam_pipeline`.
+Hai lệnh correction/export ở trên dùng ngay chế độ này mà không cần flag mới.
+
+Python dùng `run_full_correction(manifest, output_json, client=...)`; hai API
+`correct_exam`/`run_correction` trong `pipeline.py` vẫn là API word-span legacy.
+Client toàn bài có `complete_json(messages)` và thuộc tính `model`; caller quản
+lý vòng đời khi truyền client vào. Không tự suy mode từ methods của client.
+
+CLI bundle riêng sau vẫn hỗ trợ khi muốn cả nguồn, request, JSON và Markdown
+trong một thư mục mới:
 
 ```bash
 .venv/bin/python -m src.llm_correction.full_document \
@@ -154,9 +174,10 @@ request lưu lại cho phép kiểm tra chính xác chỉ dẫn của từng lư
 
 **Khác với chế độ word-span:** đây là khôi phục văn bản tự do, không dùng
 `validate_corrected_document` hoặc chặn từng edit. `restoration.json` là hợp
-đồng riêng, không đưa vào `src.document_export`; CLI này đã xuất `document.md`.
-Không thể bảo đảm model giữ mọi ký tự hoặc không bỏ nội dung. Chế độ cũ và
-runner mặc định vẫn có giới hạn word-span đã mô tả.
+đồng riêng, renderer `src.document_export` hiện tại nhận diện theo mode và kiểm
+contract trước khi lấy Markdown. Renderer cũ chưa hỗ trợ mode này cần cập nhật
+source. Không thể bảo đảm model giữ mọi ký tự hoặc không bỏ nội dung. Chế độ
+`spans` vẫn có giới hạn word-span đã mô tả.
 
 Code so chuỗi token **chữ số** và các span math có delimiter với Hunyuan thô:
 `NUMBERS_CHANGED`, `FORMULAS_CHANGED` khi khác; delimiter lỗi có
@@ -180,7 +201,7 @@ thay cho “ở cả nước”/“ít tốn máu”; còn bỏ từ “về” 
 ground truth độc lập để báo CER/WER hoặc kết luận chất lượng trên tài liệu khác.
 [Evidence chi tiết](deepseek_document_validation.md#khôi-phục-toàn-bài-hai-nguồn--14122026).
 
-## JSON kết quả
+## JSON kết quả của chế độ spans
 
 ### Hai nguồn OCR cho DeepSeek
 
@@ -225,6 +246,7 @@ không OCR lại hoặc dùng resume để kỳ vọng thay corrected cũ:
 
 ```bash
 .venv/bin/python -m src.llm_correction \
+  --mode spans \
   --input outputs/bai-001-test-01/exam-input.json \
   --output outputs/bai-001-test-01/corrected-aligned.json
 

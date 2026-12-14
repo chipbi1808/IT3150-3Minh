@@ -333,3 +333,23 @@ phép sửa theo ngữ cảnh qua dòng/trang và nối/tách từ, không giớ
 recovery đã biết; không thay timeout/bỏ test. Source `1db8369`, chi tiết ở
 `docs/deepseek_document_validation.md`. Artifact thật:
 `outputs/bai-001-test-01/full-document-01/`.
+
+## S05 — Đặt toàn bài làm mặc định
+
+- [x] CLI correction mặc định full-document, giữ `--input`/`--output`; spans
+  chọn bằng `--mode spans`, batch flags không bị bỏ qua ngầm ở mode toàn bài.
+- [x] Renderer nhận cả JSON toàn bài và schema spans, không kéo HTTP/model vào
+  export offline; artifact toàn bài cũ vẫn đọc được.
+- [x] Run mới mặc định toàn bài, lưu mode trong summary và raw context theo
+  attempt; `--correction-mode spans` chọn cách cũ.
+- [x] Resume giữ mode cũ, summary thiếu mode dùng spans; đổi mode run có sẵn bị
+  từ chối trước API. Retry explicit tạo context mới; JSON đã publish được adopt.
+- [x] Kiểm request/source/model/checks/hash trước resume; thiếu metadata cũng
+  bị từ chối hợp lệ, không phát sinh gọi API.
+- [x] 23 cases mới, 114 focused tests đạt; mutation default bị bắt, kiểm cả
+  artifact thật và HTTP fake. Tài liệu/defaults/cách quay lại spans cập nhật.
+
+**Source:** `20dcef0`, `5af2fe4`. Evidence và full regression ở
+`docs/deepseek_document_validation.md`, mục mặc định toàn bài.
+**Full suite cuối:** 1.303 tests +65 subtests đạt, còn 2 lỗi timeout recovery
+đã biết; focused 114 tests đạt. Không gọi API có phí thêm trong lượt đổi default.

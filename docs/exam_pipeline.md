@@ -4,6 +4,8 @@ Runner local dùng OCR API Colab hiện có, lưu JSON nguyên bản rồi gọi
 và renderer. Một đề nhiều ảnh tạo một Markdown. Không cần GPU, Torch, Paddle
 hoặc weights trên máy local; dependencies nằm trong `requirements.txt`.
 Runner và capture hiện dùng `fcntl`/filesystem locks của Linux.
+Run mới mặc định khôi phục toàn bài từ hai nguồn OCR thô trong một request.
+Thêm `--correction-mode spans` nếu cần chế độ sửa từng từ có guard cũ.
 
 ## Chuẩn bị
 
@@ -68,6 +70,7 @@ outputs/
     errors/                         # diagnostics khi có lỗi
     exam-input.json                 # chỉ tồn tại khi đủ ảnh
     corrected.json
+    correction-context/attempt-0001/ # toàn bài: hunyuan.md, svtr.md, request.json
     document.md
     run-summary.json
 ```
@@ -83,23 +86,27 @@ Không chứa key. Ảnh gốc không thay đổi; metadata/JSON lưu trên loca
 | 2 | Đã xuất Markdown, có warning/upstream provisional/fallback; cần review |
 | 1 | Lỗi hoặc OCR partial/blocked; xem lỗi và progress, không coi đề là hoàn chỉnh |
 
-OCR mặc định giữ prediction chưa được xác nhận nên exit 2 là kết quả dự kiến
-cho nhiều đề hợp lệ. Không ghép các bước CLI bằng `&&` nếu muốn xử lý exit 2.
-Correction lỗi batch giữ nguyên chữ gốc và warning; runner vẫn export khi có
-corrected document hợp lệ. Công thức/số không thuộc quyền sửa của DeepSeek.
-DeepSeek nhận thêm SVTR làm nguồn tham khảo khi prediction hợp lệ; độ dài ký tự
-gần nhau (tỷ lệ ngắn/dài ≥80%, NFC và bỏ whitespace) thì ưu tiên SVTR, lệch nhiều
-thì ưu tiên Hunyuan. Với dòng hai nguồn, candidate được căn chỉnh theo từng
-span; edit thiếu bằng chứng ở đúng span bị chặn riêng và lưu `rejected_edits`
-kèm warning `UNSUPPORTED_OCR_EDIT`. Dòng thiếu SVTR giữ correction một nguồn.
-Chi tiết và cách chạy lại correction từ OCR cũ ở
-[hai nguồn OCR](deepseek_document.md#hai-nguồn-ocr-cho-deepseek).
-Xem `warning_codes`, từng `original`/`content` và trạng thái trong corrected JSON.
+Chế độ toàn bài luôn có `review_required`/exit 2, kể cả khi không có warning tự
+động. Không ghép các bước CLI bằng `&&` nếu muốn xử lý exit 2. DeepSeek đọc toàn
+bài Hunyuan/SVTR, không ưu tiên nguồn cố định theo độ dài, được nối/tách từ và
+sửa ngoài candidate. `corrected.json` chứa `mode=full_document`, `markdown`,
+`review`, `checks`, `warnings`. Số/math khác nguồn được cảnh báo, không tự hoàn
+tác; không có bảo đảm immutable word spans ở mode này. API lỗi giữ stage chưa
+hoàn tất, không xuất Markdown giả thành công và không tự gọi lại.
+
+`--correction-mode spans` giữ correction cũ: sửa theo spans/candidate, ưu tiên
+SVTR khi tỷ lệ độ dài ≥80%, lỗi batch fallback nguyên bản; exit 0 chỉ có ở
+mode spans khi không có warning. Xem [hai chế độ correction](deepseek_document.md#khôi-phục-toàn-bài-từ-hai-markdown-ocr).
 Không coi exit 0/2 là chứng nhận nội dung đúng hoặc đã được con người duyệt.
 
 ## Tiếp tục sau lỗi
 
 Giữ nguyên ảnh, thứ tự, document ID và output directory; thêm `--resume`:
+
+Mode correction được lưu trong summary. Resume không truyền mode sẽ giữ mode
+đó; summary cũ thiếu trường mode được hiểu là `spans`. Chỉ định mode khác của
+run đã có bị từ chối trước API. Muốn chạy lại OCR JSON cũ theo mặc định toàn bài,
+dùng CLI correction với tên JSON mới, không dùng resume để đổi kết quả cũ.
 
 ```bash
 .venv/bin/python -m src.exam_pipeline \
@@ -120,7 +127,11 @@ Nếu lần correction trước đã bắt đầu nhưng process bị ngắt tr�
 lần nữa. Resume từ OCR partial chưa từng gọi correction được phép gọi lần đầu
 khi đủ ảnh. Không bảo đảm exactly-once qua ngắt mạng/process.
 
-Corrected đã publish trước khi ngắt được kiểm source/guard rồi dùng lại;
+Corrected đã publish trước khi ngắt được kiểm source/contract rồi dùng lại;
+mode toàn bài kiểm thêm hash request, context so với nguồn thô và các checks.
+Prompt được lưu theo từng lượt nên cập nhật prompt trong source không tự làm
+run cũ gọi API lại. Retry correction toàn bài ghi attempt context mới, giữ
+request cũ để đối chiếu.
 Markdown đã publish cũng phải trùng bytes expected. Output bị sửa, thiếu sau
 khi đã commit hash, symlink hoặc thiếu provenance bị từ chối. Runner khóa toàn
 run để tránh hai process cùng gọi correction; không xóa lock file để vượt khóa.
@@ -160,11 +171,13 @@ git bundle verify /tmp/ocr-source.bundle
 
 ## Giới hạn kiểm chứng
 
-Theo yêu cầu của người dùng ngày 14/12, lượt Colab/DeepSeek thật được hoãn để
-người dùng kiểm thử sau. Test local dùng ảnh synthetic và HTTP localhost/
-provider transport giả; ba ảnh `data/bai-001` mới chỉ được kiểm bytes/format/
-pixels. Chưa có `document.md` nhận dạng từ ba ảnh đó trong lượt triển khai này.
-GPU/library/parity, ngrok thật và chất lượng edits/OCR trên ảnh thật giữ pending.
+Ở mốc triển khai ban đầu ngày 14/12, lượt Colab/DeepSeek thật được hoãn để
+người dùng kiểm thử sau. Các lượt tiếp theo đã có JSON OCR của `data/bai-001`
+và kết quả DeepSeek thật, gồm bản toàn bài đã so với ảnh trong
+`outputs/bai-001-test-01/full-document-01/`. Mẫu này cho thấy khôi phục ngữ cảnh
+tốt hơn nhưng còn sai từ/thiếu số; chưa có benchmark CER/WER độc lập. Lượt đổi
+default kiểm orchestration/resume bằng HTTP fake và artifacts đã lưu; không
+coi đó là kiểm lại runtime GPU/ngrok hiện tại.
 
 Markdown ghép nội dung dòng/trang, không phục dựng hình/bảng hoặc bảo đảm bố cục
 bản gốc. Số/công thức được giữ so với OCR source; lỗi OCR so ảnh vẫn cần review.

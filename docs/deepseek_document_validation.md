@@ -268,3 +268,38 @@ transport thay vì lặp HTTP; loader chia sẻ source đã validate/read một 
 không thay endpoint hoặc lộ key; context/response có giới hạn và không cắt ngầm;
 schema output tự do tách khỏi corrected schema cũ; toàn văn không bị diễn giải
 thành chỉ dẫn. Không mở rộng sang sửa bbox hoặc OCR/GPU trong lượt này.
+
+## Toàn bài trở thành mặc định — 14/12/2026
+
+Theo lựa chọn của người dùng, CLI `src.llm_correction` và các run mới của
+`src.exam_pipeline` mặc định khôi phục toàn bài. Source CLI/export `20dcef0`,
+runner/resume `5af2fe4`. API Python `correct_exam`/`run_correction` trong
+`pipeline.py` vẫn là API spans; toàn bài dùng `run_full_correction`.
+
+CLI correction vẫn nhận `--input`/`--output`, xuất JSON toàn bài vào tên đã
+chọn và nguồn/request vào `<stem>-context/`. Renderer chọn contract theo mode,
+đọc được cả artifacts toàn bài mới, toàn bài cũ chưa có page_indices và schema
+spans trước đó. Chế độ toàn bài luôn review_required/exit 2.
+
+Runner lưu `correction.mode`, context attempt, sources/model/hashes trước paid
+boundary. Resume giữ mode đã lưu; summary cũ thiếu mode dùng spans. Đổi mode
+của run có sẵn bị từ chối trước API. Retry explicit ghi context attempt mới;
+JSON đã publish được nhận lại sau interruption mà không gọi model thêm.
+Resume toàn bài kiểm hash request, context so raw OCR, inventory/model/checks
+và hash output. Saved system prompt không phải trùng prompt trong source mới.
+
+| Kiểm tra | Evidence |
+| --- | --- |
+| Tests mới | 23 cases trong `test_full_document_default.py` và `test_exam_pipeline_full_default.py` |
+| Focused | **114 tests đạt**: defaults CLI/Python runner, export cả hai format, offline/no HTTP import, interruption/adoption/retry, legacy resume, tampering, thiếu model metadata |
+| Full suite | **1.303 tests +65 subtests đạt (117.19s), 2 lỗi recovery OCR deadline đã biết**; không bỏ test hoặc đổi timeout để báo xanh |
+| Boundary | HTTP fake xác nhận một full-context request sau hai OCR requests, max_tokens 8192; CLI correction default cũng gửi toàn bộ context một lần |
+| Legacy | Các test guard/fallback cũ chọn explicit spans; không xóa assertion, bỏ test hoặc nới invariant |
+| Mutation | Đổi default run mới trở lại spans làm test full-context fail; khôi phục trước regression |
+| Artifact thật | `corrected.json`, `corrected-svtr.json`, `corrected-aligned.json` và `full-document-01/restoration.json` đều render được; bản toàn bài khớp bytes Markdown đã lưu |
+| Checks | CLI help, canonical validator, compileall và diff check đạt |
+
+Không cần gọi thêm API thật để đổi mặc định: prompt/ngữ cảnh đã được kiểm thật
+ở lượt S04 phía trên; lượt này kiểm wiring/defaults/resume bằng provider HTTP
+giả và artifacts thật đã lưu. Review vẫn giữ giới hạn của khôi phục tự do,
+không trình bày kiểm contract như bảo đảm số/công thức bất biến.

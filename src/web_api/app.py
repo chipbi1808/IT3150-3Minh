@@ -13,6 +13,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from src.ocr_server.uploads import UploadError, validate_image
 from src.exam_pipeline.pipeline import local_images
+from .documents import documents_router
+from .jobs import Jobs
 from .dto import EXAM, SubmissionInput
 from .store import Store, WebError, digest, fingerprint, uid
 
@@ -61,9 +63,15 @@ class BoundaryMiddleware:
 def create_app(root=None, *, capture=None, restore=None):
     store = Store(root or os.environ.get('WEB_DATA_DIR','runtime-web'))
 
+    jobs = Jobs(store,capture,restore)
+
     @asynccontextmanager
     async def lifespan(app):
-        yield
+        jobs.open()
+        try:
+            yield
+        finally:
+            jobs.close()
 
     app = FastAPI(title='OCR Web Demo', version='1.0.0', lifespan=lifespan)
     app.state.store = store
@@ -168,4 +176,6 @@ def create_app(root=None, *, capture=None, restore=None):
             raise WebError('IMAGE_HASH_MISMATCH',409)
         return Response(data, media_type='image/png' if page['path'].endswith('.png') else 'image/jpeg')
 
+    app.include_router(jobs.router())
+    app.include_router(documents_router(store,jobs))
     return app

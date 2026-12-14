@@ -1,0 +1,223 @@
+"""One bounded executor, durable intents, existing capture/correction stages."""
+from concurrent.futures import ThreadPoolExecutor
+import fcntl
+import json
+import os
+
+from fastapi import APIRouter, Header
+from src.exam_pipeline.pipeline import capture_local, ocr_origin
+from src.exam_pipeline.state import saved_capture
+from src.llm_correction.full_document import run_full_correction
+from src.llm_correction.capture_progress import validate_progress
+from src.llm_correction.inputs import validate_source_document
+from src.llm_correction.restoration import validate_restoration
+from .dto import RunInput
+from .store import WebError, digest, fingerprint, uid
+
+
+class Jobs:
+    def __init__(self,store,capture=None,restore=None):
+        self.store=store
+        self.capture=capture or capture_local
+        self.restore=restore or run_full_correction
+        self.executor=None
+        self.owner=None
+
+    def open(self):
+        self.owner=self.store.path('api-owner.lock').open('a+b')
+        try:
+            fcntl.flock(self.owner,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:
+            self.owner.close()
+            raise RuntimeError('Only one web API process may own this data directory') from None
+        with self.store.transaction() as db:
+            for run in self.store.list(db,'run'):
+                if run['job']['status']=='running':
+                    run['job'].update(status='interrupted',errorCode='PROCESS_INTERRUPTED')
+                    if run['job']['type']=='restoration':
+                        run['restoration']['status']='unknown_outcome'
+                    self.store.save(db,'run',run)
+        self.executor=ThreadPoolExecutor(max_workers=1,thread_name_prefix='web-ocr')
+
+    def close(self):
+        if self.executor:
+            self.executor.shutdown(wait=True)
+        if self.owner:
+            self.owner.close()
+
+    def busy(self,db):
+        if any(run['job']['status']=='running' for run in self.store.list(db,'run')):
+            raise WebError('JOB_BUSY',409)
+
+    def sources(self,run):
+        root=self.store.path(f"runs/{run['id']}/capture")
+        progress=validate_progress(json.loads((root/'exam-progress.json').read_bytes()))
+        if progress['status']!='complete':
+            raise WebError('OCR_INCOMPLETE',409)
+        inventory=json.loads(self.store.path(f"runs/{run['id']}/input.json").read_bytes())
+        images={self.store.path(p['path']).name:self.store.path(p['path']).read_bytes() for p in inventory}
+        if saved_capture(root,images,run['submissionId']) is None:
+            raise WebError('OCR_INCOMPLETE',409)
+        hashes=[]
+        for row in progress['images']:
+            raw=(root/row['source_json']).read_bytes()
+            if digest(raw)!=row['response_sha256']:
+                raise WebError('SOURCE_HASH_MISMATCH',409)
+            validate_source_document(json.loads(raw))
+            hashes.append(row['response_sha256'])
+        return fingerprint({'responses':hashes,'manifest':digest((root/'exam-input.json').read_bytes())})
+
+    def view(self,identity):
+        with self.store.transaction() as db:
+            run=self.store.get(db,identity,'run')
+        run['pages']=[]
+        progress_path=self.store.path(f'runs/{identity}/capture/exam-progress.json')
+        if progress_path.exists():
+            progress=validate_progress(json.loads(progress_path.read_bytes()))
+            run['captureRunId']=progress['run_id']
+            run['captureStatus']=progress['status']
+            run['images']=progress['images']
+            for row in progress['images']:
+                if row['status']!='succeeded':
+                    continue
+                raw=self.store.path(f"runs/{identity}/capture/{row['source_json']}").read_bytes()
+                if digest(raw)!=row['response_sha256']:
+                    raise WebError('SOURCE_HASH_MISMATCH',409)
+                document=json.loads(raw)
+                validate_source_document(document)
+                for page in document['pages']:
+                    lines=[]
+                    for line in page['lines']:
+                        svtr=line.get('svtr') or {}
+                        lines.append({'id':f"{identity}:{row['index']}:{page['page_id']}:{line['line_id']}",
+                            'sourceLineId':line['line_id'],'readingOrder':line['reading_order'],
+                            'hunyuan':line['hunyuan_content'],'svtr':svtr.get('text'),
+                            'confidence':svtr.get('confidence'),'svtrStatus':svtr.get('status','unavailable'),
+                            'classification':line.get('label') or line.get('classification'),
+                            'verification':line.get('construct',{}).get('verification_status','unverified')})
+                    run['pages'].append({'imageIndex':row['index'],'sourcePageId':page['page_id'],'lines':lines})
+        run['pollUrl']=f'/api/v1/ocr-runs/{identity}'
+        return run
+
+    def start(self,submission_id,body,key):
+        signature=fingerprint(body.model_dump())
+        scope='ocr:'+submission_id
+        with self.store.transaction() as db:
+            old=self.store.replay(db,scope,key,signature)
+            if old:
+                return old
+            self.busy(db)
+            sub=self.store.get(db,submission_id,'submission')
+            if body.revision!=sub['revision']:
+                raise WebError('STALE_REVISION',409)
+            # Configuration is supplied only by the server environment.
+            ocr_origin(os.environ.get('HUNYUAN_OCR_API_URL',''))
+            if not os.environ.get('HUNYUAN_OCR_API_TOKEN'):
+                raise WebError('OCR_NOT_CONFIGURED',503)
+            identity=uid()
+            root=self.store.path(f'runs/{identity}')
+            root.mkdir(parents=True)
+            (root/'input.json').write_text(json.dumps(sub['pages'],ensure_ascii=False),encoding='utf-8')
+            run={'id':identity,'submissionId':submission_id,'revision':1,'captureStatus':'pending',
+                 'captureRunId':None,'images':[],'pages':[], 'sourceFingerprint':None,
+                 'job':{'type':'ocr','status':'running','errorCode':None},
+                 'restoration':{'status':'not_started','attempt':0},'review':None}
+            self.store.save(db,'run',run)
+            sub.update(currentRunId=identity,status='OCR_PROCESSING',revision=sub['revision']+1)
+            self.store.save(db,'submission',sub)
+            self.store.claim(db,scope,key,signature,identity)
+        self.executor.submit(self.execute,identity,'ocr',False)
+        return identity
+
+    def continue_run(self,identity,body,key,kind):
+        scope=kind+':'+identity
+        signature=fingerprint(body.model_dump())
+        with self.store.transaction() as db:
+            old=self.store.replay(db,scope,key,signature)
+            if old:
+                return old
+            self.busy(db)
+            run=self.store.get(db,identity,'run')
+            if run['revision']!=body.revision:
+                raise WebError('STALE_REVISION',409)
+            if kind=='restoration':
+                source=self.sources(run)
+                if source!=run['sourceFingerprint']:
+                    raise WebError('SOURCE_HASH_MISMATCH',409)
+                if run['restoration']['status']=='complete':
+                    raise WebError('RESTORATION_ALREADY_COMPLETE',409)
+                if run['restoration']['status'] in ('unknown_outcome','failed') and not body.retryInterrupted:
+                    raise WebError('EXPLICIT_RETRY_REQUIRED',409)
+                run['restoration'].update(status='running',attempt=run['restoration']['attempt']+1)
+            elif run['captureStatus']=='complete':
+                raise WebError('OCR_ALREADY_COMPLETE',409)
+            run.update(revision=run['revision']+1,job={'type':kind,'status':'running','errorCode':None})
+            self.store.save(db,'run',run)
+            self.store.claim(db,scope,key,signature,identity)
+        self.executor.submit(self.execute,identity,kind,body.retryFailed)
+        return identity
+
+    def execute(self,identity,kind,retry_failed):
+        try:
+            with self.store.transaction() as db:
+                run=self.store.get(db,identity,'run')
+                sub=self.store.get(db,run['submissionId'],'submission')
+            if kind=='ocr':
+                paths=[self.store.path(page['path']) for page in sub['pages']]
+                if any(digest(p.read_bytes())!=page['sha256'] for p,page in zip(paths,sub['pages'])):
+                    raise WebError('IMAGE_HASH_MISMATCH',409)
+                output=self.store.path(f'runs/{identity}/capture')
+                self.capture(paths,document_id=sub['id'],output_dir=output,
+                    ocr_url=os.environ.get('HUNYUAN_OCR_API_URL',''),api_key=os.environ.get('HUNYUAN_OCR_API_TOKEN',''),
+                    resume=output.exists(),retry_failed=retry_failed)
+                progress=validate_progress(json.loads((output/'exam-progress.json').read_bytes()))
+                run.update(captureStatus=progress['status'],captureRunId=progress['run_id'])
+                if progress['status']=='complete':
+                    run['sourceFingerprint']=self.sources(run)
+            else:
+                if self.sources(run)!=run['sourceFingerprint']:
+                    raise WebError('SOURCE_HASH_MISMATCH',409)
+                context=self.store.path(f"runs/{identity}/restoration/attempt-{run['restoration']['attempt']:04d}")
+                target=context/'restoration.json'
+                # Module claims its own NEW context directory before the provider boundary.
+                self.restore(self.store.path(f'runs/{identity}/capture/exam-input.json'),target,context_dir=context)
+                raw=target.read_bytes()
+                result=json.loads(raw)
+                validate_restoration(result)
+                if self.sources(run)!=run['sourceFingerprint']:
+                    raise WebError('SOURCE_HASH_MISMATCH',409)
+                run['restoration'].update(status='complete',result=result,sha256=digest(raw),
+                    path=str(target.relative_to(self.store.root)))
+            run['job'].update(status='complete',errorCode=None)
+        except Exception as exc:
+            code=exc.code if isinstance(exc,WebError) else 'STAGE_FAILED'
+            run['job'].update(status='failed',errorCode=code)
+            if kind=='restoration':
+                run['restoration']['status']='unknown_outcome'
+        with self.store.transaction() as db:
+            run['revision']+=1
+            self.store.save(db,'run',run)
+            sub=self.store.get(db,run['submissionId'],'submission')
+            sub['status']='OCR_NEEDS_REVIEW' if run['captureStatus']=='complete' else 'OCR_PARTIAL'
+            sub['revision']+=1
+            self.store.save(db,'submission',sub)
+
+    def router(self):
+        router=APIRouter()
+        @router.post('/api/v1/submissions/{submission_id}/ocr-runs',status_code=202)
+        def start(submission_id: str,body: RunInput,idempotency_key: str=Header('',alias='Idempotency-Key')):
+            try:
+                identity=self.start(submission_id,body,idempotency_key)
+            except ValueError:
+                raise WebError('OCR_NOT_CONFIGURED',503) from None
+            return {'runId':identity,'pollUrl':f'/api/v1/ocr-runs/{identity}'}
+        @router.get('/api/v1/ocr-runs/{identity}')
+        def view(identity: str):
+            return self.view(identity)
+        @router.post('/api/v1/ocr-runs/{identity}/resumes',status_code=202)
+        def resume(identity: str,body: RunInput,idempotency_key: str=Header('',alias='Idempotency-Key')):
+            return {'runId':self.continue_run(identity,body,idempotency_key,'ocr')}
+        @router.post('/api/v1/ocr-runs/{identity}/restorations',status_code=202)
+        def restore(identity: str,body: RunInput,idempotency_key: str=Header('',alias='Idempotency-Key')):
+            return {'runId':self.continue_run(identity,body,idempotency_key,'restoration')}
+        return router

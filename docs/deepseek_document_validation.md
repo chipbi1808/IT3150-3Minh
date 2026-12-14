@@ -106,3 +106,35 @@ Nguồn API: [DeepSeek JSON Output](https://api-docs.deepseek.com/guides/json_mo
 [Chat Completions](https://api-docs.deepseek.com/api/create-chat-completion/).
 Timeout/đọc response có giới hạn dựa trên
 [Requests Advanced Usage](https://requests.readthedocs.io/en/latest/user/advanced/).
+
+## Bổ sung nguồn SVTR — 14/12/2026
+
+Theo yêu cầu người dùng, correction nhận thêm hai prediction trong `ocr_sources`
+và chỉ dẫn `preferred_source`. SVTR hợp lệ được ưu tiên khi tỷ lệ độ dài ngắn/
+dài đạt ít nhất 0.80 sau NFC/bỏ whitespace; lệch nhiều ưu tiên Hunyuan. Không
+thay baseline `original` hoặc quyền sửa của word-span guard. Context chỉ nằm
+trong request, corrected schema/renderer và output cũ giữ tương thích.
+
+Source implementation: commit `811c569`. Review kiểm correctness, boundary
+validation, không đọc lại file nguồn lần hai để ghép evidence, ID theo trang
+toàn đề và line_id, batch budget bao gồm cả context, nguồn là dữ liệu chỉ đọc.
+
+| Kiểm tra | Evidence |
+| --- | --- |
+| Tests nguồn mới | 22 cases: ngưỡng 80%/hai phía, NFC/whitespace, SVTR lỗi/thiếu, formula/mixed, paragraph/crop ngắn, ID lặp giữa trang |
+| Provider boundary | Request DeepSeek thật về mặt code chứa hai nguồn/preference; HTTP response fake; không gọi API có phí |
+| Guards/output | SVTR khuyên số khác vẫn không đổi math; edit chứa số bị fallback; original/input không mutate; renderer đọc output cũ |
+| Batch limits | Context dài vượt budget bị skip/warning, không cắt nguồn hoặc gửi request vượt giới hạn |
+| Mutation | Đảo điều kiện ưu tiên độ dài làm focused test fail; source khôi phục trước regression |
+| Full regression | **1.240 tests +65 subtests pass, 72.92s**; một warning TestClient/httpx có sẵn |
+| Contract/diff | Canonical validator và `git diff --check` đạt |
+
+Audit offline trên JSON OCR của `bai-001-test-01`: 35 vùng có nguồn SVTR hợp lệ,
+32 ưu tiên SVTR, 3 ưu tiên Hunyuan theo độ dài. Đây là metadata của tất cả vùng;
+các dòng bị guard skip vẫn không gửi DeepSeek. Hai đoạn ảnh 1 có tỷ lệ 0.2959
+và 0.4127 nên ưu tiên Hunyuan; cặp “cám ức” / “cơm áo” đạt 1.0 nên ưu tiên SVTR.
+
+Chưa gọi DeepSeek thật với prompt hai nguồn và chưa tạo corrected/Markdown mới
+cho bộ ảnh này. Output `corrected.json`/`document.md` của lượt trước giữ nguyên;
+không dùng kết quả cũ để kết luận chất lượng policy mới. Lệnh chạy correction
+lại vào file mới nằm trong [hướng dẫn](deepseek_document.md#hai-nguồn-ocr-cho-deepseek).

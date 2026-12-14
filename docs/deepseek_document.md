@@ -121,6 +121,60 @@ blank/truncated: [JSON Output](https://api-docs.deepseek.com/guides/json_mode/),
 
 ## JSON kết quả
 
+### Hai nguồn OCR cho DeepSeek
+
+Correction đọc cả Hunyuan và SVTR từ JSON OCR gốc. Với dòng `text`/`mixed` có
+SVTR `status="ok"` và text không rỗng, request thêm ngữ cảnh chỉ đọc:
+
+```json
+{
+  "ocr_sources": {
+    "hunyuan": "cám ức, hoà bình.",
+    "svtr": "cơm áo, hòa bình.",
+    "preferred_source": "svtr",
+    "char_length_ratio": 1.0,
+    "svtr_confidence": 0.93
+  }
+}
+```
+
+Tính độ dài sau NFC và bỏ mọi khoảng trắng; tỷ lệ là độ dài ngắn chia độ dài
+dài. **Tỷ lệ ≥0.80 ưu tiên SVTR**, thấp hơn ưu tiên Hunyuan để tránh lấy một
+crop ngắn thay cho cả đoạn. So sánh đối xứng: SVTR có thể ngắn hoặc dài hơn.
+Tỷ lệ dùng để quyết định trước khi làm tròn số hiển thị. Confidence chỉ là
+context, không dùng làm ngưỡng chọn nguồn và không biểu thị accuracy.
+
+Ưu tiên là chỉ dẫn cho DeepSeek, không tự ghi đè nguyên dòng bằng SVTR. `text`,
+`original`, spans và guard vẫn dựa trên `construct.selected_content`; số,
+công thức, ký hiệu, khoảng trắng và số lượng từ giữ theo bản đó. Nếu hai nguồn
+khác cấu trúc từ, guard có thể chỉ cho sửa được một phần. Hai chuỗi dài gần
+nhau cũng không chứng minh cùng nội dung hoặc bbox đúng.
+
+Thiếu/lỗi/skipped SVTR hoặc nhãn formula/unknown thì không thêm nguồn SVTR.
+Nguồn được ghép bằng **page_index toàn đề + line_id**, tránh ID dòng trùng giữa
+các response. Context hai nguồn tính vào giới hạn batch; không cắt ngắn nguồn
+để vượt giới hạn. Các dòng bị guard bỏ qua vẫn không gọi DeepSeek.
+
+Schema corrected JSON và CLI không đổi; `ocr_sources` chỉ nằm trong request,
+không được thêm vào corrected document. Renderer và resume vẫn đọc được output
+cũ. Để thử policy mới trên OCR đã lưu, chạy correction sang tên mới rồi export,
+không OCR lại hoặc dùng resume để kỳ vọng thay corrected cũ:
+
+```bash
+.venv/bin/python -m src.llm_correction \
+  --input outputs/bai-001-test-01/exam-input.json \
+  --output outputs/bai-001-test-01/corrected-svtr.json
+
+.venv/bin/python -m src.document_export \
+  --input outputs/bai-001-test-01/corrected-svtr.json \
+  --output outputs/bai-001-test-01/document-svtr.md
+```
+
+Hai lệnh chạy riêng, không dùng `&&` vì exit 2 vẫn có artifact hợp lệ. Correction
+gọi DeepSeek thật và có thể phát sinh phí; renderer chạy offline.
+
+### Schema document
+
 Schema: `schemas/corrected_document.schema.json`. Chỉ giữ dữ liệu cần xuất và
 đối chiếu, không chép bbox, raw output hay toàn bộ prediction vào file mới:
 

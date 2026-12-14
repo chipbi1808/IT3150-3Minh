@@ -252,3 +252,35 @@ phù hợp thì chạy smoke DeepSeek thật để đánh giá edits ngoài kh�
   với test mock/offline; thiếu evidence thì vẫn ghi pending.
 
 **Evidence D07:** full suite **932 tests + 64 subtests pass (56.60s)**, 1 warning TestClient/httpx có sẵn. Canonical validator, compile/notebook checks, CLI demo và diff checks đạt. 3 mutation cuối đều bị bắt (formula label, finish_reason, renderer validation); hai mutation D02 cũng bị bắt. Hai CLI offline/exit 0/2/1 được kiểm bằng fake HTTP; DeepSeek thật chưa chạy vì không có key trong environment, Colab thật chưa có runtime. Chi tiết và các bước còn pending ở validation report.
+
+## S01 — SVTR là nguồn tham khảo ưu tiên theo độ dài — 14/12/2026
+
+**Mô tả:** Thêm hai nguồn OCR vào request DeepSeek. Tỷ lệ ngắn/dài ≥80% sau
+NFC/bỏ whitespace thì ưu tiên SVTR, còn lại ưu tiên Hunyuan; đây là chỉ dẫn
+sửa từ, không ghi đè nguyên dòng hoặc mở thêm quyền sửa số/công thức.
+
+**Tiêu chí nghiệm thu:**
+- [x] Loader đọc source một lần, ghép evidence theo page_index toàn đề + line_id;
+  chỉ text/mixed có SVTR ok/nonempty mới nhận context, thiếu SVTR tương thích cũ.
+- [x] Request/prompt chứa hai nguồn, ratio và preferred_source; context tính vào
+  batch limit. Output schema/original/input/guard không đổi, resume và renderer cũ đạt tests.
+- [x] Boundary/Unicode/missing/failure/crop ngắn/repeated IDs/math/batch tests,
+  mutation guard, full regression và contract/diff checks đạt.
+
+**Kiểm chứng:** `tests/test_llm_correction_sources.py` (22 cases); focused 97/84
+tests gồm modules liên quan; full suite **1.240 tests +65 subtests pass (72.92s)**.
+Audit offline JSON thật xác nhận ảnh 1 giữ ưu tiên Hunyuan và “cơm áo” ưu tiên
+SVTR. Chưa chạy API thật với policy mới, output cũ không bị sửa.
+**Phụ thuộc:** D01–D05. **Cỡ:** M, 5 file source/tests.
+**File:** `src/llm_correction/{sources,inputs,pipeline,prompts}.py`,
+`tests/test_llm_correction_sources.py`. Commit source: `811c569`.
+
+### S02 — Hướng dẫn dùng policy và kiểm chứng thật
+
+- [x] README, hướng dẫn correction/runner và evidence mô tả ngưỡng, giới hạn
+  và cách chạy lại correction từ manifest cũ vào file mới, không OCR lại.
+- [ ] Chạy DeepSeek thật với hai nguồn và so edits/Markdown mới với ảnh gốc;
+  không coi length preference hoặc test fake là accuracy improvement.
+
+**Cỡ:** M, 5 file docs/checklist. Evidence tại
+`docs/deepseek_document_validation.md`, section bổ sung ngày 14/12.

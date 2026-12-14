@@ -279,8 +279,34 @@ SVTR. Chưa chạy API thật với policy mới, output cũ không bị sửa.
 
 - [x] README, hướng dẫn correction/runner và evidence mô tả ngưỡng, giới hạn
   và cách chạy lại correction từ manifest cũ vào file mới, không OCR lại.
-- [ ] Chạy DeepSeek thật với hai nguồn và so edits/Markdown mới với ảnh gốc;
+- [x] Có kết quả hai nguồn `corrected-svtr.json` do người dùng chạy, đã đối chiếu
+  với kết quả cũ và ảnh; ghi nhận cả cải thiện lẫn sửa sai. Điều này chưa kiểm
+  prompt căn chỉnh/bộ lọc của S03 bên dưới;
   không coi length preference hoặc test fake là accuracy improvement.
 
 **Cỡ:** M, 5 file docs/checklist. Evidence tại
 `docs/deepseek_document_validation.md`, section bổ sung ngày 14/12.
+
+## S03 — Căn chỉnh candidate theo từ và chặn edit thiếu bằng chứng
+
+**Mô tả:** Triển khai hai bước ưu tiên theo yêu cầu: candidate gắn đúng span,
+và lọc từng edit bằng bằng chứng hai nguồn. Không thay logic bbox hoặc guard
+dấu `+`; ảnh đầu vào sạch hơn vẫn cần kiểm thử OCR riêng.
+
+- [x] Token alignment chỉ nhận cặp có trong mọi đường ghép tối ưu; không ép từ
+  lặp, crop lệch độ dài hoặc nguồn vượt 256 token.
+- [x] Prompt nhận candidate từng span. Policy dùng bản snapshot độc lập với
+  payload gửi client; dòng thiếu SVTR giữ correction một nguồn hiện có.
+- [x] Chặn từng edit thiếu bằng chứng, giữ edit tốt cùng batch; JSON có
+  `rejected_edits` và warning theo dòng, renderer không xuất đề xuất bị chặn.
+- [x] Validate metadata review và giữ guard số/công thức/schema/batch hiện có.
+- [x] Tests viết trước fix, mutation đảo điều kiện bằng chứng bị bắt; replay
+  offline 40 đề xuất cũ giữ 24, chặn 16, gồm các sửa thoái lui đã nêu.
+- [ ] Chạy DeepSeek thật với prompt/candidate mới, xem ảnh để đánh giá accuracy.
+
+**Kiểm chứng:** 45 tests nguồn/alignment/evidence mới và liên quan đạt; toàn bộ
+nhóm correction/provider/export đạt. Full suite cuối: 1.262 tests +65 subtests
+đạt (106.85s), 1 test recovery OCR lỗi deadline; checkout commit cũ cũng tái hiện recovery
+timeout. Không đổi timeout hoặc bỏ test để báo suite xanh. Chi tiết trong
+validation report. Replay là dữ liệu kiểm bộ lọc, không phải inference mới.
+**Source:** `b4ad117`.

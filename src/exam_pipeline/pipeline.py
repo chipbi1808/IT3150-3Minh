@@ -7,12 +7,13 @@ import warnings
 
 from PIL import Image, UnidentifiedImageError
 
-from src.contracts.io import read_json
+from src.contracts.io import output_path, read_json
 from src.document_export import export_document
 from src.llm_correction.capture import capture_exam_run
-from src.llm_correction.capture_progress import atomic_json
+from src.llm_correction.capture_progress import atomic_json, digest
 from src.llm_correction.client import DeepSeekClient
 from src.llm_correction.pipeline import run_correction
+from .state import check_corrected, read_summary, run_lock, saved_capture, source_hashes
 
 MAX_IMAGE_BYTES = 15 * 1024 * 1024
 MAX_IMAGE_PIXELS = 20_000_000
@@ -71,35 +72,93 @@ def capture_local(paths, *, document_id, output_dir, ocr_url, api_key,
         wait_timeout=wait_timeout, resume=resume, retry_failed=retry_failed)
 
 
-def run_exam(paths, *, document_id, output_dir, ocr_url, api_key, session=None,
-             client=None, read_timeout=600, wait_timeout=600):
-    """Capture every page, correct permitted words, and export one Markdown file."""
-    owned = client is None
-    client = DeepSeekClient() if owned else client
-    try:
-        capture = capture_local(paths, document_id=document_id, output_dir=output_dir,
-            ocr_url=ocr_url, api_key=api_key, session=session,
-            read_timeout=read_timeout, wait_timeout=wait_timeout)
-        output = Path(output_dir)
-        progress = read_json(capture["progress_path"])
-        report = {"schema_version": 1, "document_id": document_id, "run_id": progress["run_id"],
-            "status": capture["status"], "exit_code": 1,
-            "images": capture["images"], "counts": capture["counts"],
-            "model_fingerprint": progress["model_fingerprint"], "warning_codes": [],
-            "artifacts": {"progress": str(capture["progress_path"]), "ocr": str(output / "ocr")}}
-        atomic_json(output / "run-summary.json", report)
-        if capture["manifest_path"] is None:
-            return report
-        corrected = output / "corrected.json"
-        markdown = output / "document.md"
-        document = run_correction(capture["manifest_path"], corrected, client=client)
+def _finish(output, capture, report, *, client, model, retry_correction):
+    correction = report["correction"]
+    corrected = output_path(output, "corrected.json")
+    markdown = output_path(output, "document.md")
+    summary = output_path(output, "run-summary.json")
+    if corrected.exists():
+        if correction["status"] == "not_started":
+            raise ValueError("Existing correction has no recorded attempt")
+        document, content, corrected_hash = check_corrected(output, correction)
+    else:
+        if markdown.exists() or correction["status"] == "complete":
+            raise ValueError("Previously published correction is missing")
+        if correction["status"] == "in_progress" and not retry_correction:
+            raise RuntimeError("Correction outcome unknown; use --retry-correction explicitly")
+        owned = client is None
+        client = DeepSeekClient(model=model) if owned else client
+        try:
+            correction.update(status="in_progress", sources=source_hashes(output),
+                              model=getattr(client, "model", "injected-client"))
+            report.update(status="correction_incomplete", exit_code=1)
+            atomic_json(summary, report)  # Commit intent before the paid API boundary.
+            run_correction(capture["manifest_path"], corrected, client=client)
+        finally:
+            if owned:
+                client.close()
+        document, content, corrected_hash = check_corrected(output, correction)
+    correction.update(status="complete", corrected_sha256=corrected_hash)
+    if markdown.exists():
+        existing = markdown.read_bytes()
+        if existing != content or (report["markdown_sha256"] is not None
+                                  and digest(existing) != report["markdown_sha256"]):
+            raise ValueError("Existing Markdown differs from saved correction")
+    else:
+        if report["markdown_sha256"] is not None:
+            raise ValueError("Previously published Markdown is missing; use the export CLI with a new path")
+        report.update(status="export_pending", exit_code=1)
+        atomic_json(summary, report)
         export_document(corrected, markdown)
-        report.update(status=document["status"], exit_code=2 if document["warnings"] else 0,
-                      warning_codes=sorted({w["code"] for w in document["warnings"]}))
-        report["artifacts"].update(manifest=str(capture["manifest_path"]),
-                                   corrected=str(corrected), markdown=str(markdown))
-        atomic_json(output / "run-summary.json", report)
-        return report
-    finally:
-        if owned:
-            client.close()
+    report.update(status=document["status"], exit_code=2 if document["warnings"] else 0,
+                  markdown_sha256=digest(content),
+                  warning_codes=sorted({w["code"] for w in document["warnings"]}))
+    report["artifacts"].update(manifest=str(capture["manifest_path"]),
+                               corrected=str(corrected), markdown=str(markdown))
+    atomic_json(summary, report)
+    return report
+
+
+def run_exam(paths, *, document_id, output_dir, ocr_url, api_key, session=None,
+             client=None, model=None, read_timeout=600, wait_timeout=600,
+             resume=False, retry_failed=False, retry_correction=False):
+    """Capture, correct and export, reusing only validated stages on explicit resume.
+
+    A supplied OCR session/correction client remains caller-owned. Completed
+    captures can be continued offline without an OCR endpoint or credential.
+    """
+    if (retry_failed or retry_correction) and not resume:
+        raise ValueError("Retry flags require --resume")
+    images = local_images(paths)
+    output = Path(output_dir).absolute()
+    with run_lock(output):
+        if output.exists() and not resume:
+            raise FileExistsError("Choose a new output directory or explicit --resume")
+        capture = saved_capture(output, images, document_id) if resume else None
+        if capture is None:
+            # Fail configuration before sending any OCR, while retaining offline resume.
+            if client is None:
+                preflight = DeepSeekClient(model=model)
+                preflight.close()
+            capture = capture_exam_run(images, list(images), document_id=document_id,
+                output_dir=output, base_url=ocr_origin(ocr_url), api_key=api_key,
+                session=session, read_timeout=read_timeout, wait_timeout=wait_timeout,
+                resume=resume, retry_failed=retry_failed)
+        progress = read_json(capture["progress_path"])
+        report = read_summary(output, progress) if resume else None
+        if report is None:
+            report = {"schema_version": 1, "document_id": document_id, "run_id": progress["run_id"],
+                "status": capture["status"], "exit_code": 1,
+                "images": capture["images"], "counts": capture["counts"],
+                "model_fingerprint": progress["model_fingerprint"], "warning_codes": [],
+                "correction": {"status": "not_started", "sources": {}, "corrected_sha256": None},
+                "markdown_sha256": None,
+                "artifacts": {"progress": str(capture["progress_path"]), "ocr": str(output / "ocr")}}
+        report.update(images=capture["images"], counts=capture["counts"],
+                      model_fingerprint=progress["model_fingerprint"])
+        if capture["manifest_path"] is None:
+            report.update(status=capture["status"], exit_code=1)
+            atomic_json(output_path(output, "run-summary.json"), report)
+            return report
+        return _finish(output, capture, report, client=client, model=model,
+                       retry_correction=retry_correction)

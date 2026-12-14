@@ -154,3 +154,115 @@ def test_cli_uses_only_cwd_dotenv_without_leaking_keys(tmp_path, monkeypatch, ca
     assert "deepseek-private" not in captured.out + captured.err
     assert len(calls) == 4
     assert json.loads(captured.out)["artifacts"]["markdown"].endswith("document.md")
+
+
+def test_resume_complete_run_is_offline_and_does_not_repeat_correction(tmp_path, monkeypatch):
+    import os
+    from src.exam_pipeline.pipeline import run_exam
+    paths = images_at(tmp_path / "images")
+    first = run_at(tmp_path, session=ScriptedSession([ocr_response("Tính diên tích $x=2$."),
+                   ocr_response("Trang hai.")]), client=SpellingClient())
+    before = {p: p.read_bytes() for p in (tmp_path / "run").rglob("*") if p.is_file()}
+    session = ScriptedSession([])
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    resumed = run_exam(paths, document_id="exam", output_dir=tmp_path / "run", ocr_url="",
+                       api_key="", session=session, resume=True)
+    assert resumed["status"] == first["status"] and not session.calls
+    assert all(p.read_bytes() == b for p, b in before.items())
+
+
+def test_partial_resume_only_sends_failed_image_then_corrects(tmp_path):
+    paths = images_at(tmp_path / "images")
+    run_at(tmp_path, session=ScriptedSession([ocr_response("Tính diên tích $x=2$."),
+           error_response(502, "HUNYUAN_FAILED")]), client=SpellingClient())
+    from src.exam_pipeline.pipeline import run_exam
+    session = ScriptedSession([ocr_response("Trang hai.")])
+    report = run_exam(paths, document_id="exam", output_dir=tmp_path / "run",
+        ocr_url="https://example.test/ocr", api_key="test", session=session,
+        client=SpellingClient(), resume=True, retry_failed=True)
+    assert report["exit_code"] == 2
+    assert [c[1]["files"]["image"][0] for c in session.calls] == ["last.jpg"]
+
+
+class InterruptedClient:
+    model = "test-model"
+    def correct(self, records):
+        raise KeyboardInterrupt
+
+
+def test_interrupted_correction_requires_explicit_retry_but_preserves_ocr(tmp_path):
+    from src.exam_pipeline.pipeline import run_exam
+    paths = images_at(tmp_path / "images")
+    with pytest.raises(KeyboardInterrupt):
+        run_at(tmp_path, session=ScriptedSession([ocr_response("Tính diên tích."),
+               ocr_response("Trang hai.")]), client=InterruptedClient())
+    assert (tmp_path / "run/exam-input.json").exists()
+    client, session = SpellingClient(), ScriptedSession([])
+    with pytest.raises(RuntimeError, match="retry-correction"):
+        run_exam(paths, document_id="exam", output_dir=tmp_path / "run", ocr_url="",
+                 api_key="", session=session, client=client, resume=True)
+    assert not client.calls and not session.calls
+    report = run_exam(paths, document_id="exam", output_dir=tmp_path / "run", ocr_url="",
+        api_key="", session=session, client=client, resume=True, retry_correction=True)
+    assert report["exit_code"] == 2 and len(client.calls) == 2 and not session.calls
+
+
+@pytest.mark.parametrize("change", ["image", "order", "source", "corrected", "markdown", "summary", "symlink"])
+def test_resume_rejects_changed_artifacts_without_network_or_correction(tmp_path, change):
+    from src.exam_pipeline.pipeline import run_exam
+    paths = images_at(tmp_path / "images")
+    run_at(tmp_path, session=ScriptedSession([ocr_response("Tính diên tích."),
+           ocr_response("Trang hai.")]), client=SpellingClient())
+    root = tmp_path / "run"
+    if change == "image": paths[0].write_bytes(paths[1].read_bytes())
+    elif change == "order": paths.reverse()
+    elif change == "source": (root / "ocr/page-0001.json").write_bytes(ocr_response("Nội dung khác.").content)
+    elif change == "corrected":
+        doc = read_json(root / "corrected.json")
+        doc["pages"][0]["lines"][0]["content"] = "Tính chiều tích."
+        (root / "corrected.json").write_text(json.dumps(doc))
+    elif change == "markdown": (root / "document.md").write_text("khác")
+    elif change == "summary": (root / "run-summary.json").write_text('{"schema_version":1}')
+    elif change == "symlink":
+        (root / "document.md").rename(tmp_path / "outside.md")
+        (root / "document.md").symlink_to(tmp_path / "outside.md")
+    session, client = ScriptedSession([]), SpellingClient()
+    with pytest.raises((ValueError, RuntimeError, OSError)):
+        run_exam(paths, document_id="exam", output_dir=root, ocr_url="https://example.test/ocr",
+                 api_key="test", session=session, client=client, resume=True)
+    assert not session.calls and not client.calls
+
+
+def test_published_correction_is_adopted_after_summary_write_interruption(tmp_path, monkeypatch):
+    import src.exam_pipeline.pipeline as pipeline
+    real = pipeline.run_correction
+    def interrupt(*args, **kwargs):
+        real(*args, **kwargs)
+        raise KeyboardInterrupt
+    monkeypatch.setattr(pipeline, "run_correction", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        run_at(tmp_path, session=ScriptedSession([ocr_response("Tính diên tích."),
+               ocr_response("Trang hai.")]), client=SpellingClient())
+    monkeypatch.setattr(pipeline, "run_correction", real)
+    client = SpellingClient()
+    report = pipeline.run_exam(images_at(tmp_path / "images"), document_id="exam", output_dir=tmp_path / "run",
+        ocr_url="", api_key="", session=ScriptedSession([]), client=client, resume=True)
+    assert report["exit_code"] == 2 and not client.calls
+    assert "diện" in (tmp_path / "run/document.md").read_text()
+
+
+def test_existing_directory_and_run_lock_protect_unrelated_files(tmp_path):
+    from src.exam_pipeline.pipeline import run_exam
+    from src.exam_pipeline.state import run_lock
+    paths = images_at(tmp_path / "images")
+    root = tmp_path / "run"
+    with run_lock(root):
+        with pytest.raises(RuntimeError, match="BUSY"):
+            run_exam(paths, document_id="exam", output_dir=root, ocr_url="https://example.test/ocr",
+                     api_key="test", session=ScriptedSession([]), client=SpellingClient())
+    root.mkdir()
+    (root / "keep.txt").write_text("keep")
+    with pytest.raises(FileExistsError):
+        run_exam(paths, document_id="exam", output_dir=root, ocr_url="https://example.test/ocr",
+                 api_key="test", session=ScriptedSession([]), client=SpellingClient())
+    assert list(root.iterdir()) == [root / "keep.txt"]

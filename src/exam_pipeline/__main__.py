@@ -8,7 +8,6 @@ import sys
 
 from dotenv import load_dotenv
 
-from src.llm_correction.client import DeepSeekClient
 from .pipeline import run_exam
 
 
@@ -21,15 +20,17 @@ def main(argv=None):
     parser.add_argument("--ocr-timeout", type=float, default=600, help="OCR read timeout in seconds")
     parser.add_argument("--wait-timeout", type=float, default=600, help="Bounded OCR readiness wait in seconds")
     parser.add_argument("--model", help="Correction model; defaults to DEEPSEEK_MODEL")
+    parser.add_argument("--resume", action="store_true", help="Validate and continue an existing run")
+    parser.add_argument("--retry-failed", action="store_true", help="Explicitly retry failed/unknown OCR on resume")
+    parser.add_argument("--retry-correction", action="store_true", help="Explicitly repeat an interrupted correction attempt")
     args = parser.parse_args(argv)
-    client = None
     try:
         load_dotenv(Path.cwd() / ".env", override=False, interpolate=False)
-        client = DeepSeekClient(model=args.model)
         report = run_exam(args.images, document_id=args.document_id, output_dir=args.output_dir,
             ocr_url=args.ocr_url or os.environ.get("HUNYUAN_OCR_API_URL", ""),
-            api_key=os.environ.get("HUNYUAN_OCR_API_TOKEN", ""), client=client,
-            read_timeout=args.ocr_timeout, wait_timeout=args.wait_timeout)
+            api_key=os.environ.get("HUNYUAN_OCR_API_TOKEN", ""), model=args.model,
+            read_timeout=args.ocr_timeout, wait_timeout=args.wait_timeout,
+            resume=args.resume, retry_failed=args.retry_failed, retry_correction=args.retry_correction)
         print(json.dumps(report, ensure_ascii=False))
         return report["exit_code"]
     except (ValueError, OSError, RuntimeError):
@@ -37,9 +38,6 @@ def main(argv=None):
             "message": "Check configuration, inputs and saved run progress"},
             "output_dir": str(args.output_dir)}, ensure_ascii=False), file=sys.stderr)
         return 1
-    finally:
-        if client is not None:
-            client.close()
 
 
 if __name__ == "__main__":

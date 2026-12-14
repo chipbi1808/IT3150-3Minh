@@ -7,7 +7,12 @@ import warnings
 
 from PIL import Image, UnidentifiedImageError
 
+from src.contracts.io import read_json
+from src.document_export import export_document
 from src.llm_correction.capture import capture_exam_run
+from src.llm_correction.capture_progress import atomic_json
+from src.llm_correction.client import DeepSeekClient
+from src.llm_correction.pipeline import run_correction
 
 MAX_IMAGE_BYTES = 15 * 1024 * 1024
 MAX_IMAGE_PIXELS = 20_000_000
@@ -64,3 +69,37 @@ def capture_local(paths, *, document_id, output_dir, ocr_url, api_key,
     return capture_exam_run(images, list(images), document_id=document_id, base_url=origin,
         api_key=api_key, output_dir=output_dir, session=session, read_timeout=read_timeout,
         wait_timeout=wait_timeout, resume=resume, retry_failed=retry_failed)
+
+
+def run_exam(paths, *, document_id, output_dir, ocr_url, api_key, session=None,
+             client=None, read_timeout=600, wait_timeout=600):
+    """Capture every page, correct permitted words, and export one Markdown file."""
+    owned = client is None
+    client = DeepSeekClient() if owned else client
+    try:
+        capture = capture_local(paths, document_id=document_id, output_dir=output_dir,
+            ocr_url=ocr_url, api_key=api_key, session=session,
+            read_timeout=read_timeout, wait_timeout=wait_timeout)
+        output = Path(output_dir)
+        progress = read_json(capture["progress_path"])
+        report = {"schema_version": 1, "document_id": document_id, "run_id": progress["run_id"],
+            "status": capture["status"], "exit_code": 1,
+            "images": capture["images"], "counts": capture["counts"],
+            "model_fingerprint": progress["model_fingerprint"], "warning_codes": [],
+            "artifacts": {"progress": str(capture["progress_path"]), "ocr": str(output / "ocr")}}
+        atomic_json(output / "run-summary.json", report)
+        if capture["manifest_path"] is None:
+            return report
+        corrected = output / "corrected.json"
+        markdown = output / "document.md"
+        document = run_correction(capture["manifest_path"], corrected, client=client)
+        export_document(corrected, markdown)
+        report.update(status=document["status"], exit_code=2 if document["warnings"] else 0,
+                      warning_codes=sorted({w["code"] for w in document["warnings"]}))
+        report["artifacts"].update(manifest=str(capture["manifest_path"]),
+                                   corrected=str(corrected), markdown=str(markdown))
+        atomic_json(output / "run-summary.json", report)
+        return report
+    finally:
+        if owned:
+            client.close()

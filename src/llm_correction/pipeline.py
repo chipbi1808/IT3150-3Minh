@@ -5,7 +5,7 @@ from pathlib import Path
 
 from src.contracts.io import write_json_exclusive
 from .client import CorrectionError, DeepSeekClient
-from .inputs import load_exam, validate_corrected_document
+from .inputs import load_exam_with_sources, validate_corrected_document
 from .protection import apply_edits, protect_page
 
 
@@ -24,7 +24,7 @@ def _batches(records, max_chars, max_lines):
         yield current
 
 
-def _correct(document, client, max_chars, max_lines):
+def _correct(document, sources, client, max_chars, max_lines):
     auth_failed = False
     for page in document["pages"]:
         protected = protect_page(page)
@@ -39,7 +39,11 @@ def _correct(document, client, max_chars, max_lines):
             if not spans:
                 line["status"] = "skipped"
             else:
-                records.append({"line_id": line["line_id"], "text": line["original"], "spans": spans})
+                record = {"line_id": line["line_id"], "text": line["original"], "spans": spans}
+                evidence = sources.get((page["page_index"], line["line_id"]))
+                if evidence is not None:
+                    record["ocr_sources"] = evidence
+                records.append(record)
         for batch in _batches(records, max_chars, max_lines):
             code = None
             if _payload_size(batch) > max_chars:
@@ -75,11 +79,11 @@ def correct_exam(manifest_path, *, client=None, max_batch_chars=12000, max_batch
     if (type(max_batch_chars) is not int or not 1 <= max_batch_chars <= 120000
             or type(max_batch_lines) is not int or not 1 <= max_batch_lines <= 100):
         raise ValueError("Invalid batch limits: chars [1, 120000], lines [1, 100]")
-    document = load_exam(manifest_path)
+    document, sources = load_exam_with_sources(manifest_path)
     owned = client is None
     client = DeepSeekClient() if owned else client
     try:
-        return _correct(document, client, max_batch_chars, max_batch_lines)
+        return _correct(document, sources, client, max_batch_chars, max_batch_lines)
     finally:
         if owned:
             client.close()

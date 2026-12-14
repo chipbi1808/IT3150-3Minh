@@ -682,5 +682,35 @@ liệu, Drive weights thực tế, GPU được cấp và quyền Colab Secrets.
 đọc từ cấu hình hiện có; tên model/khả năng API cần kiểm lại lúc chạy thật.
 Không đọc hoặc in `.env` trong bước lập kế hoạch.
 
-Kế hoạch này chờ người dùng review trước khi triển khai; hiện chỉ cập nhật hai
-file kế hoạch/checklist. Chưa chạy Colab, API trả phí hay thay đổi source pipeline.
+Kế hoạch được người dùng chấp thuận bằng yêu cầu “Triển khai đi”. Runner local
+đã triển khai và kiểm chứng; checklist/evidence bên dưới cập nhật phần hoàn tất.
+
+### Evidence triển khai — 14/12/2026
+
+- E01/E03–E06 đã hoàn tất local. Source gồm `src/exam_pipeline/` (CLI, pipeline,
+  state) và `tests/test_exam_pipeline.py`; tái dùng capture/correction/export.
+  CLI nhận ảnh theo thứ tự, tự đọc `.env`, lưu progress/lineage, giữ warning và
+  resume từng stage mà không lặp correction đã lưu.
+- Baseline notebook/deployment 53 tests; runner 50 tests; full suite **1.218
+  tests +65 subtests pass (71,29s)**, một warning TestClient/httpx có sẵn.
+  Canonical validator, CLI help, mutation guard và diff checks đạt.
+- E08 hoàn tất tài liệu cho phần đã triển khai, chia hai increment: runbook/
+  README/deployment/correction docs, sau đó evidence/checklist. E02/E07 không là
+  điều kiện chặn bàn giao tài liệu do người dùng đã hoãn kiểm thật.
+- Người dùng thay bộ ảnh sang `data/bai-001/1.png`, `2.png`, `3.png`; đã kiểm
+  decode/format/bytes/pixels, chưa OCR các ảnh đó. Giữ key trong `.env`, không
+  in/sửa file và không gọi DeepSeek thật trong lượt này.
+- **E02/E07 pending theo yêu cầu người dùng:** endpoint đầu phiên trả 404 ở
+  `/health`, không có runtime/browser Colab kết nối. Người dùng sẽ kiểm sau;
+  không tick checkpoint GPU hoặc chất lượng API thật từ mocks.
+- Runbook: [exam_pipeline.md](../docs/exam_pipeline.md). Evidence/review và
+  bước kiểm thật sau: [exam_pipeline_validation.md](../docs/exam_pipeline_validation.md).
+  Git bundle + source metadata bàn giao nằm ngoài Git trong
+  `outputs/handoff-20261214-exam-pipeline/`; không tự push/merge.
+
+Điều chỉnh chi tiết E05: chỉ correction **đã bắt đầu nhưng chưa lưu kết quả**
+mới cần `--retry-correction`. Resume từ OCR partial chưa từng gọi DeepSeek được
+phép gọi lần đầu khi đủ ảnh; đây không phải retry. Corrected đã có provenance
+hợp lệ được dùng lại ngay, kể cả crash sau publish nhưng trước ghi summary.
+Không hứa exactly-once. Lock runner đặt ở file sibling để bao trùm cả thời điểm
+capture tạo output directory, bổ sung cho lock capture bên trong run.

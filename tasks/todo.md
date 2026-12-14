@@ -824,7 +824,9 @@ Kiểm chứng cuối trên checkout sạch của source revision `14482c4`: 1.1
 ## Hoàn thành local → Colab → document.md — 14/12/2026
 
 Kế hoạch: [plan.md](plan.md#kế-hoạch-hoàn-thành-local--colab--documentmd--14122026).
-Các task E01–E08 bên dưới **chưa triển khai**. Giữ nguyên trạng thái task cũ.
+E01/E03–E06 và E08 hoàn tất phần local/tài liệu. E02/E07 chờ người dùng kiểm
+thật theo yêu cầu mới; giữ nguyên checkbox GPU cũ. Evidence:
+[exam_pipeline_validation.md](../docs/exam_pipeline_validation.md).
 
 ## E01 — Chốt source có thể đưa lên Colab
 
@@ -832,9 +834,9 @@ Các task E01–E08 bên dưới **chưa triển khai**. Giữ nguyên trạng t
 tree hiện tại và chọn đường chuyển source bằng commit/bundle khi thực thi.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Inventory nêu rõ tracked/untracked, branch/revision, notebook Run all/tests mới; không đưa thay đổi ngoài scope vào commit.
-- [ ] Source OCR đã commit được checkout trên Colab bằng remote có sẵn hoặc Git bundle; notebook mở đúng bản local, ghi revision/hash, không tự push/merge.
-- [ ] Baseline local CLI/tests notebook đạt; lỗi phát hiện được ghi hoặc sửa bằng task nhỏ riêng, không giảm smoke gates.
+- [x] Inventory nêu rõ tracked/untracked, branch/revision, notebook Run all/tests mới; không đưa thay đổi ngoài scope vào commit.
+- [x] Chuẩn bị source/Run all đã commit và Git bundle để checkout đúng revision; xác nhận trên Colab thật thuộc E02. Không tự push/merge.
+- [x] Baseline local CLI/tests notebook đạt; lỗi phát hiện được ghi hoặc sửa bằng task nhỏ riêng, không giảm smoke gates.
 
 **Kiểm chứng:** `git status --short`, `git rev-parse HEAD` ở hai môi trường;
 `.venv/bin/python -m pytest tests/test_svtr_run_all_notebook.py tests/test_ocr_deployment.py tests/test_correction_notebooks.py -q`;
@@ -860,7 +862,7 @@ GET health và POST `/ocr` từ local. Không có runtime thì giữ task unchec
 ### Checkpoint E-A — Source và kết nối thật
 
 - [ ] E01–E02 đạt; revision đúng, request local qua tunnel thật thành công.
-- [ ] Nếu thiếu runtime: ghi E02 pending, chỉ tiếp tục phần offline E03–E06.
+- [x] E02 pending: endpoint đầu phiên 404, người dùng hoãn kiểm thật; tiếp tục E03–E06 và bàn giao docs.
 
 ## E03 — Capture một đề từ ảnh local
 
@@ -868,9 +870,9 @@ GET health và POST `/ocr` từ local. Không có runtime thì giữ task unchec
 gọi `capture_exam_run()` hiện có; slice đầu chỉ hoàn tất đường ảnh → manifest.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Nhận `--images`, `--document-id`, `--output-dir`; kiểm file/order/basename trùng và giới hạn trước request; cấu hình `.env`/environment không in key.
-- [ ] Chuyển URL `/ocr` thành origin đúng contract capture; gửi tuần tự, giữ response bytes/hash và progress; chỉ có manifest khi đủ ảnh.
-- [ ] Partial/blocked trả lỗi có đường dẫn progress, giữ kết quả đã lưu; import runner không kéo model/GPU dependencies.
+- [x] Nhận `--images`, `--document-id`, `--output-dir`; kiểm file/order/basename trùng và giới hạn trước request; cấu hình `.env`/environment không in key.
+- [x] Chuyển URL `/ocr` thành origin đúng contract capture; gửi tuần tự, giữ response bytes/hash và progress; chỉ có manifest khi đủ ảnh.
+- [x] Partial/blocked trả lỗi có đường dẫn progress, giữ kết quả đã lưu; import runner không kéo model/GPU dependencies.
 
 **Kiểm chứng:** Viết test hành vi trước; dự kiến
 `.venv/bin/python -m pytest tests/test_exam_pipeline.py tests/test_capture_progress.py tests/test_capture_transport.py -q`;
@@ -884,9 +886,9 @@ CLI `--help` và local fake HTTP server kiểm multipart/Bearer/order/bytes.
 không thay prompt, guard hoặc renderer.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Hai ảnh → một manifest → corrected.json → đúng một document.md; source originals, số/công thức và thứ tự giữ nguyên.
-- [ ] Stage có artifact hợp lệ và warning vẫn được export; runner trả 0/2/1 theo plan, summary chứa trạng thái/đường dẫn/provenance, không chứa key.
-- [ ] OCR thiếu ảnh không gọi DeepSeek/export; config/output lỗi không ghi đè và không công bố file Markdown nửa chừng; correction/export CLI cũ còn dùng được.
+- [x] Hai ảnh → một manifest → corrected.json → đúng một document.md; source originals, số/công thức và thứ tự giữ nguyên.
+- [x] Stage có artifact hợp lệ và warning vẫn được export; runner trả 0/2/1 theo plan, summary chứa trạng thái/đường dẫn/provenance, không chứa key.
+- [x] OCR thiếu ảnh không gọi DeepSeek/export; config/output lỗi không ghi đè và không công bố file Markdown nửa chừng; correction/export CLI cũ còn dùng được.
 
 **Kiểm chứng:** Tests với fake OCR/DeepSeek qua ranh giới HTTP, golden Markdown
 độc lập; `.venv/bin/python -m pytest tests/test_exam_pipeline.py tests/test_llm_correction_pipeline.py tests/test_document_export.py -q`.
@@ -895,8 +897,8 @@ không thay prompt, guard hoặc renderer.
 
 ### Checkpoint E-B — Luồng local hoàn chỉnh offline
 
-- [ ] Một lệnh local trên hai ảnh synthetic sinh JSON/Markdown đúng expected, dùng transports giả lập.
-- [ ] Partial OCR bị chặn trước correction; warning hợp lệ vẫn xuất Markdown và exit 2.
+- [x] Một lệnh local trên hai ảnh synthetic sinh JSON/Markdown đúng expected, dùng transports giả lập.
+- [x] Partial OCR bị chặn trước correction; warning hợp lệ vẫn xuất Markdown và exit 2.
 
 ## E05 — Tiếp tục run mà không lặp công việc đã lưu
 
@@ -904,9 +906,9 @@ không thay prompt, guard hoặc renderer.
 đặc biệt trường hợp API đã nhận nhưng process local bị ngắt.
 
 **Tiêu chí nghiệm thu:**
-- [ ] `--resume` kiểm ownership/order/bytes/hash/model-config, bỏ qua OCR succeeded; `--retry-failed` mới xét gửi lại failed/unknown sau health idle.
-- [ ] Corrected/Markdown đã tồn tại chỉ được dùng lại khi validation và provenance/hash khớp nguồn; output khác bị từ chối; runner lock ngăn hai process cùng điều phối một run.
-- [ ] Resume cần gọi correction chưa có kết quả phải yêu cầu cờ `--retry-correction`; không tự lặp request có phí. Export lại từ corrected hợp lệ không cần Colab/DeepSeek, dùng CLI export sẵn có.
+- [x] `--resume` kiểm ownership/order/bytes/hash/model-config, bỏ qua OCR succeeded; `--retry-failed` mới xét gửi lại failed/unknown sau health idle.
+- [x] Corrected/Markdown đã tồn tại chỉ được dùng lại khi validation và provenance/hash khớp nguồn; output khác bị từ chối; runner lock ngăn hai process cùng điều phối một run.
+- [x] Correction đã bắt đầu nhưng chưa lưu kết quả cần cờ `--retry-correction`; không tự lặp request có phí. Export lại từ corrected hợp lệ không cần Colab/DeepSeek, dùng CLI export sẵn có. Resume từ OCR partial chưa correction chỉ gọi lần đầu khi đủ ảnh.
 
 **Kiểm chứng:** Fault tests ở trước/sau ghi OCR/corrected/Markdown; đếm request
 OCR/DeepSeek, hai process tranh run, changed input/hash/config và existing output;
@@ -920,9 +922,9 @@ OCR/DeepSeek, hai process tranh run, changed input/hash/config và existing outp
 fault coverage parser/supervisor/capture đã có.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Có test local HTTP → capture → correction → export; ảnh 2 lỗi/ảnh 1 và 3 còn nguyên, resume không gửi trùng; 401/429/503/504/timeout theo policy hiện có.
-- [ ] Correction fallback/invalid edits, thiếu key, Unicode/math nhiều trang, output I/O và interrupt không làm mất JSON/giả complete; expected độc lập với renderer.
-- [ ] Focused tests, full suite, canonical contract và diff checks đạt trên source bàn giao; không bỏ/skip tests hay giảm tolerance/schema checks.
+- [x] Có test local HTTP → capture → correction → export; ảnh 2 lỗi/ảnh 1 và 3 còn nguyên, resume không gửi trùng; 401/429/503/504/timeout theo policy hiện có.
+- [x] Correction fallback/invalid edits, thiếu key, Unicode/math nhiều trang, output I/O và interrupt không làm mất JSON/giả complete; expected độc lập với renderer.
+- [x] Focused tests, full suite, canonical contract và diff checks đạt trên source bàn giao; không bỏ/skip tests hay giảm tolerance/schema checks.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_exam_pipeline.py -q`;
 `OMP_NUM_THREADS=1 .venv/bin/python -m pytest tests/ -q`;
@@ -933,8 +935,8 @@ fault coverage parser/supervisor/capture đã có.
 
 ### Checkpoint E-C — Runner và phục hồi đã kiểm local
 
-- [ ] E03–E06 đạt; chạy lại không OCR trùng hoặc correction âm thầm.
-- [ ] Offline evidence và GPU/API thật ghi riêng, không tick thay cho nhau.
+- [x] E03–E06 đạt; chạy lại không OCR trùng hoặc correction âm thầm.
+- [x] Offline evidence và GPU/API thật ghi riêng, không tick thay cho nhau.
 
 ## E07 — Chạy một đề thật đến document.md
 
@@ -949,6 +951,7 @@ Colab thật và DeepSeek thật; kiểm file cuối cùng và đường phục 
 **Kiểm chứng:** Chạy lệnh runner đích, đối chiếu ảnh↔JSON↔Markdown từng trang,
 kiểm request count/hash khi resume; lưu evidence thực tế. Thiếu runtime/key/ảnh
 thì ghi pending, không dùng fallback toàn bộ làm bằng chứng DeepSeek thành công.
+**Trạng thái:** Pending theo yêu cầu người dùng kiểm thử thật sau; không bị thiếu key giả định, không gọi API thật trong lượt này.
 **Phụ thuộc:** E02, E06. **Cỡ:** S, 1–2 file evidence.
 **File dự kiến:** `docs/ocr_refactor_validation.md`, `docs/deepseek_document_validation.md`; output thực nằm ngoài Git.
 
@@ -958,18 +961,18 @@ thì ghi pending, không dùng fallback toàn bộ làm bằng chứng DeepSeek 
 Markdown, biết cách xem warning và tiếp tục khi lỗi.
 
 **Tiêu chí nghiệm thu:**
-- [ ] README có đường chạy chuẩn: local env/ảnh → Colab Secrets/Run all/API READY → cập nhật URL → một lệnh runner → document.md.
-- [ ] Docs có cấu trúc outputs, exit 0/2/1, resume/retry, cách chạy riêng correction/export và giới hạn bố cục/verification; khớp CLI thực tế.
-- [ ] Checklist đối chiếu đủ evidence E01–E07 và các mục GPU/D07 cũ tương ứng; chỉ tick mục thật sự đã kiểm, ghi revision cuối và hạn chế còn lại.
+- [x] README có đường chạy chuẩn: local env/ảnh → Colab Secrets/Run all/API READY → cập nhật URL → một lệnh runner → document.md.
+- [x] Docs có cấu trúc outputs, exit 0/2/1, resume/retry, cách chạy riêng correction/export và giới hạn bố cục/verification; khớp CLI thực tế.
+- [x] Checklist đối chiếu evidence E01–E07 và các mục GPU/D07 cũ; E02/E07/GPU thật giữ pending. Revision/source metadata nằm trong gói bàn giao.
 
 **Kiểm chứng:** Đối chiếu từng lệnh với CLI/help/source và artifact E07; kiểm
 liên kết, `git diff --check`. Prose không cần thêm tests.
-**Phụ thuộc:** E07; có thể soạn nháp sau E04 nhưng chưa công bố hoàn tất trước E07.
-**Cỡ:** M, 4 file.
+**Phụ thuộc cập nhật:** E06; người dùng đã hoãn E02/E07 nên hoàn tất docs cho phần đã triển khai và ghi pending thật tường minh.
+**Cỡ:** Hai increment M/S: runbook + docs sử dụng, sau đó evidence/checklist; không công bố end-to-end verified.
 **File dự kiến:** `README.md`, `docs/ocr_colab_deployment.md`, `docs/deepseek_document.md`, checklist này.
 
 ### Checkpoint E-D — Hoàn thành pipeline thực tế
 
 - [ ] E01–E08 có evidence; một đề thật local → Colab Hunyuan/SVTR GPU → DeepSeek local → document.md đã kiểm tay.
-- [ ] Không còn checkpoint end-to-end bắt buộc bị che bằng test mock; phần chưa kiểm ghi pending.
-- [ ] Người dùng review kế hoạch trước khi triển khai; hiện mới tạo kế hoạch, chưa thực thi E01–E08.
+- [x] Không có checkpoint end-to-end bị che bằng test mock; E02/E07 chưa kiểm ghi pending theo yêu cầu người dùng.
+- [x] Người dùng review kế hoạch và yêu cầu “Triển khai đi”; phần local/tài liệu đã hoàn tất, kiểm thật sẽ thực hiện sau.

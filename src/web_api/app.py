@@ -7,7 +7,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, File, Form, Header, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, Response, FileResponse
 from pydantic import ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -60,7 +60,7 @@ class BoundaryMiddleware:
         return await self.app(scope,receive,send)
 
 
-def create_app(root=None, *, capture=None, restore=None):
+def create_app(root=None, *, capture=None, restore=None, frontend_dist=None):
     store = Store(root or os.environ.get('WEB_DATA_DIR','runtime-web'))
 
     jobs = Jobs(store,capture,restore)
@@ -178,4 +178,21 @@ def create_app(root=None, *, capture=None, restore=None):
 
     app.include_router(jobs.router())
     app.include_router(documents_router(store,jobs))
+    if frontend_dist is not None:
+        frontend = Path(frontend_dist).resolve()
+        if not (frontend/'index.html').is_file():
+            raise ValueError('Build the frontend before serving its dist directory')
+
+        @app.get('/{asset:path}',include_in_schema=False)
+        def spa(asset: str):
+            if asset=='api' or asset.startswith('api/'):
+                return error('NOT_FOUND',404)
+            candidate=(frontend/asset).resolve()
+            if not candidate.is_relative_to(frontend):
+                return error('NOT_FOUND',404)
+            if candidate.is_file():
+                return FileResponse(candidate)
+            if asset.startswith('assets/') or Path(asset).suffix:
+                return error('NOT_FOUND',404)
+            return FileResponse(frontend/'index.html')
     return app

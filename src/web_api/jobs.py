@@ -7,10 +7,11 @@ import os
 from fastapi import APIRouter, Header
 from src.exam_pipeline.pipeline import capture_local, ocr_origin
 from src.exam_pipeline.state import saved_capture
-from src.llm_correction.full_document import run_full_correction
+from src.llm_correction.full_document import run_full_correction, build_sources
+from src.contracts.io import fingerprint as artifact_fingerprint
 from src.llm_correction.capture_progress import validate_progress
 from src.llm_correction.inputs import validate_source_document
-from src.llm_correction.restoration import validate_restoration
+from src.llm_correction.restoration import validate_restoration, restoration_checks
 from .dto import RunInput
 from .store import WebError, digest, fingerprint, uid
 
@@ -36,8 +37,51 @@ class Jobs:
                     run['job'].update(status='interrupted',errorCode='PROCESS_INTERRUPTED')
                     if run['job']['type']=='restoration':
                         run['restoration']['status']='unknown_outcome'
+                    self.reconcile(run)
+                    run['revision']+=1
                     self.store.save(db,'run',run)
         self.executor=ThreadPoolExecutor(max_workers=1,thread_name_prefix='web-ocr')
+
+    def reconcile(self,run):
+        """Adopt committed stage files after a web-process crash; never call providers."""
+        try:
+            root=self.store.path(f"runs/{run['id']}/capture")
+            if not (root/'exam-progress.json').exists():
+                return
+            progress=validate_progress(json.loads((root/'exam-progress.json').read_bytes()))
+            run.update(captureStatus=progress['status'],captureRunId=progress['run_id'])
+            if progress['status']!='complete':
+                return
+            source=self.sources(run)
+            if run['sourceFingerprint'] not in (None,source):
+                raise ValueError('source changed')
+            run['sourceFingerprint']=source
+            if run['job']['type']=='ocr':
+                run['job'].update(status='complete',errorCode=None)
+                return
+            context=self.store.path(f"runs/{run['id']}/restoration/attempt-{run['restoration']['attempt']:04d}")
+            target=context/'restoration.json'
+            if not target.exists():
+                return
+            raw=target.read_bytes()
+            result=json.loads(raw)
+            request=json.loads((context/'request.json').read_bytes())
+            expected,original=build_sources(root/'exam-input.json')
+            validate_restoration(result)
+            checks,warnings=restoration_checks(original,result['markdown'])
+            if (result['request_sha256']!=artifact_fingerprint(request)
+                    or json.loads(request['messages'][1]['content'])!=expected
+                    or (context/'hunyuan.md').read_text()!=expected['hunyuan_markdown']
+                    or (context/'svtr.md').read_text()!=expected['svtr_markdown']
+                    or result['document_id']!=run['submissionId']
+                    or result['page_indices']!=expected['page_indices']
+                    or result['checks']!=checks or result['warnings']!=warnings):
+                raise ValueError('restoration provenance changed')
+            run['restoration'].update(status='complete',result=result,sha256=digest(raw),
+                path=str(target.relative_to(self.store.root)))
+            run['job'].update(status='complete',errorCode=None)
+        except (OSError,ValueError,KeyError,TypeError,WebError):
+            run['job'].update(status='failed',errorCode='SAVED_ARTIFACT_INVALID')
 
     def close(self):
         if self.executor:

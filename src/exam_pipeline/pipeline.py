@@ -13,7 +13,7 @@ from src.llm_correction.capture import capture_exam_run
 from src.llm_correction.capture_progress import atomic_json, digest
 from src.llm_correction.client import DeepSeekClient
 from src.llm_correction.pipeline import run_correction
-from .state import check_corrected, read_summary, run_lock, saved_capture, source_hashes
+from .state import CorrectionRetryRequired, check_corrected, read_summary, run_lock, saved_capture, source_hashes
 
 MAX_IMAGE_BYTES = 15 * 1024 * 1024
 MAX_IMAGE_PIXELS = 20_000_000
@@ -53,6 +53,9 @@ def local_images(paths):
                     if image.format != FORMATS[path.suffix.lower()] or image.width * image.height > MAX_IMAGE_PIXELS:
                         raise ValueError("Image format mismatch or more than 20 million pixels")
                     image.verify()
+                # JPEG's verify() does not decode the pixel stream.
+                with Image.open(BytesIO(data)) as image:
+                    image.load()
         except (UnidentifiedImageError, Image.DecompressionBombError, Image.DecompressionBombWarning, SyntaxError) as error:
             raise ValueError("Invalid PNG/JPEG image") from error
         seen.add(path.resolve())
@@ -85,7 +88,7 @@ def _finish(output, capture, report, *, client, model, retry_correction):
         if markdown.exists() or correction["status"] == "complete":
             raise ValueError("Previously published correction is missing")
         if correction["status"] == "in_progress" and not retry_correction:
-            raise RuntimeError("Correction outcome unknown; use --retry-correction explicitly")
+            raise CorrectionRetryRequired("Correction outcome unknown; use --retry-correction explicitly")
         owned = client is None
         client = DeepSeekClient(model=model) if owned else client
         try:
@@ -135,6 +138,9 @@ def run_exam(paths, *, document_id, output_dir, ocr_url, api_key, session=None,
         if output.exists() and not resume:
             raise FileExistsError("Choose a new output directory or explicit --resume")
         capture = saved_capture(output, images, document_id) if resume else None
+        report = read_summary(output, read_json(output_path(output, "exam-progress.json"))) if resume else None
+        if capture is None and report is not None and report["correction"]["status"] != "not_started":
+            raise ValueError("An attempted correction cannot have an incomplete OCR inventory")
         if capture is None:
             # Fail configuration before sending any OCR, while retaining offline resume.
             if client is None:
@@ -145,7 +151,6 @@ def run_exam(paths, *, document_id, output_dir, ocr_url, api_key, session=None,
                 session=session, read_timeout=read_timeout, wait_timeout=wait_timeout,
                 resume=resume, retry_failed=retry_failed)
         progress = read_json(capture["progress_path"])
-        report = read_summary(output, progress) if resume else None
         if report is None:
             report = {"schema_version": 1, "document_id": document_id, "run_id": progress["run_id"],
                 "status": capture["status"], "exit_code": 1,

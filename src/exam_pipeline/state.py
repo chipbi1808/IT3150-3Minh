@@ -11,6 +11,10 @@ from src.llm_correction.capture_progress import capture_store, digest
 from src.llm_correction.inputs import load_exam, validate_source_document
 
 
+class CorrectionRetryRequired(RuntimeError):
+    """An earlier paid correction attempt has no committed result."""
+
+
 @contextmanager
 def run_lock(output):
     """Keep a stable sibling lock inode, including while capture creates the run."""
@@ -78,7 +82,13 @@ def read_summary(output, progress):
             or not isinstance(correction, dict)
             or correction.get("status") not in ("not_started", "in_progress", "complete")
             or not isinstance(correction.get("sources"), dict)
-            or "corrected_sha256" not in correction or "markdown_sha256" not in report):
+            or "corrected_sha256" not in correction or "markdown_sha256" not in report
+            or not isinstance(report.get("artifacts"), dict)
+            or any(not isinstance(v, str) for v in report["artifacts"].values())
+            or not isinstance(report.get("counts"), dict)
+            or any(type(v) is not int or v < 0 for v in report["counts"].values())
+            or not isinstance(report.get("warning_codes"), list)
+            or any(not isinstance(v, str) for v in report["warning_codes"])):
         raise ValueError("Invalid runner provenance")
     return report
 

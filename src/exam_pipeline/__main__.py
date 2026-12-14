@@ -9,6 +9,7 @@ import sys
 from dotenv import load_dotenv
 
 from .pipeline import run_exam
+from .state import CorrectionRetryRequired
 
 
 def main(argv=None):
@@ -33,6 +34,11 @@ def main(argv=None):
             resume=args.resume, retry_failed=args.retry_failed, retry_correction=args.retry_correction)
         print(json.dumps(report, ensure_ascii=False))
         return report["exit_code"]
+    except CorrectionRetryRequired:
+        print(json.dumps({"error": {"code": "CORRECTION_RETRY_REQUIRED",
+            "message": "An earlier correction was interrupted. Use --resume --retry-correction to call it again."},
+            "output_dir": str(args.output_dir)}, ensure_ascii=False), file=sys.stderr)
+        return 1
     except (ValueError, OSError, RuntimeError):
         print(json.dumps({"error": {"code": "EXAM_PIPELINE_FAILED",
             "message": "Check configuration, inputs and saved run progress"},

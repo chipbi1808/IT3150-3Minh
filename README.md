@@ -52,6 +52,18 @@ API lỗi giữ bản gốc với warning. Exit 2 nghĩa file đã xuất nhưng
 cần xem cảnh báo, vẫn có thể chạy bước tiếp theo. Không ghi đè file đã tồn tại.
 Renderer chạy offline từ `corrected.json`, không cần API key hoặc GPU.
 
+Có thêm chế độ khôi phục **toàn bài** từ hai Markdown OCR thô, cho phép nối câu
+qua trang và sửa ngoài word candidates. Chế độ này gọi DeepSeek một lần, xuất
+Markdown riêng cùng danh sách review và cảnh báo khi số/công thức thay đổi:
+
+```bash
+.venv/bin/python -m src.llm_correction.full_document \
+  --input /path/to/exam-input.json --output-dir outputs/de-001/full-context-01
+```
+
+Thư mục đích phải mới. Đây là output cần review, không có bảo đảm word-span như
+chế độ correction cũ. [Cách dùng và kết quả so ảnh thật](docs/deepseek_document.md#khôi-phục-toàn-bài-từ-hai-markdown-ocr).
+
 [Hướng dẫn và schema](docs/deepseek_document.md),
 [JSON mẫu](examples/deepseek_document_demo/corrected.json),
 [Markdown hai trang mẫu](examples/deepseek_document_demo/document.md),

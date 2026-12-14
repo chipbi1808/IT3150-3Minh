@@ -206,3 +206,65 @@ nhỏ tách alignment và evidence; không thêm dependency hoặc endpoint; ma 
 alignment giới hạn kích thước; không tin payload client; proposal bị chặn vẫn
 phải qua kiểm ký tự/ID trước khi lưu. Bằng chứng OCR và căn chỉnh chuỗi vẫn
 không chứng nhận nghĩa của từ đúng hoặc bbox đúng; review ảnh vẫn cần thiết.
+
+## Khôi phục toàn bài hai nguồn — 14/12/2026
+
+Theo đề xuất dùng toàn văn của người dùng, thêm CLI
+`python -m src.llm_correction.full_document`. Source transport chung ở
+`d1a0ef9`, ghép nguồn thô ở `c465dcf`, runner/prompt ở `1db8369`.
+Luồng cũ vẫn dùng word spans; luồng mới là khôi phục tự do và luôn cần review.
+
+Một request chứa toàn bộ Markdown Hunyuan và SVTR thô, theo manifest. Có mốc
+trang/vùng; thiếu SVTR được đánh dấu, không lấy correction trước làm nguồn.
+Các dòng dấu `+`, công thức và câu nối qua trang đều có mặt trong context.
+Prompt không ưu tiên nguồn cố định hoặc giới hạn candidate; cho phép nối/tách
+từ, yêu cầu không sửa kiến thức hay tự thêm số theo kiến thức bên ngoài.
+
+| Kiểm tra | Evidence |
+| --- | --- |
+| TDD | 5 tests transport và 14 tests sources/runner/CLI; test fail trước implementation |
+| Focused regression | 68 tests full-document/provider/pipeline đạt |
+| Boundary | Một request; response JSON strict, review page refs hợp lệ; truncated/duplicate JSON bị từ chối; reuse transport response cap/no redirect/no retry |
+| Artifacts | Thư mục phải mới và được claim trước API; giữ nguồn/request; response lỗi không publish restoration/Markdown; input không bị mutate |
+| Unicode/math/numbers | Cảnh báo so chuỗi chữ số và math spans; không giả lập bảo đảm word-span trên output tự do |
+| Mutation | Đảo kiểm tham chiếu trang review khiến test page ngoài inventory fail; source khôi phục trước live/full suite |
+| Full suite | **1.280 tests +65 subtests đạt (118.68s), 2 lỗi recovery OCR deadline** giống vấn đề timing đã ghi phía trên; một warning TestClient/httpx cũ |
+| Checks khác | Canonical validator, compileall, CLI help và diff check đạt |
+
+### Lượt DeepSeek thật và so ảnh
+
+Chạy `deepseek-flash` với ba ảnh trong `bai-001-test-01`, toàn bộ context trong
+một request. Hai nguồn gồm 2030 và 1903 ký tự có mốc. Artifact mới tại
+`outputs/bai-001-test-01/full-document-01/`: `hunyuan.md`, `svtr.md`,
+`request.json`, `restoration.json`, `document.md`. Có thêm `comparison.md` và
+`comparison.json` đánh giá 14 đoạn được chọn; hashes ba ảnh khớp capture gốc.
+Các output correction trước được giữ nguyên.
+
+| Đọc từ ảnh | Bản có span gate | Bản toàn bài |
+| --- | --- | --- |
+| nhân tố quyết định | nhân tố quýt của chúng | nhân tố quyết định |
+| Giải quyết đúng đắn | Giải cao quýt của chúng đều | Giải quyết đúng đắn |
+| đề ra các đường lối | đề ra các đường lỗi | đề ra các đường lối |
+| tập hợp | tập hộp | tập hợp |
+| đòi tự do dân chủ | đời tự do dân chú | đòi tự do dân chủ |
+| hình thức chủ yếu là bạo lực | hình thước elửu yếu là bao lê x | hình thức chủ yếu là bạo lực |
+
+Nhận xét: context toàn bài khôi phục tốt hơn trên các đoạn đã đối chiếu, kể cả
+ghép câu qua trang và dòng dấu `+`. Không báo phần trăm accuracy/CER/WER vì
+chưa có bản chép chuẩn độc lập. Vẫn còn lỗi:
+
+- Ảnh 1 có “tháng 8 năm 1945”; output là “tháng năm 1945”, không tự thêm số 8.
+- Ảnh 2 có “ở cả nước”, “ít tốn máu”; output là “ở các nước”, “ít tổn máu”.
+- Bỏ từ “về” trước “mối quan hệ” so với ảnh 1, dù câu vẫn đọc thuận.
+
+Model trả 6 mục review, nhưng tự review không bao phủ mọi lỗi (ví dụ “ở các
+nước” không được đánh dấu). `NUMBERS_CHANGED` là bỏ token `20` được OCR tách
+riêng; `FORMULAS_CHANGED` là nhãn `$C2: $` thành `C2:`, không phải thay biểu
+thức toán thật ở mẫu này. Cảnh báo literal cần người đọc phân loại khi so ảnh.
+Markdown vẫn là draft cần review, không phải bản chép được xác nhận.
+
+Review correctness/readability/architecture/security/performance: dùng lại
+transport thay vì lặp HTTP; loader chia sẻ source đã validate/read một lần;
+không thay endpoint hoặc lộ key; context/response có giới hạn và không cắt ngầm;
+schema output tự do tách khỏi corrected schema cũ; toàn văn không bị diễn giải
+thành chỉ dẫn. Không mở rộng sang sửa bbox hoặc OCR/GPU trong lượt này.

@@ -302,7 +302,8 @@ dấu `+`; ảnh đầu vào sạch hơn vẫn cần kiểm thử OCR riêng.
 - [x] Validate metadata review và giữ guard số/công thức/schema/batch hiện có.
 - [x] Tests viết trước fix, mutation đảo điều kiện bằng chứng bị bắt; replay
   offline 40 đề xuất cũ giữ 24, chặn 16, gồm các sửa thoái lui đã nêu.
-- [ ] Chạy DeepSeek thật với prompt/candidate mới, xem ảnh để đánh giá accuracy.
+- [x] Chạy DeepSeek thật với prompt/candidate mới và so ảnh: nhận 31 edits,
+  chặn 10; vẫn chép lỗi SVTR và chặn sửa đúng, nên thử tiếp luồng S04 toàn bài.
 
 **Kiểm chứng:** 45 tests nguồn/alignment/evidence mới và liên quan đạt; toàn bộ
 nhóm correction/provider/export đạt. Full suite cuối: 1.262 tests +65 subtests
@@ -310,3 +311,25 @@ nhóm correction/provider/export đạt. Full suite cuối: 1.262 tests +65 subt
 timeout. Không đổi timeout hoặc bỏ test để báo suite xanh. Chi tiết trong
 validation report. Replay là dữ liệu kiểm bộ lọc, không phải inference mới.
 **Source:** `b4ad117`.
+
+## S04 — Khôi phục toàn bài bằng hai Markdown OCR thô
+
+**Mô tả:** Thêm chế độ riêng gửi toàn bộ hai bản OCR trong một request, cho
+phép sửa theo ngữ cảnh qua dòng/trang và nối/tách từ, không giới hạn candidate.
+
+- [x] Nguồn Hunyuan/SVTR lấy từ OCR JSON thô, theo inventory toàn đề; không lấy
+  Markdown đã correction làm nguồn. Bao gồm dòng bị guard cũ bỏ qua.
+- [x] Dùng lại HTTP client bounded JSON, không thêm retry hoặc endpoint.
+- [x] CLI xuất thư mục mới với nguồn, request, restoration/review và Markdown;
+  lỗi model/schema không xuất bản chép cuối, không ghi đè hoặc sửa input.
+- [x] Phát hiện khác chuỗi chữ số/math; cảnh báo để review, không nhận là bảo
+  đảm immutable spans. Root luôn review_required, output contract riêng.
+- [x] 19 tests mới, 68 focused tests đạt; mutation tham chiếu review bị bắt.
+- [x] Chạy API thật, đối chiếu 14 đoạn chọn từ ảnh và lưu report; khôi phục tốt
+  hơn trên mẫu này, vẫn có thiếu số/sai từ và bỏ từ cần review.
+- [x] Hướng dẫn CLI, giới hạn, artifacts và evidence cập nhật.
+
+**Kiểm chứng:** full suite 1.280 tests +65 subtests đạt, còn 2 lỗi timeout OCR
+recovery đã biết; không thay timeout/bỏ test. Source `1db8369`, chi tiết ở
+`docs/deepseek_document_validation.md`. Artifact thật:
+`outputs/bai-001-test-01/full-document-01/`.

@@ -1,4 +1,3 @@
-from pathlib import Path
 from fastapi.testclient import TestClient
 from src.web_api.app import create_app
 from src.exam_pipeline.pipeline import capture_local
@@ -96,19 +95,39 @@ def test_restore_approve_publish_map_download_and_old_snapshot_survive_restart(
             "questionId": "q2",
             "selectorKind": "whole_document",
         }
+        assert (
+            client.put(
+                map_url, json={**mapping, "questionId": "other-exam"}
+            ).status_code
+            == 422
+        )
+        assert (
+            client.put(map_url, json={**mapping, "contentHash": "0" * 64}).status_code
+            == 409
+        )
         mapped = client.put(map_url, json=mapping)
         assert mapped.status_code == 200, mapped.text
         assert mapped.json()["answerMap"]["questionId"] == "q2"
+        assert client.put(map_url, json=mapping).status_code == 409
+        mapping_saved = mapped.json()["answerMap"]
+        history_url = "/api/v1/documents/" + snapshot["id"]
+        assert client.get(history_url).json()["answerMaps"] == [mapping_saved]
         second = {**review, "revision": 1, "markdown": "Bản mới."}
         published = client.put(review_url, json=second).json()["snapshot"]
         assert published["id"] != snapshot["id"]
         assert (
             client.get("/api/v1/submissions/" + saved["id"]).json()["answerMap"] is None
         )
+        assert client.get(history_url).json()["answerMaps"] == [mapping_saved]
+        assert (
+            client.get("/api/v1/documents/" + published["id"]).json()["answerMaps"]
+            == []
+        )
         assert (
             client.get(snapshot["downloadUrl"]).content == review["markdown"].encode()
         )
     with TestClient(create_app(tmp_path)) as client:
+        assert client.get(history_url).json()["answerMaps"] == [mapping_saved]
         assert (
             client.get("/api/v1/documents/" + snapshot["id"]).json()["contentHash"]
             == snapshot["contentHash"]

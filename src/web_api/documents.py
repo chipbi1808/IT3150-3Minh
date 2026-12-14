@@ -23,7 +23,15 @@ def documents_router(store, jobs):
     @router.get("/api/v1/documents/{identity}")
     def document(identity: str):
         with store.transaction() as db:
-            return snapshot(db, identity)
+            value = snapshot(db, identity)
+            return {
+                **value,
+                "answerMaps": [
+                    mapping
+                    for mapping in store.list(db, "answer-map")
+                    if mapping["documentSnapshotId"] == identity
+                ],
+            }
 
     @router.put("/api/v1/ocr-runs/{identity}/document-review")
     def review(identity: str, body: ReviewInput):
@@ -147,6 +155,11 @@ def documents_router(store, jobs):
                 "examRevisionId": EXAM["revision"],
                 "selectorKind": "whole_document",
             }
+            sub["answerMap"].update(
+                revision=sub["revision"] + 1,
+                savedAt=datetime.now(timezone.utc).isoformat(),
+            )
+            store.save(db, "answer-map", sub["answerMap"])
             sub["revision"] += 1
             store.save(db, "submission", sub)
             return sub

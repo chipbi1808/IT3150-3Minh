@@ -8,7 +8,7 @@ from src.llm_correction.restoration import validate_restoration
 
 
 def render_markdown(document):
-    """Return UTF-8 bytes after rechecking immutable spans and inventory."""
+    """Validate the artifact's mode contract, then return literal Markdown bytes."""
     if isinstance(document, dict) and document.get('mode') == 'full_document':
         validate_restoration(document)
         return document['markdown'].encode('utf-8')

@@ -13,6 +13,7 @@ from src.llm_correction.capture import capture_exam_run
 from src.llm_correction.capture_progress import atomic_json, digest
 from src.llm_correction.client import DeepSeekClient
 from src.llm_correction.pipeline import run_correction
+from src.llm_correction.full_document import run_full_correction
 from .state import CorrectionRetryRequired, check_corrected, read_summary, run_lock, saved_capture, source_hashes
 
 MAX_IMAGE_BYTES = 15 * 1024 * 1024
@@ -90,13 +91,24 @@ def _finish(output, capture, report, *, client, model, retry_correction):
         if correction["status"] == "in_progress" and not retry_correction:
             raise CorrectionRetryRequired("Correction outcome unknown; use --retry-correction explicitly")
         owned = client is None
-        client = DeepSeekClient(model=model) if owned else client
+        whole = correction.get("mode", "spans") == "full-document"
+        client = DeepSeekClient(model=model, timeout=(10, 180 if whole else 90),
+                                max_tokens=8192 if whole else 4096) if owned else client
         try:
             correction.update(status="in_progress", sources=source_hashes(output),
                               model=getattr(client, "model", "injected-client"))
+            if whole:
+                attempt = 1
+                while output_path(output, f"correction-context/attempt-{attempt:04d}").exists():
+                    attempt += 1
+                correction["context_dir"] = f"correction-context/attempt-{attempt:04d}"
             report.update(status="correction_incomplete", exit_code=1)
             atomic_json(summary, report)  # Commit intent before the paid API boundary.
-            run_correction(capture["manifest_path"], corrected, client=client)
+            if whole:
+                run_full_correction(capture["manifest_path"], corrected, client=client,
+                                     context_dir=output_path(output, correction["context_dir"]))
+            else:
+                run_correction(capture["manifest_path"], corrected, client=client)
         finally:
             if owned:
                 client.close()
@@ -113,9 +125,10 @@ def _finish(output, capture, report, *, client, model, retry_correction):
         report.update(status="export_pending", exit_code=1)
         atomic_json(summary, report)
         export_document(corrected, markdown)
-    report.update(status=document["status"], exit_code=2 if document["warnings"] else 0,
+    codes = document["warnings"] if document.get("mode") == "full_document" else [w["code"] for w in document["warnings"]]
+    report.update(status=document["status"], exit_code=2 if document["status"] == "review_required" else 0,
                   markdown_sha256=digest(content),
-                  warning_codes=sorted({w["code"] for w in document["warnings"]}))
+                  warning_codes=sorted(set(codes)))
     report["artifacts"].update(manifest=str(capture["manifest_path"]),
                                corrected=str(corrected), markdown=str(markdown))
     atomic_json(summary, report)
@@ -124,7 +137,7 @@ def _finish(output, capture, report, *, client, model, retry_correction):
 
 def run_exam(paths, *, document_id, output_dir, ocr_url, api_key, session=None,
              client=None, model=None, read_timeout=600, wait_timeout=600,
-             resume=False, retry_failed=False, retry_correction=False):
+             resume=False, retry_failed=False, retry_correction=False, correction_mode=None):
     """Capture, correct and export, reusing only validated stages on explicit resume.
 
     A supplied OCR session/correction client remains caller-owned. Completed
@@ -132,6 +145,8 @@ def run_exam(paths, *, document_id, output_dir, ocr_url, api_key, session=None,
     """
     if (retry_failed or retry_correction) and not resume:
         raise ValueError("Retry flags require --resume")
+    if correction_mode not in (None, "full-document", "spans"):
+        raise ValueError("Invalid correction mode")
     images = local_images(paths)
     output = Path(output_dir).absolute()
     with run_lock(output):
@@ -139,6 +154,8 @@ def run_exam(paths, *, document_id, output_dir, ocr_url, api_key, session=None,
             raise FileExistsError("Choose a new output directory or explicit --resume")
         capture = saved_capture(output, images, document_id) if resume else None
         report = read_summary(output, read_json(output_path(output, "exam-progress.json"))) if resume else None
+        if report is not None and correction_mode is not None and correction_mode != report["correction"].get("mode", "spans"):
+            raise ValueError("Cannot change correction mode on an existing run; choose a new output")
         if capture is None and report is not None and report["correction"]["status"] != "not_started":
             raise ValueError("An attempted correction cannot have an incomplete OCR inventory")
         if capture is None:
@@ -156,7 +173,8 @@ def run_exam(paths, *, document_id, output_dir, ocr_url, api_key, session=None,
                 "status": capture["status"], "exit_code": 1,
                 "images": capture["images"], "counts": capture["counts"],
                 "model_fingerprint": progress["model_fingerprint"], "warning_codes": [],
-                "correction": {"status": "not_started", "sources": {}, "corrected_sha256": None},
+                "correction": {"status": "not_started", "mode": correction_mode or "full-document",
+                               "sources": {}, "corrected_sha256": None},
                 "markdown_sha256": None,
                 "artifacts": {"progress": str(capture["progress_path"]), "ocr": str(output / "ocr")}}
         report.update(images=capture["images"], counts=capture["counts"],

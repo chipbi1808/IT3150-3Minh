@@ -57,3 +57,33 @@ def test_full_document_renderer_validates_its_separate_contract(tmp_path, change
     elif change == 'review': doc['review'] = [{'page': 5, 'text': 'x', 'reason': 'unknown'}]
     elif change == 'extra': doc['extra'] = True
     with pytest.raises(ValueError): render_markdown(doc)
+
+
+@pytest.mark.parametrize('flag', ['--max-batch-chars', '--max-batch-lines'])
+def test_batch_options_require_explicit_spans_mode_before_any_provider_call(tmp_path, monkeypatch, flag):
+    import src.llm_correction.__main__ as cli
+    path = make_exam(tmp_path, ('Nội dung.',))
+    def forbidden(**kwargs): pytest.fail('Invalid mode options must fail before making a client')
+    monkeypatch.setattr(cli, 'DeepSeekClient', forbidden)
+    assert cli.main(['--input',str(path),'--output',str(tmp_path/'corrected.json'),flag,'1']) == 1
+
+
+def test_full_export_remains_offline_in_a_fresh_interpreter(tmp_path):
+    import subprocess,sys
+    from src.llm_correction.full_document import run_full_correction
+    path=make_exam(tmp_path,('Nội dung.',))
+    run_full_correction(path,tmp_path/'corrected.json',client=DocumentClient({'markdown':'Nội dung.','review':[]}))
+    script='''
+import sys
+class BlockHTTP:
+    def find_spec(self, fullname, *args):
+        if fullname.split('.')[0] in {'requests','torch','paddle','cv2'}:
+            raise RuntimeError('unexpected HTTP/model dependency')
+sys.meta_path.insert(0,BlockHTTP())
+from src.document_export.__main__ import main
+raise SystemExit(main(sys.argv[1:]))
+'''
+    result=subprocess.run([sys.executable,'-c',script,'--input',str(tmp_path/'corrected.json'),
+                           '--output',str(tmp_path/'document.md')],capture_output=True,text=True)
+    assert result.returncode==2,result.stderr
+    assert (tmp_path/'document.md').read_text()=='Nội dung.'

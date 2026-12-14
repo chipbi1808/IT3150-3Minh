@@ -83,6 +83,7 @@ def test_partial_capture_keeps_success_and_has_no_complete_manifest(tmp_path):
 def run_at(tmp_path, *, session=None, client=None, **kwargs):
     from src.exam_pipeline.pipeline import run_exam
     paths = images_at(tmp_path / "images")
+    kwargs.setdefault("correction_mode", "spans")  # These tests retain legacy guard/fallback coverage.
     return run_exam(paths, document_id="exam", output_dir=tmp_path / "run",
                     ocr_url="https://example.test/ocr", api_key="test", session=session,
                     client=client, **kwargs)
@@ -146,7 +147,7 @@ def test_cli_uses_only_cwd_dotenv_without_leaking_keys(tmp_path, monkeypatch, ca
         assert kwargs["timeout"] == (10, 600)
         return ocr_response("Trang đầu.")
     monkeypatch.setattr(requests.Session, "post", post)
-    assert main(["--images", *map(str, paths), "--document-id", "exam",
+    assert main(["--correction-mode", "spans", "--images", *map(str, paths), "--document-id", "exam",
                  "--output-dir", str(tmp_path / "run")]) == 2
     captured = capsys.readouterr()
     assert "local-${LITERAL}" not in captured.out + captured.err
@@ -403,7 +404,7 @@ def test_cli_http_capture_partial_then_resume_end_to_end(tmp_path, monkeypatch, 
     monkeypatch.setenv("HUNYUAN_OCR_API_URL", f"http://127.0.0.1:{server.server_port}/ocr")
     monkeypatch.setenv("HUNYUAN_OCR_API_TOKEN", "test-local")
     monkeypatch.setenv("DEEPSEEK_API_KEY", "test-provider")
-    args = ["--images", *map(str, paths), "--document-id", "exam", "--output-dir", str(tmp_path / "run")]
+    args = ["--correction-mode", "spans", "--images", *map(str, paths), "--document-id", "exam", "--output-dir", str(tmp_path / "run")]
     try:
         assert main(args) == 1
         assert not provider_calls and seen == ["1.png", "2.png", "3.png"]

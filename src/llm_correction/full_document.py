@@ -3,17 +3,16 @@
 import argparse
 import json
 from pathlib import Path
-import re
 import sys
 
 from dotenv import load_dotenv
 
-from src.contracts.io import ensure_json_value, fingerprint, write_bytes_exclusive, write_json_exclusive
-from src.line_classification.rules import _tokens, classify_content
+from src.contracts.io import fingerprint, write_bytes_exclusive, write_json_exclusive
 from .client import CorrectionError, DeepSeekClient
 
 from .inputs import load_exam_with_raw_pages
 from .prompts import full_document_messages
+from .restoration import validate_response, restoration_checks, validate_restoration
 
 
 def build_sources(manifest_path):
@@ -36,30 +35,12 @@ def build_sources(manifest_path):
             'hunyuan_markdown': '\n'.join(hunyuan), 'svtr_markdown': '\n'.join(svtr)}, '\n'.join(original)
 
 
-def _validate_result(value, page_indices):
-    ensure_json_value(value)
-    if (not isinstance(value, dict) or set(value) != {'markdown', 'review'}
-            or not isinstance(value['markdown'], str) or not value['markdown'].strip()
-            or not isinstance(value['review'], list)):
-        raise ValueError('Invalid restoration response')
-    for item in value['review']:
-        if (not isinstance(item, dict) or set(item) != {'page', 'text', 'reason'}
-                or type(item['page']) is not int or item['page'] not in page_indices
-                or any(not isinstance(item[key], str) or not item[key].strip() for key in ('text', 'reason'))):
-            raise ValueError('Invalid restoration review')
-
-
-def _formulas(text):
-    delimiters = list(_tokens(text))
-    return [text[start:end + len(closer)]
-            for (start, _), (end, closer) in zip(delimiters[::2], delimiters[1::2])]
-
-
-def run_full_document(manifest_path, output_dir, *, client=None, max_input_chars=120000):
-    """Claim a new directory before one API call; preserve request and review."""
-    output = Path(output_dir)
-    if output.exists() or output.is_symlink():
-        raise FileExistsError('Full-document output directory already exists')
+def run_full_correction(manifest_path, output_path, *, client=None, max_input_chars=120000, context_dir=None):
+    """Publish one JSON after claiming a new context directory before the API."""
+    target = Path(output_path)
+    output = Path(context_dir) if context_dir is not None else target.with_name(target.stem + '-context')
+    if target.exists() or target.is_symlink() or output.exists() or output.is_symlink():
+        raise FileExistsError('Correction output or context directory already exists')
     if type(max_input_chars) is not int or not 1 <= max_input_chars <= 2000000:
         raise ValueError('Invalid input character limit')
     context, original = build_sources(manifest_path)
@@ -75,25 +56,31 @@ def run_full_document(manifest_path, output_dir, *, client=None, max_input_chars
         write_json_exclusive(output/'request.json', request)
         value = client.complete_json(request['messages'])
         try:
-            _validate_result(value, context['page_indices'])
+            validate_response(value, context['page_indices'])
         except ValueError:
             raise CorrectionError('INVALID_RESPONSE') from None
         markdown = value['markdown']
-        checks = {'number_sequence_preserved': re.findall(r'\d+', original) == re.findall(r'\d+', markdown),
-                  'formula_spans_preserved': _formulas(original) == _formulas(markdown)}
-        warnings = [code for field, code in [('number_sequence_preserved', 'NUMBERS_CHANGED'),
-                                             ('formula_spans_preserved', 'FORMULAS_CHANGED')] if not checks[field]]
-        if classify_content(markdown)['classification']['delimiter_status'] == 'invalid':
-            warnings.append('MALFORMED_MATH_OUTPUT')
+        checks, warnings = restoration_checks(original, markdown)
         result = {'schema_version': 1, 'mode': 'full_document', 'document_id': context['document_id'],
                   'model': client.model, 'request_sha256': fingerprint(request),
-                  'status': 'review_required', 'checks': checks, 'warnings': warnings, **value}
-        write_json_exclusive(output/'restoration.json', result)
-        write_bytes_exclusive(output/'document.md', markdown.encode())
+                  'status': 'review_required', 'page_indices': context['page_indices'],
+                  'checks': checks, 'warnings': warnings, **value}
+        validate_restoration(result)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        write_json_exclusive(target, result)
         return result
     finally:
         if owned:
             client.close()
+
+
+def run_full_document(manifest_path, output_dir, *, client=None, max_input_chars=120000):
+    """Standalone artifact bundle, sharing the standard file correction path."""
+    output = Path(output_dir)
+    result = run_full_correction(manifest_path, output/'restoration.json', client=client,
+                                 max_input_chars=max_input_chars, context_dir=output)
+    write_bytes_exclusive(output/'document.md', result['markdown'].encode())
+    return result
 
 
 def main(argv=None):

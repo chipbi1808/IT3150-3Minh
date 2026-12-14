@@ -137,7 +137,7 @@ def test_verified_source_and_empty_line_have_success_exit_zero(tmp_path, monkeyp
     monkeypatch.setattr(requests.Session, "post", forbidden)
     monkeypatch.setenv("DEEPSEEK_API_KEY", "offline-test")
     output = tmp_path / "corrected.json"
-    assert correction_main(["--input", str(manifest), "--output", str(output)]) == 0
+    assert correction_main(["--mode", "spans", "--input", str(manifest), "--output", str(output)]) == 0
     assert json.loads(capsys.readouterr().out)["status"] == "ok"
     target = tmp_path / "document.md"
     assert export_main(["--input", str(output), "--output", str(target)]) == 0

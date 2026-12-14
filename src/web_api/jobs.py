@@ -50,6 +50,12 @@ class Jobs:
             raise WebError('JOB_BUSY',409)
 
     def sources(self,run):
+        try:
+            return self._sources(run)
+        except (ValueError,OSError):
+            raise WebError('SOURCE_INVALID',409) from None
+
+    def _sources(self,run):
         root=self.store.path(f"runs/{run['id']}/capture")
         progress=validate_progress(json.loads((root/'exam-progress.json').read_bytes()))
         if progress['status']!='complete':

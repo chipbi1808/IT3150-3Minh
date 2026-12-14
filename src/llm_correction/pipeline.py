@@ -1,12 +1,15 @@
 """Correct an explicitly ordered exam, retaining originals on every batch error."""
 
 import json
+from copy import deepcopy
 from pathlib import Path
 
 from src.contracts.io import write_json_exclusive
 from .client import CorrectionError, DeepSeekClient
 from .inputs import load_exam_with_sources, validate_corrected_document
-from .protection import apply_edits, protect_page
+from .protection import apply_edits, protect_page, validate_edits
+from .alignment import align_candidates
+from .evidence import filter_supported_edits, REJECTION_CODE
 
 
 def _payload_size(records):
@@ -34,6 +37,7 @@ def _correct(document, sources, client, max_chars, max_lines):
         for span in protected.spans.values():
             spans_by_line[span.line_id].append({"span_id": span.span_id, "text": span.word})
         records = []
+        supported_words = {}
         for line in page["lines"]:
             spans = spans_by_line[line["line_id"]]
             if not spans:
@@ -43,6 +47,7 @@ def _correct(document, sources, client, max_chars, max_lines):
                 evidence = sources.get((page["page_index"], line["line_id"]))
                 if evidence is not None:
                     record["ocr_sources"] = evidence
+                supported_words.update(align_candidates(record, protected))
                 records.append(record)
         for batch in _batches(records, max_chars, max_lines):
             code = None
@@ -52,9 +57,17 @@ def _correct(document, sources, client, max_chars, max_lines):
                 code, status = "AUTH_ABORTED", "fallback"
             else:
                 try:
-                    edits = client.correct(batch)
                     allowed = {s["span_id"] for record in batch for s in record["spans"]}
-                    contents = apply_edits(protected, edits, allowed_ids=allowed)
+                    edits = client.correct(deepcopy(batch))
+                    validate_edits(edits, allowed)
+                    accepted, rejected = filter_supported_edits(edits, supported_words, protected,
+                                                                page["page_index"])
+                    contents = apply_edits(protected, accepted, allowed_ids=allowed)
+                    if rejected:
+                        document.setdefault("rejected_edits", []).extend(rejected)
+                        for line_id in sorted({edit["line_id"] for edit in rejected}):
+                            document["warnings"].append({"code": REJECTION_CODE,
+                                "page_index": page["page_index"], "line_id": line_id})
                 except CorrectionError as error:
                     code, status = error.code, "fallback"
                     auth_failed = error.fatal

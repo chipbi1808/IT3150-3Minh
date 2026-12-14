@@ -11,6 +11,7 @@ from src.document_construct.assembly import page_inventory, positive_int, valid_
 from src.document_construct.validation import validate_document
 from .protection import validate_changes
 from .sources import correction_sources
+from .evidence import validate_rejections
 
 
 @lru_cache(maxsize=2)
@@ -141,3 +142,4 @@ def validate_corrected_document(document):
     expected = "review_required" if document["warnings"] else "ok"
     if document["status"] != expected:
         raise ValueError("Correction status/warnings mismatch")
+    validate_rejections(document)

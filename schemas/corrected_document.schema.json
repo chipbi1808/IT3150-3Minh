@@ -9,9 +9,23 @@
     "document_id": {"$ref": "#/$defs/id"},
     "status": {"enum": ["ok", "review_required"]},
     "pages": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/page"}},
-    "warnings": {"type": "array", "items": {"$ref": "#/$defs/warning"}}
+    "warnings": {"type": "array", "items": {"$ref": "#/$defs/warning"}},
+    "rejected_edits": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/rejected_edit"}}
   },
   "$defs": {
+    "rejected_edit": {
+      "type": "object",
+      "required": ["page_index", "line_id", "span_id", "original", "replacement", "reason"],
+      "additionalProperties": false,
+      "properties": {
+        "page_index": {"$ref": "#/$defs/order"},
+        "line_id": {"$ref": "#/$defs/id"},
+        "span_id": {"$ref": "#/$defs/id"},
+        "original": {"type": "string", "minLength": 1},
+        "replacement": {"type": "string", "minLength": 1},
+        "reason": {"const": "UNSUPPORTED_OCR_EDIT"}
+      }
+    },
     "id": {"type": "string", "minLength": 1, "pattern": "\\S"},
     "order": {"type": "integer", "minimum": 1},
     "entry": {

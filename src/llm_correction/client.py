@@ -50,9 +50,21 @@ class DeepSeekClient:
             self._session.close()
 
     def correct(self, records):
+        result = self.complete_json(messages(records))
+        try:
+            if set(result) != {"edits"}:
+                raise ValueError("Invalid edit object")
+            allowed = {s["span_id"] for record in records for s in record["spans"]}
+            validate_edits(result["edits"], allowed)
+            return result["edits"]
+        except ValueError:
+            raise CorrectionError("INVALID_RESPONSE") from None
+
+    def complete_json(self, chat_messages):
+        """Return one complete JSON object; callers validate their own contract."""
         # Official contract: https://api-docs.deepseek.com/guides/json_mode/
         # https://api-docs.deepseek.com/api/create-chat-completion/
-        request = {"model": self.model, "messages": messages(records),
+        request = {"model": self.model, "messages": chat_messages,
                    "response_format": {"type": "json_object"}, "stream": False,
                    "thinking": {"type": "disabled"}, "temperature": 0,
                    "max_tokens": self.max_tokens}
@@ -82,11 +94,9 @@ class DeepSeekClient:
             if not isinstance(content, str) or not content.strip():
                 raise ValueError("Empty response")
             result = loads_json(content)
-            if not isinstance(result, dict) or set(result) != {"edits"}:
-                raise ValueError("Invalid edit object")
-            allowed = {s["span_id"] for record in records for s in record["spans"]}
-            validate_edits(result["edits"], allowed)
-            return result["edits"]
+            if not isinstance(result, dict):
+                raise ValueError("Expected JSON object")
+            return result
         except requests.RequestException:
             raise CorrectionError("NETWORK_ERROR") from None
         except (ValueError, UnicodeError):

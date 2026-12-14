@@ -1,5 +1,9 @@
 # Sửa chính tả và ghép đề thi nhiều ảnh
 
+Để gửi thẳng ảnh local tới API Colab rồi chạy cả correction/export bằng một
+lệnh, dùng [runner `src.exam_pipeline`](exam_pipeline.md). Các bước dưới đây
+vẫn dùng được khi đã có manifest/JSON từ capture hoặc notebook.
+
 Luồng sử dụng: **JSON từ notebook → manifest thứ tự trang → corrected.json →
 một document.md cho toàn đề**. Hai module chạy local, dùng requirements Python
 hiện có; không cần GPU hoặc ảnh/crop còn tồn tại. Server OCR vẫn nhận một ảnh

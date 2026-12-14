@@ -1,6 +1,30 @@
 # OCR Pipeline — HunyuanOCR Base + SVTR, Colab demo
 
+## Một lệnh từ ảnh local đến document.md
+
+Sau khi notebook Run all báo **API READY**, cập nhật URL `/ocr` và OCR token
+trong `.env` local; `DEEPSEEK_API_KEY` cũng đọc tự động từ `.env`. Chạy theo thứ tự trang:
+
+```bash
+.venv/bin/python -m src.exam_pipeline \
+  --images data/bai-001/1.png data/bai-001/2.png data/bai-001/3.png \
+  --document-id bai-001 --output-dir outputs/bai-001-final
+```
+
+Kết quả là `outputs/bai-001-final/document.md`, kèm OCR JSON, corrected JSON và
+progress để resume. Exit 2 là file đã xuất nhưng cần review. Thêm `--resume`
+để tiếp tục run; `--retry-failed` và `--retry-correction` là lựa chọn tường minh.
+[Hướng dẫn đầy đủ](docs/exam_pipeline.md). Runner đã kiểm local; Colab/DeepSeek
+thật được hoãn theo yêu cầu người dùng, chưa coi end-to-end là verified.
+
 Unified OCR runner có CLI và FastAPI. HunyuanOCR Base nhận dạng/layout/reading order; SVTR nhận diện đối chứng toàn bộ crop dòng text/mixed, gồm dòng có chữ cái ngoài công thức. Dòng formula không chạy SVTR; số và dấu câu ngoài công thức chưa đủ để chọn dòng. Construct giữ cả hai prediction, dùng Hunyuan làm nội dung provisional và giữ nguyên LaTeX. Lỗi SVTR riêng region có text null/diagnostic, không làm mất tài liệu. Branch `feature/llm-correction-local` bổ sung bước sửa chính tả DeepSeek và ghép Markdown chạy local sau khi lấy JSON; RAG, grading và frontend chưa triển khai.
+
+Để **Run all trên Colab rồi gửi ảnh từ chương trình local qua API/tunnel**, dùng
+[`ocr_colab_svtr_gpu_run_all.ipynb`](notebooks/ocr_colab_svtr_gpu_run_all.ipynb).
+Thêm `OCR_API_KEY` và `NGROK_AUTHTOKEN` vào Colab Secrets, dùng weights Drive như
+notebook GPU hiện tại, chờ **API READY**, rồi cập nhật URL `/ocr` trong `.env` local.
+Notebook giữ nguyên installers/dependencies, tự chạy smoke và mở HTTPS tunnel;
+server tiếp tục chạy sau cell cuối. [Cách dùng](docs/ocr_colab_deployment.md#run-all-và-gửi-ảnh-từ-local-qua-api).
 
 ## Sửa chính tả DeepSeek và ghép đề nhiều ảnh
 

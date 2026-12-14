@@ -45,6 +45,15 @@ class Jobs:
                     self.reconcile(run)
                     run["revision"] += 1
                     self.store.save(db, "run", run)
+                    sub = self.store.get(db, run["submissionId"], "submission")
+                    if sub["currentRunId"] == run["id"]:
+                        sub["status"] = (
+                            "OCR_NEEDS_REVIEW"
+                            if run["captureStatus"] == "complete"
+                            else "OCR_PARTIAL"
+                        )
+                        sub["revision"] += 1
+                        self.store.save(db, "submission", sub)
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="web-ocr")
 
     def reconcile(self, run):
@@ -181,7 +190,8 @@ class Jobs:
                                 "confidence": svtr.get("confidence"),
                                 "svtrStatus": svtr.get("status", "unavailable"),
                                 "classification": line.get("label")
-                                or line.get("classification"),
+                                if isinstance(line.get("label"), str)
+                                else None,
                                 "verification": line.get("construct", {}).get(
                                     "verification_status", "unverified"
                                 ),

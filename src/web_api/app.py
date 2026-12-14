@@ -2,6 +2,8 @@
 
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from io import BytesIO
+from PIL import Image
 import json
 import os
 from pathlib import Path
@@ -11,9 +13,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response, FileResponse
 from pydantic import ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from src.ocr_server.uploads import UploadError, validate_image
-from src.exam_pipeline.pipeline import local_images
 from .documents import documents_router
 from .jobs import Jobs
 from .dto import EXAM, SubmissionInput
@@ -33,6 +35,11 @@ def error(code, status):
             }
         },
         status_code=status,
+        headers={
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "X-Frame-Options": "DENY",
+        },
     )
 
 
@@ -116,9 +123,23 @@ def create_app(root=None, *, capture=None, restore=None, frontend_dist=None):
         )
         return response
 
+    @app.exception_handler(Exception)
+    async def unexpected_error(request, exc):
+        return error("INTERNAL_ERROR", 500)
+
     @app.exception_handler(WebError)
     async def web_error(request, exc):
         return error(exc.code, exc.status)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request, exc):
+        return error(
+            "NOT_FOUND" if exc.status_code == 404 else "HTTP_ERROR", exc.status_code
+        )
+
+    @app.exception_handler(OSError)
+    async def artifact_error(request, exc):
+        return error("ARTIFACT_UNAVAILABLE", 409)
 
     @app.exception_handler(RequestValidationError)
     async def input_error(request, exc):
@@ -176,6 +197,11 @@ def create_app(root=None, *, capture=None, restore=None, frontend_dist=None):
                     image.content_type,
                     {"max_bytes": MAX_IMAGE, "max_pixels": 20_000_000},
                 )
+                try:
+                    with Image.open(BytesIO(data)) as decoded:
+                        decoded.load()
+                except (OSError, ValueError):
+                    raise WebError("INVALID_IMAGE", 400) from None
                 payloads.append((image.filename or "image", image.content_type, data))
             signature = fingerprint(
                 {
@@ -198,11 +224,6 @@ def create_app(root=None, *, capture=None, restore=None, frontend_dist=None):
                         / f"page-{index:04d}.{'png' if mime == 'image/png' else 'jpg'}"
                     )
                     path.write_bytes(data)
-                    # Reuse the local runner's full decode validation (JPEG verify alone is insufficient).
-                    try:
-                        local_images([path])
-                    except (ValueError, OSError):
-                        raise WebError("INVALID_IMAGE", 400) from None
                     pages.append(
                         {
                             "id": page_id,

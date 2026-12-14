@@ -73,3 +73,23 @@ def test_upload_rejects_invalid_images_and_cross_origin_mutation(tmp_path):
         )
         assert response.status_code == 403
         assert client.get("/api/v1/health").headers["cache-control"] == "no-store"
+
+
+def test_late_truncated_jpeg_is_rejected_before_any_original_is_saved(tmp_path):
+    output = BytesIO()
+    Image.new("RGB", (80, 120), "white").save(output, format="JPEG")
+    truncated = output.getvalue()[:-5]
+    with TestClient(create_app(tmp_path)) as client:
+        response = client.post(
+            "/api/v1/submissions",
+            headers={"Idempotency-Key": "truncated"},
+            data={
+                "metadata": '{"examId":"exam-demo","studentId":"1","studentName":"A"}'
+            },
+            files=[
+                ("images", ("good.png", png(), "image/png")),
+                ("images", ("bad.jpg", truncated, "image/jpeg")),
+            ],
+        )
+        assert response.status_code == 400, response.text
+        assert list(tmp_path.glob("submissions/*/originals/*")) == []

@@ -1,4 +1,3 @@
-import json
 from fastapi.testclient import TestClient
 from src.web_api.app import create_app
 from tests.test_web_documents import services, run_ocr
@@ -14,11 +13,20 @@ def test_restart_adopts_complete_capture_before_web_job_commit(tmp_path, monkeyp
             saved = app.state.store.get(db, run["id"], "run")
             saved.update(captureStatus="pending", sourceFingerprint=None)
             saved["job"]["status"] = "running"
+            sub = app.state.store.get(db, saved["submissionId"], "submission")
+            sub["status"] = "OCR_PROCESSING"
+            app.state.store.save(db, "submission", sub)
             app.state.store.save(db, "run", saved)
     with TestClient(create_app(tmp_path, restore=restore)) as client:
         recovered = client.get("/api/v1/ocr-runs/" + run["id"]).json()
         assert recovered["job"]["status"] == "complete"
         assert recovered["sourceFingerprint"]
+        assert (
+            client.get("/api/v1/submissions/" + recovered["submissionId"]).json()[
+                "status"
+            ]
+            == "OCR_NEEDS_REVIEW"
+        )
         assert (
             client.post(
                 f"/api/v1/ocr-runs/{run['id']}/restorations",

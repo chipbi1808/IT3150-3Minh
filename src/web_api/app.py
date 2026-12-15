@@ -7,6 +7,8 @@ from PIL import Image
 import json
 import os
 from pathlib import Path
+import re
+import shutil
 
 from fastapi import FastAPI, File, Form, Header, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
@@ -17,8 +19,10 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from src.ocr_server.uploads import UploadError, validate_image
 from .documents import documents_router
+from .exams import ensure_seed_exam, exams_router, read_exam
 from .jobs import Jobs
-from .dto import EXAM, SubmissionInput
+from .dto import SubmissionInput
+from .pdf_render import MAX_PDF_BYTES, render_pdf
 from .store import Store, WebError, digest, fingerprint, uid
 
 MAX_BODY = 64 * 1024 * 1024
@@ -93,6 +97,7 @@ class BoundaryMiddleware:
 
 def create_app(root=None, *, capture=None, restore=None, frontend_dist=None):
     store = Store(root or os.environ.get("WEB_DATA_DIR", "runtime-web"))
+    ensure_seed_exam(store)
 
     jobs = Jobs(store, capture, restore)
 
@@ -104,7 +109,7 @@ def create_app(root=None, *, capture=None, restore=None, frontend_dist=None):
         finally:
             jobs.close()
 
-    app = FastAPI(title="OCR Web Demo", version="1.0.0", lifespan=lifespan)
+    app = FastAPI(title="OCR Web Demo", version="1.1.0", lifespan=lifespan)
     app.state.store = store
     app.add_middleware(BoundaryMiddleware)
     app.add_middleware(
@@ -156,11 +161,9 @@ def create_app(root=None, *, capture=None, restore=None, frontend_dist=None):
             "correctionConfigured": bool(os.environ.get("DEEPSEEK_API_KEY")),
         }
 
-    @app.get("/api/v1/exams/{exam_id}")
     def exam(exam_id: str):
-        if exam_id != EXAM["id"]:
-            raise WebError("NOT_FOUND", 404)
-        return EXAM
+        with store.transaction() as db:
+            return read_exam(store, db, exam_id)
 
     @app.get("/api/v1/exams/{exam_id}/submissions")
     def submissions(
@@ -170,7 +173,11 @@ def create_app(root=None, *, capture=None, restore=None, frontend_dist=None):
     ):
         exam(exam_id)
         with store.transaction() as db:
-            rows = store.list(db, "submission")
+            rows = [
+                row
+                for row in store.list(db, "submission")
+                if row["examId"] == exam_id
+            ]
         return {
             "data": rows[(page - 1) * pageSize : page * pageSize],
             "pagination": {"page": page, "pageSize": pageSize, "totalItems": len(rows)},
@@ -213,6 +220,13 @@ def create_app(root=None, *, capture=None, restore=None, frontend_dist=None):
                 previous = store.replay(db, "upload", idempotency_key, signature)
                 if previous:
                     return store.get(db, previous, "submission")
+                if any(
+                    row["examId"] == value.examId
+                    and row["studentId"] == value.studentId
+                    and row.get("active", True)
+                    for row in store.list(db, "submission")
+                ):
+                    raise WebError("DUPLICATE_STUDENT_SUBMISSION", 409)
                 identity = uid()
                 directory = store.path(f"submissions/{identity}/originals")
                 directory.mkdir(parents=True)
@@ -243,6 +257,7 @@ def create_app(root=None, *, capture=None, restore=None, frontend_dist=None):
                     "currentRunId": None,
                     "currentDocumentSnapshotId": None,
                     "answerMap": None,
+                    "active": True,
                     "createdAt": datetime.now(timezone.utc).isoformat(),
                 }
                 store.save(db, "submission", submission)
@@ -255,6 +270,104 @@ def create_app(root=None, *, capture=None, restore=None, frontend_dist=None):
         finally:
             for image in images:
                 await image.close()
+
+    @app.post("/api/v1/exams/{exam_id}/pdf-submissions", status_code=201)
+    def upload_pdf(
+        exam_id: str,
+        file: UploadFile = File(...),
+        studentId: str = Form(""),
+        studentName: str = Form(""),
+        idempotency_key: str = Header("", alias="Idempotency-Key"),
+    ):
+        exam(exam_id)
+        filename = Path(file.filename or "").name
+        if Path(filename).suffix.lower() != ".pdf":
+            raise WebError("INVALID_PDF", 415)
+        raw = file.file.read(MAX_PDF_BYTES + 1)
+        if len(raw) > MAX_PDF_BYTES:
+            raise WebError("PDF_TOO_LARGE", 413)
+        identifier = studentId.strip() or Path(filename).stem.strip()
+        name = studentName.strip()
+        if (
+            not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}", identifier)
+            or len(name) > 160
+        ):
+            raise WebError("INVALID_STUDENT_METADATA", 422)
+        if file.content_type not in ("application/pdf", "application/octet-stream"):
+            raise WebError("INVALID_PDF", 415)
+        signature = fingerprint(
+            {
+                "examId": exam_id,
+                "studentId": identifier,
+                "studentName": name,
+                "filename": filename,
+                "pdfSha256": digest(raw),
+            }
+        )
+        with store.transaction() as db:
+            previous = store.replay(db, "upload", idempotency_key, signature)
+            if previous:
+                return store.get(db, previous, "submission")
+        rendered = render_pdf(raw)
+        with store.transaction() as db:
+            previous = store.replay(db, "upload", idempotency_key, signature)
+            if previous:
+                return store.get(db, previous, "submission")
+            if any(
+                row["examId"] == exam_id
+                and row["studentId"] == identifier
+                and row.get("active", True)
+                for row in store.list(db, "submission")
+            ):
+                raise WebError("DUPLICATE_STUDENT_SUBMISSION", 409)
+            identity = uid()
+            base = store.path(f"submissions/{identity}")
+            directory = base / "originals"
+            directory.mkdir(parents=True)
+            try:
+                pdf_path = directory / "source.pdf"
+                pdf_path.write_bytes(raw)
+                pages = []
+                for index, data in enumerate(rendered, 1):
+                    page_id = uid()
+                    path = directory / f"page-{index:04d}.jpg"
+                    path.write_bytes(data)
+                    pages.append(
+                        {
+                            "id": page_id,
+                            "pageNumber": index,
+                            "originalName": filename,
+                            "sha256": digest(data),
+                            "path": str(path.relative_to(store.root)),
+                            "imageUrl": f"/api/v1/submissions/{identity}/pages/{page_id}/image",
+                        }
+                    )
+                submission = {
+                    "id": identity,
+                    "examId": exam_id,
+                    "studentId": identifier,
+                    "studentName": name or identifier,
+                    "status": "UPLOADED",
+                    "revision": 1,
+                    "pages": pages,
+                    "currentRunId": None,
+                    "currentDocumentSnapshotId": None,
+                    "answerMap": None,
+                    "active": True,
+                    "originalPdf": {
+                        "filename": filename,
+                        "sha256": digest(raw),
+                        "path": str(pdf_path.relative_to(store.root)),
+                        "downloadUrl": f"/api/v1/submissions/{identity}/original-pdf",
+                    },
+                    "createdAt": datetime.now(timezone.utc).isoformat(),
+                }
+                store.save(db, "submission", submission)
+                store.claim(db, "upload", idempotency_key, signature, identity)
+                return submission
+            except BaseException:
+                shutil.rmtree(base, ignore_errors=True)
+                raise
 
     @app.get("/api/v1/submissions/{submission_id}")
     def submission(submission_id: str):
@@ -276,6 +389,19 @@ def create_app(root=None, *, capture=None, restore=None, frontend_dist=None):
             media_type="image/png" if page["path"].endswith(".png") else "image/jpeg",
         )
 
+    @app.get("/api/v1/submissions/{submission_id}/original-pdf")
+    def original_pdf(submission_id: str):
+        with store.transaction() as db:
+            sub = store.get(db, submission_id, "submission")
+            original = sub.get("originalPdf")
+            if not original:
+                raise WebError("NOT_FOUND", 404)
+            path = store.path(original["path"])
+            if digest(path.read_bytes()) != original["sha256"]:
+                raise WebError("PDF_HASH_MISMATCH", 409)
+        return FileResponse(path, media_type="application/pdf", filename=original["filename"])
+
+    app.include_router(exams_router(store))
     app.include_router(jobs.router())
     app.include_router(documents_router(store, jobs))
     if frontend_dist is not None:

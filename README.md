@@ -2,10 +2,10 @@
 
 ## Chạy demo web từ bản clone
 
-Lấy backend ở branch `feature/frontend-ocr-api` và giao diện ở branch
-`feature/frontend-ocr-ui`. [Hướng dẫn cài từ đầu](docs/frontend_ocr_runbook.md#cài-từ-bản-clone-mới)
-gồm clone hai checkout, cài Python/Node/Poppler, chuẩn bị weights và Secrets
-Colab, cấu hình `.env` rồi chạy `scripts/run_web_demo.sh`.
+Clone branch `feature/frontend-ocr-api`: backend ở gốc, giao diện trong
+`frontend/` và notebook Colab trong `notebooks/`. [Hướng dẫn cài từ đầu](docs/frontend_ocr_runbook.md#cài-từ-bản-clone-mới)
+gồm cài Python/Node/Poppler, chuẩn bị weights và Secrets Colab, cấu hình `.env`
+rồi chạy `scripts/run_web_demo.sh`. Chỉ cần một checkout và một branch.
 
 ## Một lệnh từ ảnh local đến document.md
 

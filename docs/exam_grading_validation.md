@@ -93,24 +93,25 @@ Các lỗi trên có test thất bại trước sửa và qua sau sửa.
 
 ## Chạy lại
 
-Tại backend:
+Từ gốc repo hiện tại (backend ở gốc, frontend trong `frontend/`):
 
 ```bash
-../IT3150-3Minh-vlm-pipeline/.venv/bin/python -m pytest tests/ -q
+.venv/bin/python -m pip install -r requirements-dev.txt -r requirements-web.txt
+.venv/bin/python -m pytest tests/ -q
 ```
 
-Tại frontend:
+Các lệnh frontend cũng chạy từ gốc repo:
 
 ```bash
-npm ci --ignore-scripts
-npm test
-npm run lint
-npm run test:browser -- --reporter=line
+npm --prefix frontend ci --ignore-scripts
+npm --prefix frontend test
+npm --prefix frontend run lint
+npm --prefix frontend run test:browser -- --reporter=line
 ```
 
 Lệnh browser tự build frontend và khởi động fixture server local tại cổng 8765,
-dùng `tests/browser/demo_server.py`. Cần `pdfinfo`/`pdftoppm`, Chrome, hai worktree
-nằm cạnh nhau, và venv backend có requirements-dev/web. Đặt `WEB_CHROME` nếu
+dùng `frontend/tests/browser/demo_server.py`. Cần `pdfinfo`/`pdftoppm`, Chrome
+và `.venv` ở gốc có requirements-dev/web. Đặt `WEB_CHROME` nếu
 Chrome không nằm ở `/usr/bin/google-chrome`; đặt `WEB_PYTHON` nếu cần venv khác.
 Cổng 8765 phải trống; không tái sử dụng API đang chạy của người dùng.
 

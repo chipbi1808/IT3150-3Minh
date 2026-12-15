@@ -11,6 +11,9 @@ Dùng `notebooks/deploy_ocr_colab.ipynb` trong GPU runtime sạch. Notebook ch�
 Dùng [`ocr_colab_svtr_gpu_run_all.ipynb`](../notebooks/ocr_colab_svtr_gpu_run_all.ipynb)
 khi muốn Colab phục vụ chương trình local. Đây là notebook riêng dựa trên
 `deploy_ocr_colab_svtr_gpu.ipynb`; hai notebook triển khai cũ giữ nguyên.
+Notebook Run all lấy source từ branch `feature/frontend-ocr-api`, cùng branch
+chứa backend ở gốc và giao diện trong `frontend/`. Cập nhật notebook đang mở
+nếu nó vẫn đặt `BRANCH = 'feature/llm-correction-local'` từ bản trước.
 
 1. Chọn GPU runtime. Trong Colab Secrets, thêm `OCR_API_KEY` và
    `NGROK_AUTHTOKEN`, cho phép notebook truy cập. Token OCR phải là chuỗi ASCII

@@ -1,0 +1,12 @@
+# Optional RAG/web grading stack. Gemini generation uses the remote API;
+# local transformer embeddings are in requirements-rag-local-embedding.txt.
+-r requirements-web.txt
+
+llama-index-core==0.14.26
+llama-index-vector-stores-chroma==0.7.0
+llama-index-llms-google-genai==0.12.1
+chromadb==1.5.9
+google-genai==2.34.0
+pymupdf==2.2
+pymupdf4llm==2.2
+markitdown[docx,pptx]==0.1.10

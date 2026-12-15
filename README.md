@@ -406,3 +406,17 @@ OMP_NUM_THREADS=1 .venv/bin/python -m pytest tests/ -q
 Test preprocessing dùng ảnh tổng hợp. Test OCR dùng fixture 19 dòng thực tế và
 HTTP server local để kiểm upload, raw/schema, geometry/crop, timeout, mất kết
 nối và no-content. Không cần GPU, không gọi Colab, chưa đo CER/WER.
+
+## RAG CLI (development)
+
+The RAG/grade CLI and its sample evaluation utilities are documented in
+[`docs/rag_cli.md`](docs/rag_cli.md). Install its optional API/vector-store stack
+with `pip install -r requirements-rag.txt`. This uses Gemini through its remote
+API and does not install PyTorch. Local Hugging Face embeddings are a separate,
+CPU-pinned option in `requirements-rag-local-embedding-cpu.txt`. For GPU, install
+a platform-appropriate PyTorch wheel first, then use
+`requirements-rag-local-embedding.txt`; see
+[`docs/rag_integration_validation.md`](docs/rag_integration_validation.md) for
+the dependency and license boundary. The CLI parser expects structured
+`exam.md`; the web path uses approved OCR snapshots, official rubric revisions,
+and question mappings.

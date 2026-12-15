@@ -6,7 +6,7 @@ Checklist D01–D25 tiếp tục theo dõi kế hoạch tổng thể. Không tic
 
 **Phạm vi bổ sung đã hoàn tất:** [R01–R07: hiển thị review và thử prompt trên OCR đã có](#bổ-sung-review-và-thử-prompt-r01r07), theo mục 12 của plan. Candidate không cải thiện nên giữ prompt production; D01–D25 vẫn là backlog riêng.
 
-**Phạm vi đang triển khai:** [G01–G22: tái sử dụng RAG và tích hợp](#tái-sử-dụng-rag-và-tích-hợp-g01g22). Source RAG đã merge vào integration; G04–G16 đã có code và kiểm thử. G17 API review/finalization, G18 UI sửa/chốt/lịch sử và G19 E2E/failure matrix đã hoàn tất kiểm kỹ thuật: 1400 backend + 66 subtests, 146 RAG, 26 frontend và 15 Chrome scenarios pass. Evidence ở `docs/rag_integration_validation.md`. Ngày 15/12/2026 người dùng chọn **hoàn thiện demo kỹ thuật trước**, xác nhận chưa có bộ điểm giảng viên: G20/G21 chất lượng/live chưa đánh giá. G01 smoke embedding thật và G22 merge đích còn pending; không tự tick D01–D25.
+**Phạm vi đang triển khai:** [G01–G22: tái sử dụng RAG và tích hợp](#tái-sử-dụng-rag-và-tích-hợp-g01g22). Source RAG đã merge vào integration; G04–G16 đã có code và kiểm thử. G17 API review/finalization, G18 UI sửa/chốt/lịch sử và G19 E2E/failure matrix đã hoàn tất kiểm kỹ thuật: 1407 backend + 66 subtests (gồm 6 tests local OCR được bảo toàn), 146 RAG không skip, 26 frontend và 15 Chrome scenarios pass sau merge. Evidence ở `docs/rag_integration_validation.md`. Ngày 15/12/2026 người dùng chọn **hoàn thiện demo kỹ thuật trước**, xác nhận chưa có bộ điểm giảng viên: G20/G21 chất lượng/live chưa đánh giá. G01 smoke embedding thật còn pending; G22 đã merge ở `b2a6a93`, full kiểm chứng sau merge đã qua; không tự tick D01–D25.
 
 ## Phạm vi đã triển khai trong lượt hiện tại
 
@@ -543,7 +543,7 @@ Ngày lập: **15/12/2026**. Chi tiết thiết kế và điều kiện thay pro
 
 ## Tái sử dụng RAG và tích hợp (G01–G22)
 
-Ngày lập: **15/12/2026**. Thiết kế và cổng nghiệm thu: [plan mục 13](plan-exam-grading-demo.md#13-tái-sử-dụng-branch-rag-và-tích-hợp-chấm-điểm). **G02–G03 hoàn tất trong merge commit `8c61057`; G04–G05 đã triển khai; G06a–G06c đã triển khai và full RAG suite đạt 128 passed. G01 còn thiếu smoke test model embedding local; không tính thiếu model weights là pass. G07–G22 còn mở.**
+Ngày lập: **15/12/2026**. Thiết kế và cổng nghiệm thu: [plan mục 13](plan-exam-grading-demo.md#13-tái-sử-dụng-branch-rag-và-tích-hợp-chấm-điểm). **G02–G03 và G04–G19 đã tích hợp/kiểm kỹ thuật; G22 đã merge thật ở `b2a6a93` và kiểm lại checkout đích. G01 smoke embedding thật và G20/G21 R/Q/live vẫn pending theo phạm vi người dùng đã chọn; không coi thiếu dữ liệu/model là pass.**
 
 Đây là thứ tự thực thi mới cho phần RAG/grading còn thiếu của D01/D07/D09–D12/D15–D22/D25; không phải dự án song song hoặc lệnh thực hiện lại D02–D06/D13–D14. Mapping đầy đủ ở mục 13.8. Không tick task chỉ vì đã lập kế hoạch.
 
@@ -942,23 +942,23 @@ Kết quả: rubric revision bất biến, approved snapshot và AnswerSet histo
 
 ### G22 — Merge vào frontend-ocr-api và bàn giao
 
-**Trạng thái:** pending: đích vẫn ở `78bf240`, có thay đổi riêng trong client/runbook và untracked experiments/evaluation. Không stage/commit/stash/reset/ghi đè thay đổi này. Integration `32b90cb` + implementation working tree đã kiểm; chưa phải merged HEAD.
+**Trạng thái:** source implementation đã commit ở `252f9a6`, merge thật vào `feature/frontend-ocr-api` tại `b2a6a93` (parents `78bf240`, `252f9a6`). Đã sao lưu 46 file, giữ nguyên 42 untracked riêng và đoạn runbook local; `request_payload` được hợp nhất có regression. Full checks sau merge trên checkout/venv đích đã qua: 1407 backend + 66 subtests, 146 RAG không skip, 26 frontend, 15 Chrome; build/lint/contracts/pip check pass. Chưa push.
 
 **Mô tả:** Merge integration đã review vào branch đích thực tế, kiểm HEAD cuối và ghi rollback/giới hạn.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Recheck HEAD/status hai worktree và diff từ baseline; review code, test/evidence và không có runtime/secret/unrelated files. Nếu đích dirty chưa xử lý an toàn thì ghi G22 pending, không chỉ cập nhật branch ref để né checkout.
-- [ ] Nếu đích tiến lên, merge đích vào integration và kiểm lại phần ảnh hưởng trước merge cuối; branch đích chứa ancestry RAG + fixes, merge SHA được ghi. Không push/deploy hoặc xóa branch nguồn.
-- [ ] Full regression/contracts/frontend tests/build/lint/browser/pip check qua trên HEAD sau merge; báo T/R/Q/live độc lập. Nếu Q pending/chưa đạt, không công bố đủ tin cậy hoặc bật tự động chốt; human review bắt buộc.
+- [x] Recheck HEAD/status hai worktree và diff từ baseline; review code, test/evidence và không có runtime/secret/unrelated files. Nếu đích dirty chưa xử lý an toàn thì ghi G22 pending, không chỉ cập nhật branch ref để né checkout.
+- [x] Nếu đích tiến lên, merge đích vào integration và kiểm lại phần ảnh hưởng trước merge cuối; branch đích chứa ancestry RAG + fixes, merge SHA được ghi. Không push/deploy hoặc xóa branch nguồn.
+- [x] Full regression/contracts/frontend tests/build/lint/browser/pip check qua trên HEAD sau merge; báo T/R/Q/live độc lập. Nếu Q pending/chưa đạt, không công bố đủ tin cậy hoặc bật tự động chốt; human review bắt buộc.
 
-**Kiểm chứng:** git log --graph/merge-base --is-ancestor; git status/diff --check; pip check; full pytest tests/ và contracts CLI; npm --prefix frontend test/run build/run lint/run test:browser tuần tự. Không coi test trước merge là test HEAD cuối.
+**Kiểm chứng:** sau merge `b2a6a93`, chạy full backend → RAG → contracts → frontend unit/lint/build/browser tại checkout và venv đích. Backend 1407 + 66 subtests, RAG 146 không skip, frontend 26, Chrome 15 pass. Cài bổ sung RAG core và dependency test DOCX đã khai báo, `pip check` sạch; web startup/health pass không cần Torch. Ancestry/source/target/backup hashes và phần local giữ lại có trong `docs/rag_integration_validation.md`. Commit bàn giao sau đó chỉ cập nhật tài liệu; production/test code giữ nguyên so với merge đã kiểm.
 
 **Phụ thuộc:** G21 và checkpoint H. **File dự kiến:** `docs/rag_integration_validation.md`. **Cỡ:** S (1 file).
 
 #### Checkpoint I — Đã merge và bàn giao đúng phạm vi
 
-- [ ] G22 chỉ tick khi merge thật vào frontend-ocr-api và checks HEAD cuối qua. D23–D24/statistics còn backlog, không đánh dấu hoàn thành toàn bộ demo.
-- [ ] Ghi command/result/giới hạn và review mốc; không tự tick các task D liên quan nếu tiêu chí D chưa đủ.
+- [x] G22 chỉ tick khi merge thật vào frontend-ocr-api và checks HEAD cuối qua. D23–D24/statistics còn backlog, không đánh dấu hoàn thành toàn bộ demo.
+- [x] Ghi command/result/giới hạn và review mốc; không tự tick các task D liên quan nếu tiêu chí D chưa đủ.
 
 ### Evidence của lượt lập kế hoạch RAG
 

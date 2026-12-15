@@ -90,12 +90,9 @@ demo. This dependency audit is not a legal opinion.
   selected completion of the technical demo first. G20's independent dataset and
   official-rubric evaluation runner, G21's R/Q/live measurements remain deferred.
   See [rag_grading_evaluation.md](rag_grading_evaluation.md).
-- G22 merge into the target checkout remains pending. Target is still `78bf240`
-  with separate local edits in `src/llm_correction/client.py` and
-  `docs/frontend_ocr_runbook.md` plus untracked evaluation/experiment files. None
-  were staged, stashed, committed, reset or overwritten. Integration HEAD is
-  `32b90cb`, with the implementation changes in its working tree. The RAG source
-  remains an ancestor of that HEAD. No push/deploy or target branch update occurred.
+- G22 was merged into `feature/frontend-ocr-api` at `b2a6a93` on 15/12/2026,
+  from implementation commit `252f9a6`. The post-merge validation and preservation
+  record is appended below. No push/deploy occurred.
 
 ## Technical demo implementation — 15/12/2026
 
@@ -167,12 +164,41 @@ browser profile. Runbook, recovery and configuration steps are in
 
 The technical grading flow is implemented in the integration working tree. The
 original V1-wide backlog (statistics/gradebook, replacement attempts, PDF preview
-before commit) is not silently marked complete. R/Q/live and target merge have
-separate pending status above; tests before a future merge are not evidence for
-the eventual merged HEAD.
+before commit) is not silently marked complete. R/Q/live remains pending. Target
+merge and post-merge checks are recorded separately below; pre-merge tests are
+not presented as the post-merge result.
 
 For rollback, stop the local API, keep a complete copy of the data directory and
 provider cache, and switch code only through the repository's normal reviewed
 workflow. Do not delete knowledge/review/finalization history or edit old hashes.
 Current sources/model/prompt/config determine freshness after restoration; old
 artifacts remain audit history even when a new run is required.
+
+
+## Target merge and validation — 15/12/2026
+
+- Implementation commit: `252f9a69f39b0adfde27a833f5533b71e729f5a7`.
+- Actual merge on `feature/frontend-ocr-api`: `b2a6a93676621c97ffcce59415580042fabcf947`, with parents `78bf240` and `252f9a6`. Both the RAG source `a1faaf3` and integration fixes are ancestors. The target checkout was merged; its branch reference was not moved around a dirty checkout. No push/deploy occurred.
+- Before changing the target, verified copies of all 46 dirty/untracked files, a binary patch and a SHA-256 inventory were saved under the shared Git directory: `codex-backups/grading-demo-merge-20261215-cjq0myz2/`. Ignored runtime/secrets were not touched.
+- The two untracked plan files were older pre-implementation copies. Their exact bytes remain in the backup (`files/tasks/` and `moved-originals/tasks/`); the worktree now uses the tracked, updated implementation checklist. All other 42 untracked files retain their original bytes, including local OCR evaluation scripts/tests, `.codex`, prompts and output artifacts. They were not added to either commit.
+- The local runbook OCR-evaluation section was reconciled by a clean three-way merge and remains an unstaged local addition. The handoff commit stages only the updated merge banner from the runbook, excluding that local-only section.
+- The local `DeepSeekClient.request_payload` refactor is preserved in the committed client, combined with the grading temperature/deadline/usage behavior. A regression test verifies the audited payload equals the actual dispatched JSON body and contains no bearer credential. Existing local OCR evaluation tests pass.
+- Target `.venv` lacked RAG core and the declared DOCX test dependency. Installed `requirements-rag.txt` and `python-docx==1.2.0` there; `pip check` passes. The initial RAG run had 6 DOCX skips; after installing the test dependency, the full suite was rerun with **146 passed and no skips**. No embedding weights, Torch, or paid provider calls were needed for these checks.
+
+All checks below ran after the merge, from the **target checkout using its own `.venv`**, sequentially for Python → frontend build/browser. Backend counts include 1401 tracked tests plus 6 preserved local OCR evaluation tests.
+
+| Check | Post-merge result |
+|---|---|
+| Full `pytest tests/ -ra` | **1407 passed, 66 subtests passed**, 114.11 s |
+| Full `pytest -c pytest-rag.ini -ra` after dependency repair | **146 passed, no skips**, 17.07 s |
+| Frontend unit | **26 passed** |
+| Chrome desktop/mobile/keyboard/races/restart paths | **15 passed**, 1.0 min |
+| Production build | Pass |
+| Lint | 0 errors; existing Fast Refresh warning at `ExamContext.tsx:66` |
+| Contracts / compileall / pip check | Pass |
+| Default app startup/health in a disposable data directory | Pass; Torch is absent |
+| Ancestry / conflict markers / diff checks / local-file SHA inventory | Pass |
+
+The subsequent handoff commit updates README, runbook merge banner and plan/evidence only. Its production and test source is byte-identical to the verified merge commit; documentation/index/worktree checks are rerun after that commit. Integration is fast-forwarded to the target handoff so the IDE checkout sees the same code and completion status. The preserved runbook addition and other local-only target files remain outside the commits.
+
+G22 is complete for the technical demo. G01 real embedding smoke and G20/G21 R/Q/live remain pending under the user-selected technical-first scope. Statistics/gradebook and other V1-wide backlog are unchanged. To roll back code if needed, preserve the full runtime directory and review history first; `78bf240` is the pre-merge target reference and the backup above preserves the original local files. Do not reset over those local files or delete immutable runtime artifacts.

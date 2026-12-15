@@ -2,8 +2,8 @@
 
 ## Chạy demo web từ bản clone
 
-Code RAG/grading hiện ở `integration/rag-grading`, chưa merge vào
-`feature/frontend-ocr-api`. Backend ở gốc, giao diện trong
+Code RAG/grading đã merge từ `integration/rag-grading` vào
+`feature/frontend-ocr-api` tại `b2a6a93`. Backend ở gốc, giao diện trong
 `frontend/` và notebook Colab trong `notebooks/`. [Hướng dẫn cài từ đầu](docs/frontend_ocr_runbook.md#cài-từ-bản-clone-mới)
 gồm cài Python/Node/Poppler, chuẩn bị weights và Secrets Colab, cấu hình `.env`
 rồi chạy `scripts/run_web_demo.sh`. Chỉ cần một checkout và một branch.

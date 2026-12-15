@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest>=8
+# Only used by tests to build DOCX fixtures (markitdown reads DOCX via mammoth).
+python-docx>=1.1

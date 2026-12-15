@@ -1,0 +1,230 @@
+{
+  "exam_id": "exam_02",
+  "exam_file": "data/mock/exam_02.md",
+  "student_id": "2024002",
+  "student_name": "Trần Thị Bình",
+  "meta": {
+    "exam_id": "exam_02",
+    "student_id": "2024002",
+    "student_name": "Trần Thị Bình",
+    "collection": "ml101",
+    "subject": "Nhập môn học máy",
+    "note": "Bản mock có nhiễu giống lỗi OCR (thiếu dấu, dính chữ) để thử grader sau này."
+  },
+  "collection": "ml101",
+  "model": "gemini-3.5-flash-lite",
+  "graded_at": "2026-12-15T03:46:34+00:00",
+  "status": "ok",
+  "total_score": 8.75,
+  "max_score": 10.0,
+  "llm_usage": {
+    "api_calls": 0,
+    "cache_hits": 3
+  },
+  "questions": [
+    {
+      "id": "cau_1",
+      "question": "Phân biệt học có giám sát (supervised learning) và học không giám sát (unsupervised learning). Cho một ví dụ cho mỗi loại.",
+      "max_score": 4.0,
+      "answer": "Hoc co giam sat la hoc tu du lieu co nhan. Vi du phan loai email spam.\n\nHoc khong giam sat la hoc khong can nhan. Vi du phan cum.",
+      "status": "ok",
+      "total_score": 4.0,
+      "criteria": [
+        {
+          "id": "C1",
+          "description": "Nêu được khái niệm học có giám sát (supervised learning): huấn luyện trên dữ liệu đã có nhãn (gồm đặc trưng x và nhãn y, học ánh xạ từ x sang y)",
+          "points": 1.0,
+          "score": 1.0,
+          "comment": "Nêu đúng khái niệm học có giám sát là học từ dữ liệu có nhãn.",
+          "evidence": [
+            "25417677858b327b:0000"
+          ]
+        },
+        {
+          "id": "C2",
+          "description": "Cho được một ví dụ hợp lý về học có giám sát (ví dụ: phân loại email spam, dự đoán giá nhà, nhận dạng chữ số viết tay)",
+          "points": 1.0,
+          "score": 1.0,
+          "comment": "Đưa ra ví dụ hợp lý về học có giám sát là phân loại email spam.",
+          "evidence": [
+            "25417677858b327b:0000"
+          ]
+        },
+        {
+          "id": "C3",
+          "description": "Nêu được khái niệm học không giám sát (unsupervised learning): làm việc với dữ liệu không có nhãn, mục tiêu khám phá cấu trúc ẩn (phân cụm, giảm chiều, phát hiện bất thường)",
+          "points": 1.0,
+          "score": 1.0,
+          "comment": "Nêu đúng khái niệm học không giám sát làm việc với dữ liệu không cần nhãn.",
+          "evidence": [
+            "25417677858b327b:0000"
+          ]
+        },
+        {
+          "id": "C4",
+          "description": "Cho được một ví dụ hợp lý về học không giám sát (ví dụ: K-means phân cụm khách hàng, PCA nén đặc trưng)",
+          "points": 1.0,
+          "score": 1.0,
+          "comment": "Đưa ra ví dụ hợp lý về học không giám sát là phân cụm.",
+          "evidence": [
+            "25417677858b327b:0000"
+          ]
+        }
+      ],
+      "feedback": "Bài làm ngắn gọn nhưng đã trình bày chính xác và đầy đủ các khái niệm cũng như ví dụ về học có giám sát và học không giám sát theo yêu cầu của barem.",
+      "issues": [],
+      "rubric": {
+        "source": "generated",
+        "file": "storage/cache/rubrics/ml101/f67c04ff5c78dc4b.json",
+        "notes": "Chấp nhận các ví dụ tương đương ngoài tài liệu nếu đúng bản chất của học có giám sát và học không giám sát.",
+        "issues": []
+      },
+      "retrieved": [
+        {
+          "rank": 1,
+          "score": 0.7722972397533509,
+          "chunk_id": "25417677858b327b:0000",
+          "file_name": "ml_notes_sample.pdf",
+          "page": 1,
+          "section": "",
+          "doc_type": "tai_lieu"
+        },
+        {
+          "rank": 2,
+          "score": 0.6079130962762387,
+          "chunk_id": "25417677858b327b:0001",
+          "file_name": "ml_notes_sample.pdf",
+          "page": 2,
+          "section": "3. Đánh giá mô hình và overfitting",
+          "doc_type": "tai_lieu"
+        }
+      ]
+    },
+    {
+      "id": "cau_2",
+      "question": "Hồi quy tuyến tính dự đoán giá trị như thế nào? Nêu hàm mất mát thường dùng và cách cập nhật tham số.",
+      "max_score": 3.0,
+      "answer": "Hoi quy tuyen tinh dung cong thuc y = wx + b de du doan. Ham mat mat la MSE. Cap nhat tham so bang gradient descent.\n\nThieu: khong giai thich MSE la trung binh binh phuong sai so.",
+      "status": "ok",
+      "total_score": 2.5,
+      "criteria": [
+        {
+          "id": "C1",
+          "description": "Nêu được cách hồi quy tuyến tính dự đoán giá trị liên tục bằng tổ hợp tuyến tính (y_hat = w^T x + b).",
+          "points": 1.0,
+          "score": 1.0,
+          "comment": "Sinh viên đã nêu được công thức tổ hợp tuyến tính y = wx + b (chấp nhận diễn giải tương đương) để dự đoán giá trị.",
+          "evidence": [
+            "25417677858b327b:0000"
+          ]
+        },
+        {
+          "id": "C2",
+          "description": "Nêu được hàm mất mát thường dùng là MSE (trung bình bình phương sai số giữa y_hat và y).",
+          "points": 1.0,
+          "score": 0.5,
+          "comment": "Sinh viên nêu được hàm mất mát là MSE nhưng chưa giải thích rõ là trung bình bình phương sai số giữa y_hat và y.",
+          "evidence": [
+            "25417677858b327b:0000"
+          ]
+        },
+        {
+          "id": "C3",
+          "description": "Nêu được cách cập nhật tham số bằng gradient descent theo hướng ngược đạo hàm của MSE.",
+          "points": 1.0,
+          "score": 1.0,
+          "comment": "Sinh viên nêu được cách cập nhật tham số bằng gradient descent.",
+          "evidence": [
+            "25417677858b327b:0000"
+          ]
+        }
+      ],
+      "feedback": "Bài làm của bạn khá tốt, đã nắm được công thức dự đoán của hồi quy tuyến tính, tên hàm mất mát (MSE) và phương pháp tối ưu gradient descent. Tuy nhiên, ở ý về hàm mất mát, bạn cần mô tả thêm định nghĩa trung bình bình phương sai số giữa giá trị dự đoán và nhãn thực tế để đạt điểm tối đa.",
+      "issues": [],
+      "rubric": {
+        "source": "generated",
+        "file": "storage/cache/rubrics/ml101/60973bae2802c626.json",
+        "notes": "Chấp nhận các diễn giải tương đương về mặt toán học hoặc ngôn ngữ học thuật cho công thức tổ hợp tuyến tính, hàm MSE và thuật toán gradient descent.",
+        "issues": []
+      },
+      "retrieved": [
+        {
+          "rank": 1,
+          "score": 0.6834849223431908,
+          "chunk_id": "25417677858b327b:0000",
+          "file_name": "ml_notes_sample.pdf",
+          "page": 1,
+          "section": "",
+          "doc_type": "tai_lieu"
+        },
+        {
+          "rank": 2,
+          "score": 0.595976995832313,
+          "chunk_id": "25417677858b327b:0001",
+          "file_name": "ml_notes_sample.pdf",
+          "page": 2,
+          "section": "3. Đánh giá mô hình và overfitting",
+          "doc_type": "tai_lieu"
+        }
+      ]
+    },
+    {
+      "id": "cau_3",
+      "question": "Overfitting là gì? Nêu hai cách giảm overfitting.",
+      "max_score": 3.0,
+      "answer": "Overfiting la mo hinh hoc thuoc tap train nen lam tot tren train nhung kem tren du lieu moi.\n\nCach giam: them du lieu. Cach thu hai em khong nho.",
+      "status": "ok",
+      "total_score": 2.25,
+      "criteria": [
+        {
+          "id": "C1",
+          "description": "Nêu được định nghĩa overfitting: xảy ra khi mô hình khớp quá sát tập huấn luyện, kể cả nhiễu, dẫn đến sai số train thấp nhưng sai số trên dữ liệu mới cao.",
+          "points": 1.5,
+          "score": 1.5,
+          "comment": "Sinh viên đã nêu được định nghĩa cơ bản về overfitting là mô hình học quá tốt trên tập train (học thuộc tập train) nhưng kém trên dữ liệu mới.",
+          "evidence": [
+            "25417677858b327b:0001"
+          ]
+        },
+        {
+          "id": "C2",
+          "description": "Nêu được hai cách giảm overfitting (ví dụ: thêm dữ liệu, early stopping, regularization L1/L2, giảm độ phức tạp mô hình, hoặc dropout).",
+          "points": 1.5,
+          "score": 0.75,
+          "comment": "Sinh viên nêu được 1 cách giảm overfitting là thêm dữ liệu, còn cách thứ hai không nhớ nên không đạt trọn vẹn điểm.",
+          "evidence": [
+            "25417677858b327b:0001"
+          ]
+        }
+      ],
+      "feedback": "Bài làm của bạn đã trả lời tốt phần định nghĩa overfitting và nêu được một cách giảm overfitting (thêm dữ liệu). Tuy nhiên, bạn còn thiếu ý thứ hai về cách giảm overfitting nên chưa đạt điểm tối đa.",
+      "issues": [],
+      "rubric": {
+        "source": "generated",
+        "file": "storage/cache/rubrics/ml101/1240497ac69dc05e.json",
+        "notes": "Học sinh nêu bất kỳ 2 cách nào trong danh sách tài liệu cung cấp (thêm dữ liệu, early stopping, regularization, giảm độ phức tạp mô hình, dropout) đều được tính điểm tối đa cho phần cách giảm.",
+        "issues": []
+      },
+      "retrieved": [
+        {
+          "rank": 1,
+          "score": 0.7256976230400615,
+          "chunk_id": "25417677858b327b:0001",
+          "file_name": "ml_notes_sample.pdf",
+          "page": 2,
+          "section": "3. Đánh giá mô hình và overfitting",
+          "doc_type": "tai_lieu"
+        },
+        {
+          "rank": 2,
+          "score": 0.5991133748487234,
+          "chunk_id": "25417677858b327b:0000",
+          "file_name": "ml_notes_sample.pdf",
+          "page": 1,
+          "section": "",
+          "doc_type": "tai_lieu"
+        }
+      ]
+    }
+  ]
+}

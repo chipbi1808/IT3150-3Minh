@@ -11,8 +11,7 @@ export function ErrorMessage({ message }: { message: string }) {
 export function Status({ value }: { value: string }) {
   const labels: Record<string, string> = {
     UPLOADED: "Đã tải bài",
-    partial: "OCR chưa đủ trang",
-    complete: "Hoàn tất OCR",
+    complete: "Hoàn tất",
     OCR_PROCESSING: "Đang OCR",
     OCR_PARTIAL: "OCR chưa đủ trang",
     OCR_NEEDS_REVIEW: "Chờ duyệt văn bản",
@@ -24,6 +23,11 @@ export function Status({ value }: { value: string }) {
     unknown_outcome: "Chưa rõ kết quả",
     blocked: "Đang bị chặn",
     interrupted: "Đã gián đoạn",
+    partial: "Hoàn tất một phần",
+    needs_review: "Cần giảng viên xem lại",
+    noEvidence: "Không có dẫn chứng",
+    completed: "Đã tìm dẫn chứng",
+    noAnswer: "Đã xác nhận không có bài làm",
     not_started: "Chưa chạy",
   };
   return (

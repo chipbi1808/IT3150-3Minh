@@ -10,3 +10,6 @@ httpx==0.29.0
 # CPU preprocessing and worker runtime tests import cv2; no Paddle/GPU required.
 # Match the existing requirements-svtr-cpu.txt pin and NumPy 1.26 local stack.
 opencv-python-headless==4.11.0.86
+
+# RAG parser tests generate DOCX fixtures locally.
+python-docx==1.2.0

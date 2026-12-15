@@ -32,8 +32,21 @@ async function submission(request: APIRequestContext, examId: string, studentId:
   return response.json();
 }
 
-async function restored(page: Page, request: APIRequestContext) {
+async function restored(page: Page, request: APIRequestContext, withRubric = false) {
   const value = await exam(request, `OCR ${crypto.randomUUID()}`);
+  if (withRubric) {
+    const rubric = await request.post(`/api/v1/exams/${value.id}/materials?kind=rubric`, {
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+      multipart: {
+        file: {
+          name: "official.json",
+          mimeType: "application/json",
+          buffer: Buffer.from(JSON.stringify({ questions: [{ number: 1, prompt: "Câu 1", maxScore: 10, criteria: [{ id: "C1", description: "Lập luận và kết quả", maxScore: 10 }] }] })),
+        },
+      },
+    });
+    expect(rubric.status()).toBe(201);
+  }
   const sub = await submission(request, value.id, "00123");
   await page.goto(`/exams/${value.id}/submissions/${sub.id}`);
   await page.getByRole("button", { name: "Chạy OCR", exact: true }).click();
@@ -51,9 +64,9 @@ test("create exam, upload materials/PDF, run OCR and LLM, approve unchanged text
   await page.getByRole("button", { name: "Tạo kỳ thi", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kỳ thi tạo từ UI");
   await page.getByLabel("Tài liệu tham chiếu cho RAG").setInputFiles({ name: "reference.md", mimeType: "text/markdown", buffer: Buffer.from("Tài liệu Toán") });
-  await expect(page.getByText("reference.md", { exact: true })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "Tài liệu tham chiếu" }).getByText("reference.md", { exact: true })).toBeVisible();
   await page.getByLabel("Rubric chấm điểm").setInputFiles({ name: "rubric.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ questions: [{ number: 1, prompt: "Câu 1", maxScore: 10, criteria: [{ id: "c1", description: "Đúng", maxScore: 10 }] }] })) });
-  await expect(page.getByText("rubric.json", { exact: true })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "Rubric đã kiểm tra" }).getByText("rubric.json", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Tải PDF bài thi" }).click();
   await page.getByLabel("Chọn các bài PDF").setInputFiles({ name: "00123.pdf", mimeType: "application/pdf", buffer: pdf() });
   await page.getByRole("button", { name: "Tạo 1 bài làm" }).click();
@@ -124,6 +137,56 @@ test("student navigation protects unsaved edits", async ({ page, request }) => {
   page.once("dialog", dialog => dialog.dismiss());
   await page.getByRole("link", { name: "Về kỳ thi", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`\\?exam=${value.id}$`));
+});
+
+test("grading tab stays on the selected submission and only reads readiness", async ({ page, request }) => {
+  const { exam: value, sub } = await restored(page, request, true);
+  await page.getByRole("button", { name: "Duyệt văn bản", exact: true }).click();
+  await expect(page.getByText("Đã duyệt và lưu văn bản đã hiệu chỉnh.", { exact: true })).toBeVisible();
+
+  const writes: string[] = [];
+  page.on("request", requestEvent => {
+    if (requestEvent.method() !== "GET") writes.push(`${requestEvent.method()} ${requestEvent.url()}`);
+  });
+  const gradingTab = page.getByRole("link", { name: "Chấm bài", exact: true });
+  await gradingTab.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/submissions/${sub.id}\\?tab=grading$`));
+  await expect(page.getByRole("heading", { name: "Đề xuất chấm theo rubric" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Chạy grading", exact: true })).toBeDisabled();
+  await expect(page.getByText("Hãy lưu mapping AnswerSet cho tất cả câu hỏi trước khi chấm.", { exact: true })).toBeVisible();
+  expect(writes).toEqual([]);
+
+  await page.getByRole("link", { name: "OCR và mapping", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/submissions/${sub.id}\\?tab=ocr$`));
+  await expect(page.getByRole("textbox", { name: "Văn bản đã hiệu chỉnh" })).toHaveValue("Bài đã khôi phục $x=2$.");
+  expect(value.id).toBeTruthy();
+});
+
+test("keyboard mapping stores emoji selection as Unicode code-point offsets", async ({ page, request }) => {
+  const { exam: value, sub } = await restored(page, request, true);
+  const editor = page.getByRole("textbox", { name: "Văn bản đã hiệu chỉnh" });
+  await editor.fill("A 🧮 x = 2.");
+  await page.getByRole("button", { name: "Duyệt văn bản", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Phân đoạn bài làm theo rubric" })).toBeVisible();
+
+  const approvedText = page.getByRole("textbox", { name: "Văn bản đã duyệt để gán câu" });
+  await approvedText.focus();
+  await approvedText.press("End");
+  for (let index = 0; index < 7; index += 1) await approvedText.press("ArrowLeft");
+  await approvedText.press("Shift+ArrowLeft");
+  await expect(page.getByText(/Đoạn sẽ gán: “🧮”/)).toBeVisible();
+  await page.getByRole("button", { name: "Thêm đoạn đã chọn", exact: true }).click();
+  await page.getByRole("button", { name: "Lưu mapping revision", exact: true }).click();
+  await expect(page.getByText("Đã lưu AnswerSet revision; các câu sẽ dùng snapshot và rubric đã khóa.", { exact: true })).toBeVisible();
+
+  const list = await (await request.get(`/api/v1/submissions/${sub.id}/answer-sets`)).json();
+  const saved = list.data.find((item: { id: string }) => item.id === list.currentRevisionId);
+  expect(saved.questions[0].spans[0]).toMatchObject({ start: 2, end: 3, text: "🧮" });
+  expect(saved.documentSnapshotId).toBeTruthy();
+  expect(saved.rubricRevisionId).toBeTruthy();
+  expect(value.id).toBe(saved.examId);
 });
 
 test("retry one failed PDF keeps successful files and permits correcting MSSV", async ({ page, request }) => {

@@ -53,6 +53,19 @@ def test_request_contract_and_valid_spelling_edits(caplog):
     assert "test-key" not in caplog.text and "diên" not in caplog.text
 
 
+def test_audited_request_payload_matches_the_body_sent_to_the_provider():
+    transport = FakeSession(response('{"markdown":"done","review":[]}'))
+    client = DeepSeekClient(api_key="test-key", model="deepseek-flash", temperature=0.4,
+                            max_tokens=8192, session=transport)
+    messages = [{"role": "user", "content": "Return JSON"}]
+    payload = client.request_payload(messages)
+    assert transport.calls == []
+    assert "test-key" not in json.dumps(payload)
+    assert payload["temperature"] == 0.4 and payload["max_tokens"] == 8192
+    assert client.complete_json(messages) == {"markdown": "done", "review": []}
+    assert transport.calls[0][1]["json"] == payload
+
+
 @pytest.mark.parametrize("content,finish", [
     ("", "stop"), ("   ", "stop"), (None, "stop"), ("{", "stop"),
     ('{"edits":[]}', "length"), ('{"edits":[]}', "content_filter"),

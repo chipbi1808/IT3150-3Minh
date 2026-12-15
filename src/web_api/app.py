@@ -18,9 +18,14 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from src.ocr_server.uploads import UploadError, validate_image
+from .answer_sets import answer_sets_router
 from .documents import documents_router
 from .exams import ensure_seed_exam, exams_router, read_exam
 from .jobs import Jobs
+from .knowledge_index import knowledge_index_router
+from .grading_runs import grading_runs_router
+from .grade_reviews import grade_reviews_router
+from .retrieval import retrieval_router
 from .dto import SubmissionInput
 from .pdf_render import MAX_PDF_BYTES, render_pdf
 from .store import Store, WebError, digest, fingerprint, uid
@@ -95,7 +100,15 @@ class BoundaryMiddleware:
         return await self.app(scope, receive, send)
 
 
-def create_app(root=None, *, capture=None, restore=None, frontend_dist=None):
+def create_app(
+    root=None,
+    *,
+    capture=None,
+    restore=None,
+    frontend_dist=None,
+    knowledge_base_factory=None,
+    grading_adapter_factory=None,
+):
     store = Store(root or os.environ.get("WEB_DATA_DIR", "runtime-web"))
     ensure_seed_exam(store)
 
@@ -256,6 +269,7 @@ def create_app(root=None, *, capture=None, restore=None, frontend_dist=None):
                     "pages": pages,
                     "currentRunId": None,
                     "currentDocumentSnapshotId": None,
+                    "currentAnswerSetRevisionId": None,
                     "answerMap": None,
                     "active": True,
                     "createdAt": datetime.now(timezone.utc).isoformat(),
@@ -352,6 +366,7 @@ def create_app(root=None, *, capture=None, restore=None, frontend_dist=None):
                     "pages": pages,
                     "currentRunId": None,
                     "currentDocumentSnapshotId": None,
+                    "currentAnswerSetRevisionId": None,
                     "answerMap": None,
                     "active": True,
                     "originalPdf": {
@@ -402,7 +417,28 @@ def create_app(root=None, *, capture=None, restore=None, frontend_dist=None):
         return FileResponse(path, media_type="application/pdf", filename=original["filename"])
 
     app.include_router(exams_router(store))
+    app.include_router(answer_sets_router(store))
     app.include_router(jobs.router())
+    app.include_router(
+        knowledge_index_router(store, jobs, knowledge_base_factory=knowledge_base_factory)
+    )
+    app.include_router(
+        retrieval_router(store, jobs, knowledge_base_factory=knowledge_base_factory)
+    )
+    app.include_router(
+        grading_runs_router(
+            store,
+            jobs,
+            grading_adapter_factory=grading_adapter_factory,
+            knowledge_base_factory=knowledge_base_factory,
+        )
+    )
+    app.include_router(
+        grade_reviews_router(
+            grading_adapter_factory=grading_adapter_factory, store=store,
+            knowledge_base_factory=knowledge_base_factory,
+        )
+    )
     app.include_router(documents_router(store, jobs))
     if frontend_dist is not None:
         frontend = Path(frontend_dist).resolve()

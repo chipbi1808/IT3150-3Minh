@@ -3,19 +3,29 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+*.egg-info/
+.mypy_cache/
 .ruff_cache/
 
-# Local input images and immutable preprocessing outputs.
+# Local input images, inference weights, and generated outputs.
 /data/
 /outputs/
 /models/inference/
 /models/mfr/
 /models/svtr_viethtr_bundle/*.pdparams
+/runtime-web/
 
-# Remote API credentials (keep the documented example).
+# Local credentials, indexes, model caches, and provider responses.
 .env
 .env.*
 !.env.example
+storage/
+.cache/
+huggingface/
+sentence_transformers/
 
-# Local web demo uploads, SQLite state and reviewed documents.
-/runtime-web/
+# OS/editor state.
+.DS_Store
+.idea/
+.vscode/
+*.swp

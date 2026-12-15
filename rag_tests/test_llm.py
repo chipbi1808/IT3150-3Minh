@@ -1,6 +1,9 @@
+import asyncio
 import dataclasses
 import json
 from concurrent.futures import ThreadPoolExecutor
+import time
+
 import pytest
 from tenacity import wait_none
 
@@ -8,16 +11,23 @@ from src.grading import llm as llm_mod
 from src.grading.llm import (
     CacheMissError,
     CallBudgetExceeded,
+    ContextLimitExceeded,
     LLMError,
     LLMOutputError,
     StructuredLLM,
+    UnknownOutcomeError,
 )
-from src.llm_correction.client import CorrectionError
+from src.llm_correction.client import CorrectionError, DeepSeekClient
 from src.grading.prompts import RUBRIC_PROMPT
 from src.grading.schemas import Rubric
 from rag_tests.support import FakeLLM
 
 ARGS = {"question": "Overfitting là gì?", "max_score": "2", "context": "[0123456789abcdef:0000] (tai_lieu; a.md)\nx"}
+_deepseek_complete_json = DeepSeekClient.complete_json
+
+
+def response_files(config):
+    return [path for path in config.llm_cache_dir.rglob("*.json") if path.parent.name != "attempts"]
 
 
 def predict(llm, **overrides):
@@ -31,7 +41,7 @@ def test_cache_hit_skips_llm(llm, fake_llm, grading_config):
     assert len(fake_llm.calls) == 1
     assert (llm.calls, llm.cache_hits) == (1, 1)
 
-    files = list(grading_config.llm_cache_dir.rglob("*.json"))
+    files = response_files(grading_config)
     assert len(files) == 1
     entry = json.loads(files[0].read_text(encoding="utf-8"))
     assert entry["schema"] == "Rubric" and "Overfitting là gì?" in entry["user"]
@@ -67,7 +77,7 @@ def test_refresh_bypasses_and_overwrites_cache(llm, fake_llm, grading_config):
     assert llm.predict(Rubric, RUBRIC_PROMPT, system="sys", refresh=True, **ARGS).notes == "mới"
     assert predict(llm).notes == "mới"
     assert len(fake_llm.calls) == 2
-    assert len(list(grading_config.llm_cache_dir.rglob("*.json"))) == 1
+    assert len(response_files(grading_config)) == 1
 
 
 def test_concurrent_cache_writers_publish_complete_json(llm):
@@ -117,7 +127,8 @@ def test_call_budget(grading_config, fake_llm):
 
 def test_corrupt_cache_entry_is_a_miss(llm, fake_llm, grading_config):
     predict(llm)
-    path = next(grading_config.llm_cache_dir.rglob("*.json"))
+    key = llm.cache_key(Rubric, "sys", RUBRIC_PROMPT.format(**ARGS))
+    path = llm._path(key)
     path.write_text("{not json", encoding="utf-8")
     predict(llm)
     assert len(fake_llm.calls) == 2
@@ -160,7 +171,7 @@ def test_server_error_is_not_retried_when_outcome_is_unclear(monkeypatch, llm, f
     monkeypatch.setattr(llm_mod, "wait_random_exponential", lambda **_: wait_none())
     fake_llm.responder = lambda *_: (_ for _ in ()).throw(_api_error(503))
 
-    with pytest.raises(CorrectionError):
+    with pytest.raises(UnknownOutcomeError):
         predict(llm)
 
     assert len(fake_llm.calls) == 1
@@ -201,7 +212,7 @@ def test_no_retry_on_client_error(monkeypatch, llm, fake_llm):
 def test_unknown_transport_outcome_is_not_retried(monkeypatch, llm, fake_llm):
     monkeypatch.setattr(llm_mod, "wait_random_exponential", lambda **_: wait_none())
     fake_llm.responder = lambda *_: (_ for _ in ()).throw(CorrectionError("NETWORK_ERROR"))
-    with pytest.raises(CorrectionError, match="NETWORK_ERROR"):
+    with pytest.raises(UnknownOutcomeError, match="NETWORK_ERROR"):
         predict(llm)
     assert len(fake_llm.calls) == 1
 
@@ -210,9 +221,123 @@ def test_schema_mismatch_is_not_cached(llm, fake_llm, grading_config):
     fake_llm.responder = lambda cls, args: {"criteria": "not a list", "notes": ""}
     with pytest.raises(LLMOutputError):
         predict(llm)
-    assert list(grading_config.llm_cache_dir.rglob("*.json")) == []
+    assert response_files(grading_config) == []
+    ledger = next((grading_config.llm_cache_dir / "attempts").glob("*.json"))
+    assert json.loads(ledger.read_text(encoding="utf-8"))["attempts"][-1]["status"] == "invalid_response"
 
 
 def test_missing_api_key(grading_config):
     with pytest.raises(LLMError, match="DEEPSEEK_API_KEY"):
         predict(StructuredLLM(grading_config))
+
+
+def test_context_budget_rejects_without_truncating_or_calling(grading_config, fake_llm):
+    config = dataclasses.replace(grading_config, max_context_tokens=8193)
+    llm = StructuredLLM(config, llm=fake_llm)
+    with pytest.raises(ContextLimitExceeded, match="no input was sent"):
+        predict(llm, question="x" * 10000)
+    assert fake_llm.calls == []
+    assert response_files(config) == []
+
+
+def test_unknown_outcome_survives_restart_and_retry_is_explicit(grading_config, fake_llm):
+    fake_llm.responder = lambda *_: (_ for _ in ()).throw(CorrectionError("NETWORK_ERROR"))
+    first = StructuredLLM(grading_config, llm=fake_llm)
+    with pytest.raises(UnknownOutcomeError):
+        predict(first)
+
+    ledger_path = next((grading_config.llm_cache_dir / "attempts").glob("*.json"))
+    ledger_text = ledger_path.read_text(encoding="utf-8")
+    assert "Overfitting là gì?" not in ledger_text
+    assert "test-key" not in ledger_text
+    assert '"status": "unknown_outcome"' in ledger_text
+
+    retry_fake = FakeLLM()
+    restarted = StructuredLLM(grading_config, llm=retry_fake)
+    with pytest.raises(UnknownOutcomeError):
+        predict(restarted)
+    assert retry_fake.calls == []
+
+    result = restarted.predict(Rubric, RUBRIC_PROMPT, system="sys", retry_unknown=True, **ARGS)
+    assert isinstance(result, Rubric)
+    attempts = json.loads(ledger_path.read_text(encoding="utf-8"))["attempts"]
+    assert [attempt["status"] for attempt in attempts] == ["unknown_outcome", "succeeded"]
+
+
+def test_provider_attempt_metadata_keeps_usage_without_prompt_or_key(monkeypatch, grading_config):
+    def fake_complete_json(self, messages):
+        self.last_usage = {"prompt_tokens": 30, "completion_tokens": 12, "total_tokens": 42}
+        return {"criteria": [], "notes": "ok"}
+
+    monkeypatch.setattr(DeepSeekClient, "complete_json", fake_complete_json)
+    config = dataclasses.replace(grading_config, api_key="secret-provider-key")
+    llm = StructuredLLM(config)
+    assert predict(llm).notes == "ok"
+    ledger = next((config.llm_cache_dir / "attempts").glob("*.json"))
+    ledger_text = ledger.read_text(encoding="utf-8")
+    attempt = json.loads(ledger_text)["attempts"][0]
+    assert attempt["provider_usage"] == {"prompt_tokens": 30, "completion_tokens": 12, "total_tokens": 42}
+    assert attempt["elapsed_seconds"] >= 0
+    assert "secret-provider-key" not in ledger_text
+    assert "Overfitting là gì?" not in ledger_text
+
+
+def test_deepseek_transport_receives_total_deadline_and_keeps_usage_only():
+    from urllib3.util import Timeout
+
+    class Response:
+        status_code = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+        def iter_content(self, chunk_size):
+            payload = {
+                "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": '{"ok":true}'}}],
+                "usage": {"prompt_tokens": 17, "completion_tokens": 3, "total_tokens": 20},
+            }
+            yield json.dumps(payload).encode("utf-8")
+
+    class Session:
+        trust_env = True
+
+        def post(self, *args, **kwargs):
+            self.kwargs = kwargs
+            return Response()
+
+    session = Session()
+    client = DeepSeekClient(api_key="not-persisted", session=session, timeout=(10, 90))
+    deadline = time.monotonic() + 5
+    client.set_deadline(deadline)
+    assert _deepseek_complete_json(client, [{"role": "user", "content": "json"}]) == {"ok": True}
+
+    timeout = session.kwargs["timeout"]
+    assert isinstance(timeout, Timeout)
+    assert 0 < timeout.total <= 5
+    assert timeout.connect_timeout <= 5 and timeout.read_timeout <= 5
+    assert client.last_usage == {"prompt_tokens": 17, "completion_tokens": 3, "total_tokens": 20}
+
+
+
+
+def test_real_grading_transport_cancels_at_wall_clock_deadline():
+    client = DeepSeekClient(api_key="test-key", timeout=(10, 90))
+    cancelled = []
+
+    async def stalled_request(request, headers, deadline):
+        try:
+            await asyncio.sleep(1)
+        except asyncio.CancelledError:
+            cancelled.append(True)
+            raise
+
+    client._request_with_deadline = stalled_request
+    with pytest.raises(CorrectionError, match="NETWORK_ERROR"):
+        _deepseek_complete_json(
+            client, [{"role": "user", "content": "json"}], deadline=time.monotonic() + 0.02
+        )
+    assert cancelled == [True]
+    client.close()

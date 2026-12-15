@@ -47,15 +47,21 @@ def test_grading_uses_deepseek_json_client_and_system_message(monkeypatch, tmp_p
     assert '"criteria"' in messages[0]["content"] and '"notes"' in messages[0]["content"]
     assert messages[1] == {
         "role": "user",
-        "content": "Câu hỏi:\nQ\n\nĐiểm tối đa của câu: 2\n\nTài liệu tham khảo (mỗi đoạn mở đầu bằng [chunk_id] và loại tài liệu):\nreference\n\nHãy soạn barem chấm cho câu hỏi trên.",
+        "content": "Câu hỏi:\nQ\n\nĐiểm tối đa của câu: 2\n\nTài liệu tham khảo (mỗi đoạn mở đầu bằng [chunk_id] và loại tài liệu):\n<nguon_tham_khao>\nreference\n</nguon_tham_khao>\n\nHãy soạn barem chấm cho câu hỏi trên.",
     }
 
 
 def test_grading_config_reads_deepseek_environment(monkeypatch):
     monkeypatch.setenv("DEEPSEEK_API_KEY", "test-key")
     monkeypatch.setenv("DEEPSEEK_MODEL", "deepseek-flash")
+    monkeypatch.setenv("DEEPSEEK_CONNECT_TIMEOUT", "12")
+    monkeypatch.setenv("DEEPSEEK_READ_TIMEOUT", "45")
+    monkeypatch.setenv("DEEPSEEK_JOB_TIMEOUT", "80")
+    monkeypatch.setenv("DEEPSEEK_MAX_CONTEXT_TOKENS", "64000")
 
     config = GradingConfig()
 
     assert config.api_key == "test-key"
     assert config.model == "deepseek-flash"
+    assert (config.connect_timeout, config.read_timeout, config.job_timeout) == (12, 45, 80)
+    assert config.max_context_tokens == 64000

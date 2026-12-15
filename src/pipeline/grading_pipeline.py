@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-import json
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
+from uuid import uuid4
 
+from src.contracts.io import output_path, write_bytes_exclusive, write_json_exclusive
+from src.grading.adapter import GradingAdapter, QuestionGradingInput
 from src.grading.grader import Grader
-from src.grading.llm import LLMError, StructuredLLM
+from src.grading.llm import LLMError, StructuredLLM, UnknownOutcomeError
 from src.grading.validator import STATUS_OK, STATUS_REVIEW
 from src.pipeline.exam_parser import Exam, QuestionAnswer, parse_exam
 from src.rubric.generator import RubricGenerator
@@ -27,7 +29,7 @@ def grade_exam(
     top_k: int | None = None,
     refresh_rubric: bool = False,
 ) -> dict:
-    """Grade one exam.md and write <out_dir>/<exam_id>/grading.json and feedback.md.
+    """Grade one exam.md and write an immutable run under the resolved output root.
 
     `collection` defaults to the exam's `collection:` metadata line.
     A failing question is reported with status "error" and the rest still run;
@@ -37,6 +39,9 @@ def grade_exam(
     collection = collection or exam.meta.get("collection")
     if not collection:
         raise ValueError("no collection given and the exam has no 'collection:' metadata line")
+    output_root = Path(out_dir).expanduser()
+    output_root.mkdir(parents=True, exist_ok=True)
+    output_root = output_root.resolve(strict=True)
     if kb is None:
         from src.rag.knowledge_base import KnowledgeBase
 
@@ -53,6 +58,9 @@ def grade_exam(
             continue
         try:
             questions.append(_grade_question(qa, collection, kb, rubrics, grader, top_k, refresh_rubric))
+        except UnknownOutcomeError as exc:
+            api_failure = f"{type(exc).__name__}: {exc}"
+            questions.append(_error_entry(qa, api_failure))
         except LLMError as exc:
             questions.append(_error_entry(qa, f"{type(exc).__name__}: {exc}"))
         except (ValueError, LookupError):
@@ -63,11 +71,16 @@ def grade_exam(
             api_failure = f"{type(exc).__name__}: {exc}"
             questions.append(_error_entry(qa, api_failure))
 
-    report = _report(exam, collection, llm, questions)
-    out = Path(out_dir) / _safe_name(exam.exam_id)
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "grading.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    (out / "feedback.md").write_text(render_feedback(report), encoding="utf-8")
+    run_id = uuid4().hex
+    run_relative = f"run-{run_id}"
+    out = output_path(output_root, run_relative)
+    out.mkdir(exist_ok=False)
+    report = _report(exam, collection, llm, questions, run_id)
+    write_json_exclusive(output_path(output_root, f"{run_relative}/grading.json"), report)
+    write_bytes_exclusive(
+        output_path(output_root, f"{run_relative}/feedback.md"),
+        render_feedback(report).encode("utf-8"),
+    )
     report["output_dir"] = str(out)
     return report
 
@@ -75,7 +88,8 @@ def grade_exam(
 def _grade_question(qa: QuestionAnswer, collection, kb, rubrics: RubricGenerator, grader: Grader, top_k, refresh):
     hits = kb.retrieve(collection, qa.question, top_k=top_k)
     record = rubrics.get(collection, qa, hits, refresh=refresh)
-    grade = grader.grade(qa, record.rubric, hits)
+    outcome = GradingAdapter(grader).grade(QuestionGradingInput.from_cli(qa, record.rubric, hits))
+    grade = outcome.execution.grade
     if record.issues:
         grade = grade.model_copy(
             update={
@@ -83,6 +97,7 @@ def _grade_question(qa: QuestionAnswer, collection, kb, rubrics: RubricGenerator
                 "issues": list(dict.fromkeys([*grade.issues, *record.issues])),
             }
         )
+    rubric_snapshot = outcome.inputs.snapshot()
     return {
         "id": qa.id,
         "question": qa.question,
@@ -98,6 +113,7 @@ def _grade_question(qa: QuestionAnswer, collection, kb, rubrics: RubricGenerator
                 "score": s.score,
                 "comment": s.comment,
                 "evidence": s.evidence,
+                "answer_quotes": s.answer_quotes,
             }
             for s, c in zip(grade.criteria, record.rubric.criteria, strict=True)
         ],
@@ -108,11 +124,25 @@ def _grade_question(qa: QuestionAnswer, collection, kb, rubrics: RubricGenerator
             "file": str(rubrics.cache_path(collection, qa)),
             "notes": record.rubric.notes,
             "issues": record.issues,
+            "revision_snapshot": {
+                "revision_id": rubric_snapshot["rubric_revision_id"],
+                "revision_hash": rubric_snapshot["rubric_revision_hash"],
+                "criteria": rubric_snapshot["criteria"],
+                "notes": rubric_snapshot["rubric_notes"],
+                "official_answer": rubric_snapshot["official_answer"],
+            },
         },
         "retrieved": [
-            {k: h.get(k) for k in ("rank", "score", "chunk_id", "file_name", "page", "section", "doc_type")}
+            {
+                **{k: h.get(k) for k in ("rank", "score", "chunk_id", "file_name", "page", "section", "doc_type")},
+                "text": h.get("text"),
+            }
             for h in hits
         ],
+        "input_fingerprint": outcome.inputs.fingerprint,
+        "grading_input": rubric_snapshot,
+        "raw_response": outcome.execution.raw_response,
+        "grading_config": _grading_config_snapshot(grader.llm),
     }
 
 
@@ -130,7 +160,7 @@ def _error_entry(qa: QuestionAnswer, error: str) -> dict:
     }
 
 
-def _report(exam: Exam, collection: str, llm: StructuredLLM, questions: list[dict]) -> dict:
+def _report(exam: Exam, collection: str, llm: StructuredLLM, questions: list[dict], run_id: str) -> dict:
     statuses = {q["status"] for q in questions}
     status = STATUS_ERROR if STATUS_ERROR in statuses else STATUS_REVIEW if STATUS_REVIEW in statuses else STATUS_OK
     graded = [q for q in questions if q["total_score"] is not None]
@@ -141,6 +171,7 @@ def _report(exam: Exam, collection: str, llm: StructuredLLM, questions: list[dic
         "student_name": exam.meta.get("student_name"),
         "meta": exam.meta,
         "collection": collection,
+        "run_id": run_id,
         "model": llm.model_name,
         "graded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "status": status,
@@ -203,5 +234,17 @@ def _cell(text: str) -> str:
     return " ".join(text.split()).replace("|", "\\|")
 
 
-def _safe_name(name: str) -> str:
-    return "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in name) or "exam"
+def _grading_config_snapshot(llm: StructuredLLM) -> dict:
+    config = llm.config
+    return {
+        "model": config.model,
+        "temperature": config.temperature,
+        "maxOutputTokens": config.max_output_tokens,
+        "maxRetries": config.max_retries,
+        "maxCalls": config.max_calls,
+        "connectTimeoutSeconds": config.connect_timeout,
+        "readTimeoutSeconds": config.read_timeout,
+        "jobTimeoutSeconds": config.job_timeout,
+        "maxContextTokens": config.max_context_tokens,
+        "offline": config.offline,
+    }

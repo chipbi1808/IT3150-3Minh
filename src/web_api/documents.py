@@ -1,4 +1,4 @@
-"""Human review, immutable Markdown snapshots, and whole-document question mapping."""
+"""Human review and immutable approved Markdown snapshots."""
 
 from datetime import datetime, timezone
 import json
@@ -99,6 +99,7 @@ def documents_router(store, jobs):
                 store.save(db, "document", published)
                 sub.update(
                     currentDocumentSnapshotId=identity_doc,
+                    currentAnswerSetRevisionId=None,
                     answerMap=None,
                     status="OCR_APPROVED",
                 )
@@ -162,6 +163,9 @@ def documents_router(store, jobs):
                 revision=sub["revision"] + 1,
                 savedAt=datetime.now(timezone.utc).isoformat(),
             )
+            # A legacy whole-document mapping supersedes the current span-based answer set;
+            # the immutable answer-set revision remains in history.
+            sub["currentAnswerSetRevisionId"] = None
             store.save(db, "answer-map", sub["answerMap"])
             sub["revision"] += 1
             store.save(db, "submission", sub)

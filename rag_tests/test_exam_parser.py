@@ -39,25 +39,48 @@ def test_labels_without_diacritics_and_inline_answer():
 
 
 def test_empty_answer_is_allowed():
-    exam = parse_exam_text("## Câu 1\n**Đề bài:** Q?\n**Điểm tối đa:** 2\n**Bài làm:**\n\n")
+    exam = parse_exam_text("# Bài làm\n\n## Câu 1\n**Đề bài:** Q?\n**Điểm tối đa:** 2\n**Bài làm:**\n\n")
     assert exam.questions[0].answer == ""
 
 
 def test_question_hash_ignores_answer_and_whitespace():
-    a = parse_exam_text("## Câu 1\n**Đề bài:** Q  là gì?\n**Điểm tối đa:** 2\n**Bài làm:** A\n").questions[0]
-    b = parse_exam_text("## Câu 1\n**Đề bài:** Q là gì?\n**Điểm tối đa:** 2\n**Bài làm:** B khác\n").questions[0]
-    c = parse_exam_text("## Câu 1\n**Đề bài:** Q là gì?\n**Điểm tối đa:** 3\n**Bài làm:** A\n").questions[0]
+    a = parse_exam_text("# Bài làm\n## Câu 1\n**Đề bài:** Q  là gì?\n**Điểm tối đa:** 2\n**Bài làm:** A\n").questions[0]
+    b = parse_exam_text("# Bài làm\n## Câu 1\n**Đề bài:** Q là gì?\n**Điểm tối đa:** 2\n**Bài làm:** B khác\n").questions[0]
+    c = parse_exam_text("# Bài làm\n## Câu 1\n**Đề bài:** Q là gì?\n**Điểm tối đa:** 3\n**Bài làm:** A\n").questions[0]
     assert a.question_hash == b.question_hash != c.question_hash
+
+
+@pytest.mark.parametrize("exam_id", [".", "..", "../sentinel", "../../outside", "/tmp/sentinel", "..\\sentinel"])
+def test_unsafe_exam_ids_are_rejected(exam_id):
+    text = f"# Bài làm\n- exam_id: {exam_id}\n\n## Câu 1\n**Đề bài:** Q\n**Điểm tối đa:** 2\n**Bài làm:** A\n"
+    with pytest.raises(ExamFormatError, match="unsafe exam_id"):
+        parse_exam_text(text)
+
+
+@pytest.mark.parametrize("score", ["-2", "NaN", "Infinity", "1e309", "1,2.3", "2 điểm"])
+def test_invalid_score_values_are_rejected(score):
+    text = f"# Bài làm\n## Câu 1\n**Đề bài:** Q\n**Điểm tối đa:** {score}\n**Bài làm:** A\n"
+    with pytest.raises(ExamFormatError, match="Điểm tối đa"):
+        parse_exam_text(text)
+
+
+def test_raw_ocr_markdown_without_exam_marker_is_not_interpreted():
+    raw_ocr = (
+        "# Chương 1\n\n## Câu 1\nĐề bài: hồi quy tuyến tính\n"
+        "Điểm tối đa: 2\nBài làm: ví dụ OCR\n"
+    )
+    with pytest.raises(ExamFormatError, match="structured exam marker"):
+        parse_exam_text(raw_ocr)
 
 
 @pytest.mark.parametrize(
     "text",
     [
         "# no questions here",
-        "## Câu 1\n**Điểm tối đa:** 2\n**Bài làm:** A\n",
-        "## Câu 1\n**Đề bài:** Q\n**Bài làm:** A\n",
-        "## Câu 1\n**Đề bài:** Q\n**Điểm tối đa:** 2\n",
-        "## Câu 1\n**Đề bài:** Q\n**Điểm tối đa:** 1\n## Câu 1\n**Đề bài:** Q\n**Điểm tối đa:** 1\n",
+        "# Bài làm\n## Câu 1\n**Điểm tối đa:** 2\n**Bài làm:** A\n",
+        "# Bài làm\n## Câu 1\n**Đề bài:** Q\n**Bài làm:** A\n",
+        "# Bài làm\n## Câu 1\n**Đề bài:** Q\n**Điểm tối đa:** 2\n",
+        "# Bài làm\n## Câu 1\n**Đề bài:** Q\n**Điểm tối đa:** 1\n**Bài làm:** A\n## Câu 1\n**Đề bài:** Q\n**Điểm tối đa:** 1\n**Bài làm:** B\n",
     ],
 )
 def test_format_errors(text):

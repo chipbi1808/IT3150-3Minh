@@ -61,3 +61,19 @@ def test_parse_command(capsys, pptx_file, tmp_path):
     assert code == 0
     text = out_file.read_text(encoding="utf-8")
     assert "<!-- page 2 -->" in text and "PCA" in text
+
+
+def test_grade_cli_rejects_traversal_exam_id_without_touching_sentinel(capsys, tmp_path):
+    sentinel = tmp_path / "sentinel.txt"
+    sentinel.write_bytes(b"preserve")
+    exam = tmp_path / "unsafe.md"
+    exam.write_text(
+        "# Bài làm\n- exam_id: ../sentinel.txt\n- collection: ml101\n\n"
+        "## Câu 1\n**Đề bài:** Q\n**Điểm tối đa:** 1\n**Bài làm:** A\n",
+        encoding="utf-8",
+    )
+
+    code, _, err = run(capsys, "grade", "--exam", str(exam), "--out", str(tmp_path / "out"))
+    assert code == 2 and "unsafe exam_id" in err
+    assert sentinel.read_bytes() == b"preserve"
+    assert not list((tmp_path / "out").glob("run-*"))

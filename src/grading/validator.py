@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 from collections import Counter
 from collections.abc import Iterable
+from decimal import Decimal, InvalidOperation
 
 from pydantic import BaseModel, Field, FiniteFloat
 
@@ -70,6 +71,7 @@ def validate_grade(
     *,
     rubric_issues: Iterable[str] = (),
     require_evidence: bool = True,
+    answer_text: str | None = None,
 ) -> ValidatedGrade:
     if not math.isfinite(max_score) or max_score < 0:
         raise ValueError("max_score must be finite and non-negative")
@@ -107,30 +109,49 @@ def validate_grade(
             continue
         score = s.score
         if score < 0 or score > c.points + EPS:
-            clipped = min(max(score, 0.0), c.points)
-            issues.append(f"{c.id}: score {score:g} outside [0, {c.points:g}], clipped to {clipped:g}")
-            score = clipped
+            issues.append(f"{c.id}: score {score:g} is outside [0, {c.points:g}]; result requires review")
         fake = [e for e in s.evidence if e not in known]
         if fake:
             issues.append(f"{c.id}: evidence {fake} is not a retrieved chunk")
         evidence = [e for e in s.evidence if e in known]
         if require_evidence and not evidence:
             issues.append(f"{c.id}: no retrieved evidence supports this score")
+        answer_quotes = []
+        for quote in s.answer_quotes:
+            if not quote.strip():
+                issues.append(f"{c.id}: blank answer quote was rejected")
+            elif answer_text is not None and quote not in answer_text:
+                issues.append(f"{c.id}: answer quote is not an exact substring of the pinned answer")
+            else:
+                answer_quotes.append(quote)
+        if answer_text is not None and answer_text.strip() and not answer_quotes:
+            issues.append(f"{c.id}: no exact answer quote supports this score")
         scores.append(
             CriterionScore(
                 criterion_id=c.id,
                 score=score,
                 comment=s.comment,
                 evidence=evidence,
+                answer_quotes=answer_quotes,
             )
         )
 
-    total = round(sum(s.score for s in scores), 4)
-    if abs(result.total_score - total) > EPS:
-        issues.append(f"model total {result.total_score:g} != sum of criteria {total:g}; using {total:g}")
+    decimal_scores = [_decimal_value(s.score) for s in scores]
+    if any(value is None for value in decimal_scores):
+        issues.append("criterion score exceeds the four-decimal precision policy")
+    elif any(_fraction_digits(value) > 4 for value in decimal_scores if value is not None):
+        issues.append("criterion score exceeds the four-decimal precision policy")
+    total_decimal = sum((value for value in decimal_scores if value is not None), Decimal(0))
+    model_total = _decimal_value(result.total_score)
+    if model_total is None:
+        issues.append("model total exceeds the four-decimal precision policy")
+    elif _fraction_digits(model_total) > 4:
+        issues.append("model total exceeds the four-decimal precision policy")
+    elif model_total != total_decimal:
+        issues.append(f"model total {model_total} != exact criterion sum {total_decimal}; using {total_decimal}")
+    total = float(total_decimal)
     if total > max_score + EPS:
-        issues.append(f"total {total:g} exceeds max score {max_score:g}, clipped")
-        total = max_score
+        issues.append(f"total {total:g} exceeds max score {max_score:g}; result requires review")
 
     return ValidatedGrade(
         criteria=scores,
@@ -140,3 +161,17 @@ def validate_grade(
         status=STATUS_REVIEW if issues else STATUS_OK,
         issues=issues,
     )
+
+
+def _decimal_value(value: float) -> Decimal | None:
+    try:
+        result = Decimal(str(value))
+    except (InvalidOperation, ValueError):
+        return None
+    if not result.is_finite():
+        return None
+    return result
+
+
+def _fraction_digits(value: Decimal) -> int:
+    return max(0, -value.normalize().as_tuple().exponent)

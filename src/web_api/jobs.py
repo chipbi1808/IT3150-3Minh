@@ -1,6 +1,7 @@
 """One bounded executor, durable intents, existing capture/correction stages."""
 
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 import fcntl
 import json
 import os
@@ -54,6 +55,49 @@ class Jobs:
                         )
                         sub["revision"] += 1
                         self.store.save(db, "submission", sub)
+            for snapshot in self.store.list(db, "knowledge-snapshot"):
+                if snapshot["job"]["status"] == "running":
+                    snapshot["status"] = "interrupted"
+                    snapshot["job"].update(
+                        status="interrupted", errorCode="PROCESS_INTERRUPTED"
+                    )
+                    snapshot["updatedAt"] = datetime.now(timezone.utc).isoformat()
+                    self.store.save(db, "knowledge-snapshot", snapshot)
+            for attempt in self.store.list(db, "retrieval-run"):
+                if attempt["job"]["status"] == "running":
+                    attempt["status"] = "interrupted"
+                    attempt["job"].update(
+                        status="interrupted", errorCode="PROCESS_INTERRUPTED"
+                    )
+                    attempt["updatedAt"] = datetime.now(timezone.utc).isoformat()
+                    self.store.save(db, "retrieval-run", attempt)
+            for run in self.store.list(db, "grading-run"):
+                if run["job"]["status"] == "running":
+                    active_id = run.get("activeQuestionId")
+                    for question in run.get("questions", []):
+                        if question["questionId"] == active_id and question["status"] == "running":
+                            attempt_status = question.get("attempts", [{}])[-1].get("status")
+                            outcome = "unknown_outcome" if attempt_status == "dispatching" else "error"
+                            question["status"] = outcome
+                            question["errorCode"] = "PROCESS_INTERRUPTED"
+                            if question.get("attempts"):
+                                question["attempts"][-1].update(
+                                    status=outcome, errorCode="PROCESS_INTERRUPTED"
+                                )
+                    run["activeQuestionId"] = None
+                    terminal = {"complete", "needs_review", "noAnswer"}
+                    states = [item["status"] for item in run.get("questions", [])]
+                    if states and all(state in terminal for state in states):
+                        run["status"] = "complete"
+                        run["job"].update(status="complete", errorCode=None)
+                    elif any(state == "unknown_outcome" for state in states):
+                        run["status"] = "unknown_outcome"
+                        run["job"].update(status="interrupted", errorCode="PROCESS_INTERRUPTED")
+                    else:
+                        run["status"] = "interrupted"
+                        run["job"].update(status="interrupted", errorCode="PROCESS_INTERRUPTED")
+                    run["updatedAt"] = datetime.now(timezone.utc).isoformat()
+                    self.store.save(db, "grading-run", run)
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="web-ocr")
 
     def reconcile(self, run):
@@ -117,7 +161,16 @@ class Jobs:
             self.owner.close()
 
     def busy(self, db):
-        if any(run["job"]["status"] == "running" for run in self.store.list(db, "run")):
+        if any(run["job"]["status"] == "running" for run in self.store.list(db, "run")) or any(
+            snapshot["job"]["status"] == "running"
+            for snapshot in self.store.list(db, "knowledge-snapshot")
+        ) or any(
+            attempt["job"]["status"] == "running"
+            for attempt in self.store.list(db, "retrieval-run")
+        ) or any(
+            run["job"]["status"] == "running"
+            for run in self.store.list(db, "grading-run")
+        ):
             raise WebError("JOB_BUSY", 409)
 
     def sources(self, run):

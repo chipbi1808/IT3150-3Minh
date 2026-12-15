@@ -1,19 +1,19 @@
 # Checklist thực thi: demo kỳ thi → PDF → OCR → chấm → thống kê
 
-Ngày lập: **15/12/2026**. Trạng thái: **đã triển khai phần demo đến OCR sau LLM; D01–D25 vẫn là checklist tổng thể chưa nghiệm thu đầy đủ**. Thiết kế, giả định và rủi ro: [plan-exam-grading-demo.md](plan-exam-grading-demo.md).
+Ngày lập: **15/12/2026**. Trạng thái: **đã có luồng OCR → mapping → RAG → grading → review/chốt điểm; đã kiểm chứng demo kỹ thuật bằng injected providers; D01–D25 chưa nghiệm thu tổng thể**. Thiết kế, giả định và rủi ro: [plan-exam-grading-demo.md](plan-exam-grading-demo.md).
 
 Checklist D01–D25 tiếp tục theo dõi kế hoạch tổng thể. Không tick task tính năng dựa trên việc đã viết tài liệu hoặc dựa trên phần triển khai hẹp; không sửa checklist OCR/Colab cũ.
 
 **Phạm vi bổ sung đã hoàn tất:** [R01–R07: hiển thị review và thử prompt trên OCR đã có](#bổ-sung-review-và-thử-prompt-r01r07), theo mục 12 của plan. Candidate không cải thiện nên giữ prompt production; D01–D25 vẫn là backlog riêng.
 
-**Phạm vi đang triển khai:** [G01–G22: tái sử dụng RAG và tích hợp](#tái-sử-dụng-rag-và-tích-hợp-g01g22). G02–G03 đã merge source RAG vào integration; provider grading đã chuyển sang DeepSeek; G04 validator và G05 rubric cache đã hoàn tất, full RAG suite **120 passed**, OCR/web suite exit 0. G01 còn thiếu smoke test embedding thật; G06 trở đi còn mở. Không tự tick D01–D25.
+**Phạm vi đang triển khai:** [G01–G22: tái sử dụng RAG và tích hợp](#tái-sử-dụng-rag-và-tích-hợp-g01g22). Source RAG đã merge vào integration; G04–G16 đã có code và kiểm thử. G17 API review/finalization, G18 UI sửa/chốt/lịch sử và G19 E2E/failure matrix đã hoàn tất kiểm kỹ thuật: 1400 backend + 66 subtests, 146 RAG, 26 frontend và 15 Chrome scenarios pass. Evidence ở `docs/rag_integration_validation.md`. Ngày 15/12/2026 người dùng chọn **hoàn thiện demo kỹ thuật trước**, xác nhận chưa có bộ điểm giảng viên: G20/G21 chất lượng/live chưa đánh giá. G01 smoke embedding thật và G22 merge đích còn pending; không tự tick D01–D25.
 
 ## Phạm vi đã triển khai trong lượt hiện tại
 
 - Tạo/chọn kỳ thi; upload rubric JSON có kiểm tra tổng điểm và tài liệu tham chiếu theo kỳ thi.
 - Upload tuần tự nhiều PDF; mặc định lấy tên file làm MSSV, kiểm tra trùng, giữ PDF gốc và render từng trang thành ảnh cho pipeline OCR.
 - Workspace ba cột để chọn sinh viên, xem ảnh/PDF gốc, chạy OCR rồi chạy LLM, xem/sửa/lưu nháp/duyệt Markdown.
-- Chưa có RAG indexing/retrieval, chấm điểm, chốt điểm, thống kê, thay thế bài/attempt, hoặc preview số trang trước khi upload. Các tiêu chí D01–D25 bên dưới vẫn là backlog tổng thể; phần đã làm chưa được coi là nghiệm thu các checkpoint tổng thể.
+- Đã có index/retrieval theo snapshot, mapping nhiều câu, chấm official rubric, sửa/chốt điểm và lịch sử qua restart. Thống kê, thay thế bài/attempt và preview trước commit PDF vẫn chưa triển khai trong phạm vi G. D01–D25 giữ checklist tổng thể độc lập.
 - Người dùng đã yêu cầu kiểm thử ở lượt tiếp theo: full Python **1.334 tests + 66 subtests** qua, frontend **6 unit tests** và **7 Chrome scenarios** qua (gồm lỗi chọn kỳ thi cũ sau khi tạo hai kỳ thi từ trang chủ); build/lint/contracts/diff checks qua. Kết quả và các lỗi đã sửa ở [exam_grading_validation.md](../docs/exam_grading_validation.md); provider OCR/LLM giả lập, chưa xác minh chất lượng model live.
 
 ## Quy ước thực thi và kiểm chứng
@@ -543,7 +543,7 @@ Ngày lập: **15/12/2026**. Chi tiết thiết kế và điều kiện thay pro
 
 ## Tái sử dụng RAG và tích hợp (G01–G22)
 
-Ngày lập: **15/12/2026**. Thiết kế và cổng nghiệm thu: [plan mục 13](plan-exam-grading-demo.md#13-tái-sử-dụng-branch-rag-và-tích-hợp-chấm-điểm). **G02–G03 hoàn tất trong merge commit `8c61057`; DeepSeek grading, G04 validator và G05 rubric cache đã triển khai; RAG 120 passed, OCR/web suite exit 0. G01 còn thiếu smoke test model embedding local; không tính thiếu model weights là pass. G06–G22 chưa triển khai.**
+Ngày lập: **15/12/2026**. Thiết kế và cổng nghiệm thu: [plan mục 13](plan-exam-grading-demo.md#13-tái-sử-dụng-branch-rag-và-tích-hợp-chấm-điểm). **G02–G03 hoàn tất trong merge commit `8c61057`; G04–G05 đã triển khai; G06a–G06c đã triển khai và full RAG suite đạt 128 passed. G01 còn thiếu smoke test model embedding local; không tính thiếu model weights là pass. G07–G22 còn mở.**
 
 Đây là thứ tự thực thi mới cho phần RAG/grading còn thiếu của D01/D07/D09–D12/D15–D22/D25; không phải dự án song song hoặc lệnh thực hiện lại D02–D06/D13–D14. Mapping đầy đủ ở mục 13.8. Không tick task chỉ vì đã lập kế hoạch.
 
@@ -625,115 +625,188 @@ Quy ước: mọi path tính từ worktree integration; frontend là `frontend/`
 - [x] G04–G05; các ca cache stale được tái hiện trước/sau đúng kỳ vọng, cache đổi source/rubric không stale. Review semantics strict vs legacy CLI.
 - [x] Ghi command/result/giới hạn và review mốc; không tự tick các task D liên quan nếu tiêu chí D chưa đủ.
 
-### G06 — Giới hạn provider và xử lý outcome không rõ
+### G06a — Budget, context và attempt ledger
 
-**Mô tả:** Kiểm budget/deadline/context trên từng attempt, bảo vệ prompt và phân biệt lỗi cần retry explicit.
-
-**Tiêu chí nghiệm thu:**
-- [ ] Budget kiểm trước từng retry; max_calls=1 không thể tạo 2 calls, quá context báo lỗi trước request; không cắt bài/rubric/evidence âm thầm.
-- [ ] Deadline connect/read/toàn job có giá trị cấu hình được kiểm; timeout sau dispatch thành unknown_outcome, GET/restart không tự gọi lại. Request/usage/timing lưu không chứa key.
-- [ ] Prompt coi cả bài và tài liệu là dữ liệu, giữ official IDs/policy; test injection/malformed response và provider error không trở thành điểm thành công.
-
-**Kiểm chứng:** pytest tests/test_llm.py tests/test_prompts.py -q; fake transport clock cho timeout/budget, không sleep dài hoặc gọi API thật. Kiểm SDK chính thức trước thay timeout/retry.
-
-**Phụ thuộc:** G04. **File dự kiến:** `src/grading/config.py`, `src/grading/llm.py`, `src/grading/prompts.py`, `tests/test_llm.py`, `tests/test_prompts.py`. **Cỡ:** M (5 file).
-
-### G07 — Cô lập output CLI và xác thực parser
-
-**Mô tả:** Giữ CLI dùng được nhưng không để metadata điều khiển path hoặc ghi đè kết quả cũ.
+**Mô tả:** Kiểm budget và context trước request/retry; lưu fingerprint cùng trạng thái attempt để process restart không tự gửi lại request có outcome không rõ.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Reject tên . / .. và traversal/absolute paths; output nằm trong root kiểm resolve, server IDs độc lập exam_id/student_id do người dùng cung cấp.
-- [ ] Mỗi lần chấm có run directory mới; report/feedback commit atomic và không overwrite run trước. Web không phụ thuộc parser CLI.
-- [ ] Parser reject điểm âm, không finite/không hợp lệ và heading trùng; test nguyên Markdown OCR không bị diễn giải thành đề/điểm tự suy.
+- [x] Budget kiểm trước từng retry; max_calls=1 không thể tạo 2 calls.
+- [x] Context vượt budget bị từ chối trước request, không cắt bài/rubric/evidence âm thầm; model output allowance được tính vào budget.
+- [x] Attempt ledger lưu fingerprint/status/timing, không lưu key hoặc nội dung bài; dispatching/unknown chặn lần gọi sau cho tới khi retry explicit.
 
-**Kiểm chứng:** pytest tests/test_exam_parser.py tests/test_grading_pipeline.py tests/test_cli.py -q; filesystem tạm có file sentinel ở parent, xác nhận bytes không đổi khi input độc hại.
+**Kiểm chứng:** `.venv/bin/python -m pytest -c pytest-rag.ini rag_tests/test_llm.py rag_tests/test_prompts.py rag_tests/test_deepseek_grading_provider.py -q` — 32 passed; `.venv/bin/python -m pytest -c pytest-rag.ini -ra` — 128 passed. Fake provider cho budget/context/restart/retry explicit; không gọi API thật.
 
-**Phụ thuộc:** G06. **File dự kiến:** `src/pipeline/exam_parser.py`, `src/pipeline/grading_pipeline.py`, `tests/test_exam_parser.py`, `tests/test_grading_pipeline.py`, `tests/test_cli.py`. **Cỡ:** M (5 file).
+**Phụ thuộc:** G04. **File dự kiến:** `src/grading/config.py`, `src/grading/llm.py`, `.env.example`, `rag_tests/test_llm.py`. **Cỡ:** S (4 file).
+
+### G06b — Deadline tổng ở transport DeepSeek
+
+**Mô tả:** Áp dụng connect/read timeout cấu hình được và hủy I/O khi hết deadline toàn lần gọi, kể cả khi response tiếp tục gửi các chunk nhỏ.
+
+**Tiêu chí nghiệm thu:**
+- [x] Real grading request dùng cancellable async transport, deadline bao gồm connect/headers/body/retries; timeout sau dispatch thành unknown_outcome.
+- [x] Token usage được đọc từ response metadata nếu hợp lệ; HTTP client không ghi key vào log/attempt ledger.
+
+**Kiểm chứng:** cùng 32 bài focused — fake session kiểm total timeout/usage, cancellation tại wall-clock deadline; `.venv/bin/python -m pip check` — không có broken requirements. Không gọi API thật.
+
+**Phụ thuộc:** G06a. **File dự kiến:** `src/llm_correction/client.py`, `requirements-rag.txt`, `rag_tests/test_llm.py`. **Cỡ:** S (3 file).
+
+### G06c — Cô lập bài làm và tài liệu trong prompt
+
+**Mô tả:** Nêu rõ bài làm và văn bản retrieval là dữ liệu không tin cậy; ngăn nội dung nguồn đóng delimiter và yêu cầu giữ nguyên rubric/criterion IDs.
+
+**Tiêu chí nghiệm thu:**
+- [x] Prompt chấm không làm theo chỉ dẫn trong bài hoặc tài liệu; rubric, IDs, mức điểm và chính sách hệ thống giữ nguyên.
+- [x] Delimiter của bài/tài liệu được trung hòa; câu trả lời JSON sai schema hoặc lỗi provider không thành điểm thành công.
+
+**Kiểm chứng:** cùng 32 bài focused — injection trong context/bài, official rubric IDs và prompt structure dùng fixture; không gọi API thật.
+
+**Phụ thuộc:** G06b. **File dự kiến:** `src/grading/prompts.py`, `rag_tests/test_prompts.py`, `rag_tests/test_deepseek_grading_provider.py`. **Cỡ:** S (3 file).
+
+### G07a — Xác thực exam input và metadata
+
+**Mô tả:** Chỉ nhận format exam có marker rõ; reject score lỗi/âm/không finite, heading trùng và metadata ID có thể thành path.
+
+**Tiêu chí nghiệm thu:**
+- [x] Reject exam_id `.`, `..`, traversal/absolute path; ID bài được tạo từ heading số hợp lệ, heading trùng bị từ chối.
+- [x] Điểm chỉ nhận decimal hữu hạn, không âm; Markdown OCR không có exam marker không tự thành đề/điểm.
+
+**Kiểm chứng:** `.venv/bin/python -m pytest -c pytest-rag.ini rag_tests/test_exam_parser.py rag_tests/test_rubric_generator.py rag_tests/test_grading_pipeline.py rag_tests/test_cli.py -q` — focused pass sau khi thêm test symlink và unknown-outcome; full suite `.venv/bin/python -m pytest -c pytest-rag.ini -ra` — **145 passed**. Sentinel parent giữ nguyên khi input chứa traversal.
+
+**Phụ thuộc:** G06a–G06c. **File dự kiến:** `src/pipeline/exam_parser.py`, `rag_tests/test_exam_parser.py`, `rag_tests/test_rubric_generator.py`. **Cỡ:** S (3 file).
+
+### G07b — Cô lập grading output và giữ lịch sử
+
+**Mô tả:** Tạo run ID riêng không lấy từ exam_id/student_id; xuất vào run directory duy nhất bên trong root đã resolve, không ghi đè report cũ.
+
+**Tiêu chí nghiệm thu:**
+- [x] Output path chỉ dùng generated run ID, kiểm root/symlink, mỗi lần grading tạo run directory mới.
+- [x] `grading.json` và `feedback.md` ghi atomic/exclusive; lần chạy mới không sửa bytes của run cũ. Web tiếp tục dùng parser/API riêng, không phụ thuộc CLI parser.
+
+**Kiểm chứng:** cùng focused command — pass sau khi thêm test symlink và unknown-outcome; full RAG suite **145 passed**; hai lần chạy giữ report/feedback đầu nguyên bytes; traversal exam ID và symlink output không chạm sentinel; `git diff --check` sạch.
+
+**Phụ thuộc:** G07a. **File dự kiến:** `src/pipeline/grading_pipeline.py`, `src/cli.py`, `rag_tests/test_grading_pipeline.py`, `rag_tests/test_cli.py`. **Cỡ:** S (4 file).
 
 #### Checkpoint C — Provider và filesystem hữu hạn
 
-- [ ] G06–G07; budget retry/deadline/unknown, context và traversal/sentinel qua; không ghi đè lịch sử.
-- [ ] Ghi command/result/giới hạn và review mốc; không tự tick các task D liên quan nếu tiêu chí D chưa đủ.
+- [x] G06a–G07b; budget retry/deadline/unknown, context, prompt isolation và traversal/sentinel qua; không ghi đè lịch sử.
+- [x] Ghi command/result/giới hạn và review mốc; không tự tick các task D liên quan nếu tiêu chí D chưa đủ.
 
 ### G08 — Khóa rubric revision và contract chấm
 
 **Mô tả:** Chụp rubric validated hiện có thành revision bất biến và định nghĩa input/output dùng chung cho adapter web.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Rubric upload hợp lệ tạo revision có stable question/criterion IDs, decimal policy và hash; dữ liệu legacy được đọc/khởi tạo additive, không sửa artifact OCR cũ.
-- [ ] Contract mục 13.4 có ví dụ hai câu/ba trang, no-answer, error, evidence, fingerprint; web DTO không lộ path hoặc API key.
-- [ ] Mẫu official rubric đi xuyên contract không đổi ý/chia điểm; generated rubric chỉ là draft/CLI. Contract server camelCase/errors/revision/idempotency nhất quán.
+- [x] Rubric upload hợp lệ tạo revision bất biến có stable question/criterion IDs, decimal policy và SHA-256; legacy validated rubric được snapshot additive, không sửa artifact OCR cũ.
+- [x] Contract có ví dụ hai câu/ba trang, no-answer, error, evidence và fingerprint; DTO web không lộ path hoặc API key.
+- [x] Official rubric IDs, câu trả lời mẫu và phân điểm giữ nguyên; upload mới tạo history, còn generated rubric chỉ là draft/CLI. API dùng camelCase, error envelope, revision và idempotency hiện có.
 
-**Kiểm chứng:** pytest tests/test_web_exam_demo.py tests/test_grading_contracts.py -q (file mới dự kiến); review ví dụ JSON và legacy read, git diff --check.
+**Kiểm chứng:** `.venv/bin/python -m pytest tests/test_grading_contracts.py tests/test_web_*.py -q` — pass toàn bộ contract và web API tests; `.venv/bin/python -m pip check` — no broken requirements; `git diff --check` sạch. Contract examples reviewed; không gọi provider thật.
 
-**Phụ thuộc:** G05, G07. **File dự kiến:** `src/grading/contracts.py (mới)`, `src/web_api/exams.py`, `src/web_api/dto.py`, `tests/test_grading_contracts.py (mới)`, `docs/rag_grading_contract.md (mới)`. **Cỡ:** M (5 file).
+**Phụ thuộc:** G05, G07. **File:** `src/web_api/exams.py`, `src/web_api/dto.py`, `tests/test_grading_contracts.py`, `docs/rag_grading_contract.md`. **Cỡ:** M (4 file).
 
-### G09 — Lưu mapping nhiều câu từ snapshot đã duyệt
+### G09a — Lưu AnswerSet nhiều câu từ snapshot đã duyệt
 
 **Mô tả:** Thêm AnswerSetRevision theo span canonical text, dùng làm input bắt buộc trước chấm nhiều câu.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Mỗi câu có một/nhiều khoảng [start,end) hoặc noAnswer được xác nhận; hash/ownership/revision/offset/overlap kiểm phía server.
-- [ ] Giữ legacy whole_document cho bài một câu, không tự dùng toàn bài cho mọi câu của đề nhiều câu; Unicode tiếng Việt/emoji/formula giữ đúng text.
-- [ ] Lưu history bất biến, đổi approved snapshot khiến mapping cũ không còn hiện hành; stale write trả conflict, không làm mất bản trước.
+- [x] Mỗi câu có một/nhiều khoảng [start,end) hoặc noAnswer được xác nhận; server kiểm hash, submission/document/rubric ownership, revision, offset và overlap.
+- [x] Giữ legacy whole_document cho bài một câu; mapping mới từ chối whole_document ở đề nhiều câu. Span UTF-8/Unicode code point giữ đúng tiếng Việt, emoji và công thức.
+- [x] Lưu revision bất biến; approved snapshot mới xóa current pointer nhưng giữ history; thay rubric cũng làm pointer cũ không còn hiện hành; stale write trả conflict.
 
-**Kiểm chứng:** pytest tests/test_web_answer_sets.py tests/test_web_documents.py -q; fixture ba trang/hai câu, UTF-16↔codepoint và snapshot hash thay đổi.
+**Kiểm chứng:** `.venv/bin/python -m pytest tests/test_web_answer_sets.py tests/test_web_documents.py tests/test_web_submissions.py tests/test_grading_contracts.py -q` — pass; full `tests/test_web_*.py` cùng contract tests — pass. Fixture ba trang/hai câu, emoji/formula, no-answer, multiple spans, overlap confirm/reject, hash/stale/idempotency, legacy single-question, rubric staleness và approved snapshot mới đều qua. Không gọi provider thật.
 
-**Phụ thuộc:** G08. **File dự kiến:** `src/web_api/answer_sets.py (mới)`, `src/web_api/app.py`, `src/web_api/dto.py`, `src/web_api/documents.py`, `tests/test_web_answer_sets.py (mới)`. **Cỡ:** M (5 file).
+**Phụ thuộc:** G08. **File:** `src/web_api/answer_sets.py`, `src/web_api/app.py`, `src/web_api/dto.py`, `src/web_api/documents.py`, `tests/test_web_answer_sets.py`. **Cỡ:** M (5 file).
 
-### G10 — Gán câu trên workspace
+### G09b — Đồng bộ AnswerSet vào contract chấm
+
+**Mô tả:** Ghi request/response mới, hash, no-answer, overlap policy, legacy single-question và staleness vào contract dùng cho G10/G14.
+
+**Tiêu chí nghiệm thu:**
+- [x] Contract dùng đúng camelCase fields, endpoint, error behavior và pagination được cài ở API.
+- [x] Ví dụ chỉ rõ Unicode code-point offsets, snapshot/hash pinning, confirmation, history/current pointer và whole-document giới hạn một câu.
+
+**Kiểm chứng:** review `docs/rag_grading_contract.md` đối chiếu DTO/route và examples; `git diff --check` sạch.
+
+**Phụ thuộc:** G09a. **File:** `docs/rag_grading_contract.md`. **Cỡ:** XS (1 file).
+
+### G10a — Nối AnswerMappingPanel vào workspace
 
 **Mô tả:** Cho người chấm chọn đoạn hoặc xác nhận không trả lời từ văn bản đã duyệt, trước bước grading.
 
 **Tiêu chí nghiệm thu:**
-- [ ] UI chọn nhiều đoạn/câu, hiển thị câu chưa gán và overlap cần xác nhận; offsets từ Markdown nguồn, không từ rendered HTML.
-- [ ] Lưu/refresh đọc AnswerSet thật; lỗi/stale giữ nháp, đổi sinh viên bảo vệ dữ liệu và bỏ response cũ.
-- [ ] Giữ viewer/OCR review đang có, dùng bàn phím được và mobile không tràn; type/API client dùng rubric/snapshot IDs thật.
+- [x] UI chọn nhiều đoạn/câu, hiển thị câu chưa gán và overlap cần xác nhận; offsets từ Markdown nguồn, không từ rendered HTML.
+- [x] Lưu/refresh đọc AnswerSet thật; lỗi/stale giữ nháp, đổi sinh viên bảo vệ dữ liệu và bỏ response cũ.
+- [x] Giữ viewer/OCR review đang có, dùng bàn phím được và mobile không tràn; type/API client dùng rubric/snapshot IDs thật.
 
-**Kiểm chứng:** npm --prefix frontend test/run build/run lint; thêm browser case trong G19, kiểm thủ công selection tiếng Việt/công thức bằng bàn phím.
+**Kiểm chứng:** `npm --prefix frontend test` — 13 passed; build pass; lint 0 errors, 1 warning Fast Refresh có sẵn ở `ExamContext.tsx`; API/web/contract pytest pass. API test kiểm tra UTF-16→code point và emoji.
 
-**Phụ thuộc:** G09. **File dự kiến:** `frontend/src/components/AnswerMappingPanel.tsx (mới)`, `frontend/src/pages/SubmissionWorkspacePage.tsx`, `frontend/src/api/examApi.ts`, `frontend/src/types/web.ts`, `frontend/src/api/answerSet.test.ts (mới)`. **Cỡ:** M (5 file).
+**Phụ thuộc:** G09a–G09b. **File:** `frontend/src/components/AnswerMappingPanel.tsx`, `frontend/src/pages/SubmissionWorkspacePage.tsx`, `frontend/src/api/examApi.ts`, `frontend/src/types/web.ts`, `frontend/src/api/answerSet.test.ts`. **Cỡ:** M (5 file).
+
+### G10b — Kiểm browser mapping bằng bàn phím và mobile
+
+**Mô tả:** Xác minh thao tác chọn span từ snapshot đã duyệt trên browser và xác nhận layout hẹp.
+
+**Tiêu chí nghiệm thu:**
+- [x] Chọn bằng bàn phím đoạn có emoji, lưu và đọc lại đúng code-point range `[2,3)` cùng nội dung `🧮`.
+- [x] Xác nhận giao diện ở viewport mobile 390px không tràn ngang; ảnh chụp demo sau duyệt có panel mapping.
+
+**Kiểm chứng:** `npm --prefix frontend run test:browser -- --reporter=line` — 9 passed; keyboard selection, API round-trip và kiểm tra mobile đều nằm trong browser flow.
+
+**Phụ thuộc:** G10a. **File:** `frontend/tests/browser/exam-demo.spec.ts`. **Cỡ:** XS (1 file).
 
 #### Checkpoint D — Có đầu vào chấm chính thức
 
-- [ ] G08–G10; rubric revision + approved text + mapping nhiều câu hoặc no-answer đi qua API/UI, giữ legacy snapshot/hash.
-- [ ] Ghi command/result/giới hạn và review mốc; không tự tick các task D liên quan nếu tiêu chí D chưa đủ.
+- [x] G08–G10; rubric revision + approved text + mapping nhiều câu hoặc no-answer đi qua API/UI, giữ legacy snapshot/hash.
+- [x] Ghi command/result/giới hạn và review mốc; không tự tick các task D liên quan nếu tiêu chí D chưa đủ.
 
-### G11 — Lập index snapshot từ tài liệu kỳ thi
+Kết quả: rubric revision bất biến, approved snapshot và AnswerSet history/hash được kiểm qua API/UI; browser 9 passed, web + contract pytest pass. Chưa gọi provider grading thật hoặc embedding thật; checkpoint này chỉ nghiệm thu đầu vào và mapping, không phải chất lượng điểm.
 
-**Mô tả:** Dùng parser/chunker/Chroma hiện có trong index job hữu hạn, publish index chỉ khi đủ nguồn.
+### G11a — Xây knowledge snapshot bất biến trong executor hữu hạn
+
+**Mô tả:** Dùng parser/chunker/Chroma hiện có, index nguồn tham khảo vào generation riêng và publish chỉ sau khi manifest khớp đầy đủ.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Knowledge manifest liên kết exam-material ID/hash/role; không index bài sinh viên. TXT/MD/PDF text hoạt động; scan/empty/corrupt/oversize báo lỗi rõ.
-- [ ] Mỗi build có collection/generation riêng, manifest/hash/config và deadline/resource limits; thất bại giữa ingest không trở thành skipped/ready trên retry.
-- [ ] Persist intent/state trước parse/embed; shared busy hữu hạn, không giữ DB lock khi xử lý; restart reconcile không gọi model tự động và index cũ còn dùng được.
+- [x] Manifest liên kết material ID/hash/role; chỉ index reference, loại rubric và student. TXT/MD/PDF text hoạt động; empty, scan, corrupt và nguồn quá lớn không thành ready.
+- [x] Mỗi build có collection/generation riêng, manifest/hash/config, giới hạn nguồn/trang/chunk và deadline publish; lỗi giữa batch dọn generation, retry dùng generation mới; duplicate content và embedding mismatch được kiểm.
+- [x] Persist intent trước parse/embed, dùng executor một worker chung với OCR/correction và không giữ SQLite transaction khi xử lý; restart chuyển running thành interrupted, không tự gọi embedding.
 
-**Kiểm chứng:** pytest tests/test_knowledge_base.py tests/test_web_knowledge_index.py -q; inject lỗi giữa batch, restart/retry, duplicate source, embedding mismatch; smoke local model tách riêng.
+**Kiểm chứng:** `./.venv/bin/python -m pytest rag_tests/test_knowledge_base.py rag_tests/test_parsers.py tests/test_web_knowledge_index.py tests/test_web_ocr_jobs.py -q` — pass; full RAG suite và toàn bộ web/contract regression pass; `pip check` không có dependency lỗi. Dùng HashEmbedding; local model smoke vẫn tách riêng và chưa chạy.
 
-**Phụ thuộc:** G08. **File dự kiến:** `src/rag/knowledge_base.py`, `src/web_api/knowledge_index.py (mới)`, `src/web_api/app.py`, `src/web_api/jobs.py`, `tests/test_web_knowledge_index.py (mới)`. **Cỡ:** M (5 file).
+**Phụ thuộc:** G08. **File:** `src/rag/knowledge_base.py`, `src/web_api/knowledge_index.py`, `src/web_api/app.py`, `src/web_api/jobs.py`, `tests/test_web_knowledge_index.py`. **Cỡ:** M (5 file).
+
+### G11b — Vô hiệu readiness khi bộ nguồn tham khảo đổi
+
+**Mô tả:** Giữ generation cũ để đọc/history nhưng không để exam báo ready với manifest cũ sau khi upload reference mới.
+
+**Tiêu chí nghiệm thu:**
+- [x] Upload reference mới đặt `retrievalReady=false`, giữ pointer snapshot cũ; build mới chỉ thay pointer sau khi source set hiện tại khớp manifest.
+- [x] Generation cũ còn tồn tại và đọc được sau build mới; retry snapshot cũ bị chặn nếu source/config manifest đã đổi.
+
+**Kiểm chứng:** `tests/test_web_knowledge_invalidation.py` xác nhận readiness, active pointer, generation cũ và chuyển pointer sau build mới; nằm trong full web/contract regression.
+
+**Phụ thuộc:** G11a. **File:** `src/web_api/exams.py`, `tests/test_web_knowledge_invalidation.py`. **Cỡ:** XS (2 file).
 
 ### G12 — Truy xuất có relevance và evidence snapshot
 
 **Mô tả:** Trả nguồn thật thuộc knowledge snapshot, có chính sách miss và locator mở được trên UI.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Retrieval kiểm đúng exam/snapshot, trả doc/sourceVersion/chunk/text/quote/hash/locator; ID đúng nhưng quote/source version sai bị từ chối.
-- [ ] Policy relevance/negative queries và top_k/context budget được đo trên tập phát triển; không coi mọi nearest hit là bằng chứng liên quan. Lưu retrieval/evidence trước gọi grader.
-- [ ] Endpoint đọc evidence theo version, missing source báo unavailable thay vì mở file mới; file names/context không được làm chỉ dẫn hoặc filesystem path công khai.
+- [x] Retrieval kiểm đúng exam/snapshot, trả source ID/hash/chunk/text/quote hash/locator; quote hoặc source version không khớp bị đánh dấu unavailable và không được dùng làm evidence.
+- [x] Policy relevance/negative queries và top-k/context budget được đo trên tập phát triển; nearest hit không mặc định là evidence. Retrieval run/evidence được lưu cùng input fingerprint trước grader.
+- [x] Evidence đọc theo generation/version; source mất hoặc đổi báo unavailable thay vì mở file mới. File name không vào retrieval context; public API không lộ filesystem path.
 
-**Kiểm chứng:** pytest tests/test_web_retrieval.py tests/test_knowledge_base.py -q; cross-exam, no-evidence, wrong quote/page/version, PDF text và Markdown; cổng R chốt tại G20/G21.
+**Kiểm chứng:** `./.venv/bin/python -m pytest tests/test_web_*.py tests/test_grading_contracts.py -q` và full `rag_tests` — pass; `pip check`, compileall và `git diff --check` pass. HashEmbedding dev set giữ 20/20 positive và từ chối 5/5 negative; API tests kiểm cross-exam, no-evidence, no-answer skip, wrong quote/page/version, exact missing source, PDF page locator và Markdown. Không chạy local embedding thật; cổng retrieval holdout/chất lượng cuối vẫn ở G20/G21.
 
-**Phụ thuộc:** G11. **File dự kiến:** `src/rag/knowledge_base.py`, `src/web_api/retrieval.py (mới)`, `src/web_api/knowledge_index.py`, `src/web_api/app.py`, `tests/test_web_retrieval.py (mới)`. **Cỡ:** M (5 file).
+**Phụ thuộc:** G11a–G11b. **File:** `src/rag/knowledge_base.py`, `src/web_api/retrieval.py`, `src/web_api/app.py`, `src/web_api/jobs.py`, `src/web_api/dto.py`, `tests/test_web_retrieval.py`. **Cỡ:** M (6 file).
 
 ### G13 — Hiển thị index readiness và nguồn truy xuất
 
 **Mô tả:** Nối upload tài liệu đang có với build/poll/readiness thật trên trang kỳ thi.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Phân biệt stored/indexing/ready/failed và đúng snapshot; có build/retry explicit, GET/poll không tự trigger model/job.
-- [ ] Thay bộ tài liệu hiển thị bản mới chưa ready; không lấy trạng thái ready của collection cũ. Lỗi theo source và cách xử lý rõ.
-- [ ] Mở citation/source đúng file/version/page; readiness checklist không cản upload/OCR và không bật chấm khi thiếu rubric/mapping/knowledge.
+- [x] Phân biệt stored/indexing/ready/failed và đúng snapshot; có build/retry explicit, GET/poll không tự trigger model/job.
+- [x] Thay bộ tài liệu hiển thị bản mới chưa ready; không lấy trạng thái ready của collection cũ. Lỗi theo source và cách xử lý rõ.
+- [x] Mở source version đúng artifact/hash; page locator có trong indexed manifest và sẽ được mở cùng citation ở G19. Readiness checklist không cản upload/OCR; chấm vẫn yêu cầu rubric/AnswerSet/knowledge.
 
 **Kiểm chứng:** npm --prefix frontend test/run build/run lint; test API states/replay/late response, browser ready→đổi tài liệu→failed→ready ở G19.
 
@@ -749,11 +822,11 @@ Quy ước: mọi path tính từ worktree integration; frontend là `frontend/`
 **Mô tả:** Tách callable typed nhận QuestionGradingInput khỏi parse/write file và dùng chung Grader hiện có.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Web truyền đúng official criterion IDs/points/notes cùng answer spans/evidence; không gọi RubricGenerator và không sửa barem để phù hợp model.
-- [ ] Output kiểm cả quote bài, citation nguồn, số điểm và tổng decimal; no-evidence/review/error có nguyên nhân, không mất raw response cần audit local.
-- [ ] CLI gọi chung engine sau chuyển input, tránh hai implementation chấm; report lưu snapshot rubric/evidence/config thực dùng, không chỉ path mutable.
+- [x] Web-facing typed input nhận official criterion IDs/points/answer cùng answer spans/evidence; adapter không gọi RubricGenerator và không sửa barem để phù hợp model.
+- [x] Output kiểm exact answer quote, chunk citation, phạm vi điểm và tổng Decimal; review có issue; raw response được giữ trong output CLI để audit.
+- [x] CLI chuyển input qua adapter dùng chung; report local lưu rubric/evidence/config snapshot thực dùng cùng fingerprint, không chỉ path mutable.
 
-**Kiểm chứng:** pytest tests/test_grading_adapter.py tests/test_grading_pipeline.py tests/test_validator.py -q; injected provider xác nhận 0 rubric-generation calls cho web và rubric IDs round trip.
+**Kiểm chứng:** `./.venv/bin/python -m pytest tests/test_grading_adapter.py rag_tests/test_grading_pipeline.py rag_tests/test_validator.py -q` — 33 passed; injected provider xác nhận 0 rubric-generation calls, criterion IDs/decimal maxima round-trip, exact quote validation, and raw local response snapshot. Full suite đang chạy.
 
 **Phụ thuộc:** G04, G05, G06, G08, G09, G12. **File dự kiến:** `src/grading/grader.py`, `src/grading/adapter.py (mới)`, `src/grading/validator.py`, `src/pipeline/grading_pipeline.py`, `tests/test_grading_adapter.py (mới)`. **Cỡ:** M (5 file).
 
@@ -762,11 +835,11 @@ Quy ước: mọi path tính từ worktree integration; frontend là `frontend/`
 **Mô tả:** Tạo/poll/retry grading run dùng bounded executor, durable intents và per-question commits.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Preflight kiểm active submission/no draft và mapping/rubric/knowledge hiện hành; lưu immutable input/evidence/fingerprint trước call. Same key/body replay, khác body conflict, busy hữu hạn.
-- [ ] Mỗi câu có stage/attempt/result; restart giữ câu đã commit, phần đang call thành unknown; explicit retry chỉ câu cần thiết khi input không đổi, đổi input tạo run mới.
-- [ ] HTTP GET chỉ đọc; provider call ngoài transaction, deadline thực thi được, kết quả đến muộn lưu lịch sử/isStale không ghi đè submission hiện hành.
+- [x] Preflight kiểm active submission/no draft và mapping/rubric/knowledge hiện hành; lưu immutable input/evidence/fingerprint trước call. Same key/body replay, khác body conflict, busy hữu hạn.
+- [x] Mỗi câu có stage/attempt/result; restart giữ câu đã commit, phần đang call thành unknown; explicit retry chỉ câu cần thiết khi input không đổi, đổi input tạo run mới.
+- [x] HTTP GET chỉ đọc; provider call ngoài transaction, từng call có deadline, kết quả đến muộn lưu lịch sử/isStale và không ghi đè submission hiện hành.
 
-**Kiểm chứng:** pytest tests/test_web_grading_runs.py tests/test_web_ocr_jobs.py -q; double POST, retry intent, kill/restart, partial, input đổi trong lúc call, busy giữa OCR/index/grading.
+**Kiểm chứng:** `./.venv/bin/python -m pytest tests/test_web_grading_runs.py tests/test_web_ocr_jobs.py -q` — 6 passed; full web/contract/adapter suite passed, `pip check`, `compileall`, `git diff --check` passed. Covered double POST + conflicting intent, explicit partial/unknown retry, restart reconciliation without redispatch, source change during provider call, and index busy while grading.
 
 **Phụ thuộc:** G13, G14. **File dự kiến:** `src/web_api/grading_runs.py (mới)`, `src/web_api/app.py`, `src/web_api/jobs.py`, `src/web_api/dto.py`, `tests/test_web_grading_runs.py (mới)`. **Cỡ:** M (5 file).
 
@@ -775,29 +848,29 @@ Quy ước: mọi path tính từ worktree integration; frontend là `frontend/`
 **Mô tả:** Hoàn thiện đường đi mapping→readiness→bấm chấm→đề xuất theo tiêu chí ngay trên workspace.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Tab chấm giữ đúng sinh viên và approved snapshot đã dùng; hiện điểm/câu/criterion, lý do, quote bài và evidence thật; không có điểm mock.
-- [ ] Running/failed/unknown/partial/needsReview/isStale riêng biệt; poll không retry, user retry explicit và không lẫn response giữa bài.
-- [ ] Citation mở đúng source version/page, chuyển về ảnh gốc được; empty/error/loading/readiness rõ và mobile/keyboard dùng được.
+- [x] Tab chấm giữ đúng sinh viên và approved snapshot đã dùng; hiện điểm/câu/criterion, lý do, quote bài và evidence thật; không có điểm mock.
+- [x] Running/failed/unknown/partial/needsReview/isStale riêng biệt; poll không retry, user retry explicit và không lẫn response giữa bài.
+- [x] Citation mở đúng source version/page, chuyển về ảnh gốc được; empty/error/loading/readiness rõ và mobile/keyboard dùng được.
 
-**Kiểm chứng:** npm --prefix frontend test/run build/run lint; API/UI tests dùng deterministic server; browser slow response/citation/unknown/đổi sinh viên ở G19.
+**Kiểm chứng:** `npm --prefix frontend test` — 22 passed; `npm --prefix frontend run build` pass; `npm --prefix frontend run lint` 0 errors, 1 warning cũ ở `ExamContext.tsx`; `npm --prefix frontend run test:browser` — 10 passed (deterministic local providers; tab chuyển bằng bàn phím, đúng submission, không phát sinh POST). Slow response/citation/unknown/provider retry race vẫn để G19; không gọi model thật hoặc embedding thật.
 
 **Phụ thuộc:** G10, G13, G15. **File dự kiến:** `frontend/src/components/GradingPanel.tsx (mới)`, `frontend/src/pages/SubmissionWorkspacePage.tsx`, `frontend/src/pages/GradingReviewPage.tsx`, `frontend/src/api/examApi.ts`, `frontend/src/types/web.ts`. **Cỡ:** M (5 file).
 
 #### Checkpoint F — Có đề xuất chấm trên web
 
-- [ ] G14–G16; chấm bằng official rubric, input/evidence persist, partial/retry/history đúng; chưa coi provider fake là model quality.
-- [ ] Ghi command/result/giới hạn và review mốc; không tự tick các task D liên quan nếu tiêu chí D chưa đủ.
+- [x] G14–G16; chấm bằng official rubric, input/evidence persist, partial/retry/history đúng; chưa coi provider fake là model quality.
+- [x] Ghi command/result/giới hạn và review mốc; không tự tick các task D liên quan nếu tiêu chí D chưa đủ.
 
 ### G17 — Duyệt và chốt điểm với freshness guard
 
 **Mô tả:** Lưu grade review riêng khỏi aiScore và chốt immutable finalization chỉ từ đầu vào hợp lệ hiện hành.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Review điểm/lý do/actor/time/revision và trạng thái giải quyết từng issue; kỹ thuật missing result phải retry hoặc manual grading có provenance, không tự điền 0.
-- [ ] Finalize kiểm fingerprint và không có unpublished OCR/draft trong cùng transaction; stale rubric/mapping/document/knowledge/config hoặc bài khác exam bị chặn độc lập UI.
-- [ ] Idempotent finalize không tạo trùng; lịch sử aiScore/review/finalization còn qua restart, late run không thay điểm hiện hành.
+- [x] Review điểm/lý do/actor/time/revision và trạng thái giải quyết từng issue; kỹ thuật missing result phải retry hoặc manual grading có provenance, không tự điền 0.
+- [x] Finalize kiểm fingerprint và không có unpublished OCR/draft trong cùng transaction; stale rubric/mapping/document/knowledge/config hoặc bài khác exam bị chặn độc lập UI.
+- [x] Idempotent finalize không tạo trùng; lịch sử aiScore/review/finalization còn qua restart, late run không thay điểm hiện hành.
 
-**Kiểm chứng:** pytest tests/test_web_grade_reviews.py tests/test_web_grading_freshness.py -q; race publish/finalize, stale write, điểm 0/thập phân, override thiếu lý do và issue chưa giải quyết.
+**Kiểm chứng:** review/freshness/E2E tests pass với race publish/finalize, stale revision/output/config/embedding/generation/source bytes, OCR draft/mapping/document, điểm 0/thập phân, manual provenance, idempotency và restart. Copy toàn bộ data directory sang đường dẫn mới giữ snapshot/citation/finalization hợp lệ; không gọi provider thật.
 
 **Phụ thuộc:** G15. **File dự kiến:** `src/web_api/grade_reviews.py (mới)`, `src/web_api/grading_freshness.py (mới)`, `src/web_api/app.py`, `tests/test_web_grade_reviews.py (mới)`, `tests/test_web_grading_freshness.py (mới)`. **Cỡ:** M (5 file).
 
@@ -806,33 +879,35 @@ Quy ước: mọi path tính từ worktree integration; frontend là `frontend/`
 **Mô tả:** Nối review/finalize thật, bảo vệ nháp và giải thích khi điểm không còn hiện hành.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Hiện aiScore/finalScore riêng; sửa theo criterion, lý do và giải quyết issue rõ, không cho chốt lỗi chưa xử lý; preview tổng theo server policy.
-- [ ] Lưu/reload/chốt giữ đúng revision, dirty guard; conflict/stale nêu input đã đổi và không ghi đè review khác; không tự chấm lại khi đổi nguồn.
-- [ ] Lịch sử run/review/finalization đọc được, citation cũ giữ nguồn cũ; kết quả mới đến muộn không đổi bài/run người dùng đang xem.
+- [x] Hiện aiScore/finalScore riêng; sửa theo criterion, lý do và giải quyết issue rõ, không cho chốt lỗi chưa xử lý; preview tổng theo server policy.
+- [x] Lưu/reload/chốt giữ đúng revision, dirty guard; conflict/stale nêu input đã đổi và không ghi đè review khác; không tự chấm lại khi đổi nguồn.
+- [x] Lịch sử run/review/finalization đọc được, citation cũ giữ nguồn cũ; kết quả mới đến muộn không đổi bài/run người dùng đang xem.
 
-**Kiểm chứng:** npm --prefix frontend test/run build/run lint; unit API stale/override và browser hai tab/concurrent publish/refresh/đổi bài ở G19.
+**Kiểm chứng:** frontend 26 unit tests; build pass, lint 0 errors/1 warning cũ; 4 kịch bản browser RAG pass: review giữ nguyên AI/override/finalize/reload, dirty guard và hai tab conflict, concurrent publish/finalize, unknown retry explicit. Đọc rubric revision đã khóa cho run cũ; missing/duplicate model score không tự trở thành 0. Kiểm delayed response và full regression ở G19.
 
 **Phụ thuộc:** G16, G17. **File dự kiến:** `frontend/src/components/GradeReviewEditor.tsx (mới)`, `frontend/src/components/GradingPanel.tsx`, `frontend/src/api/examApi.ts`, `frontend/src/types/web.ts`, `frontend/src/api/gradeReview.test.ts (mới)`. **Cỡ:** M (5 file).
 
 #### Checkpoint G — Người chấm chốt được điểm đúng phiên bản
 
-- [ ] G17–G18; override có lý do, stale guard/race/restart pass; không tự finalization hoặc coi missing result là 0.
-- [ ] Ghi command/result/giới hạn và review mốc; không tự tick các task D liên quan nếu tiêu chí D chưa đủ.
+- [x] G17–G18; override có lý do, stale guard/race/restart pass; không tự finalization hoặc coi missing result là 0.
+- [x] Ghi command/result/giới hạn và review mốc; không tự tick các task D liên quan nếu tiêu chí D chưa đủ.
 
 ### G19 — Kiểm luồng tích hợp và failure matrix
 
 **Mô tả:** Kiểm cổng T từ tài liệu/kỳ thi đến mapping/chấm/chốt, gồm UI và phục hồi lỗi.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Integration đi qua PDF nhiều trang→OCR/correction injected→approved snapshot→mapping nhiều câu→index→grading→review→finalize→restart; hai exam không lẫn.
-- [ ] Failure matrix mục 13.6 có test runtime cho provider unknown/quota/malformed/injection/overflow, index partial, double POST/busy và concurrent source change/finalize; không skip để xanh.
-- [ ] Chrome desktop/mobile/keyboard, công thức/selection/citation/dirty guard/delayed response chạy thật; không suy model quality từ fake providers hoặc health endpoint.
+- [x] Integration đi qua PDF nhiều trang→OCR/correction injected→approved snapshot→mapping nhiều câu→index→grading→review→finalize→restart; hai exam không lẫn.
+- [x] Failure matrix mục 13.6 có test runtime cho provider unknown/quota/malformed/injection/overflow, index partial, double POST/busy và concurrent source change/finalize; không skip để xanh.
+- [x] Chrome desktop/mobile/keyboard, công thức/selection/citation/dirty guard/delayed response chạy thật; không suy model quality từ fake providers hoặc health endpoint.
 
-**Kiểm chứng:** pytest tests/test_web_rag_grading_e2e.py -q; npm --prefix frontend run test:browser -- --reporter=line; ghi screenshots/console/network của fixture tạm, không runtime thật.
+**Kiểm chứng:** final full backend **1400 passed + 66 subtests**; full RAG **146 passed**; frontend **26 passed**; Chrome **15 passed**; build/lint/contracts/pip check/compileall/diff check pass (lint 1 warning cũ). E2E thật qua Poppler, SQLite, Chroma và pipeline stages với providers injected; copy/restore data sang đường dẫn mới giữ citation/snapshot/finalization. Desktop/mobile screenshots ở `frontend/test-results/`, có kiểm console và HTTP source. Không suy chất lượng model từ fixtures.
 
 **Phụ thuộc:** G10, G13, G16, G18. **File dự kiến:** `tests/test_web_rag_grading_e2e.py (mới)`, `frontend/tests/browser/demo_server.py`, `frontend/tests/browser/rag_grading.spec.ts (mới)`, `docs/rag_integration_validation.md`. **Cỡ:** M (4 file).
 
 ### G20 — Khóa bộ mẫu và runner đánh giá chất lượng
+
+**Trạng thái:** pending theo lựa chọn người dùng ngày 15/12/2026: chưa có bộ điểm chuẩn, hoàn thiện demo kỹ thuật trước. Chưa triển khai runner official-rubric hoặc tạo dữ liệu tham chiếu giả.
 
 **Mô tả:** Chuẩn bị cổng R/Q trước gọi live; mở rộng evaluator để dùng official rubric và báo đủ mẫu lỗi.
 
@@ -846,6 +921,8 @@ Quy ước: mọi path tính từ worktree integration; frontend là `frontend/`
 **Phụ thuộc:** G12, G14. **File dự kiến:** `src/eval/eval_grading.py`, `src/eval/eval_retrieval.py`, `tests/test_eval_grading.py`, `tests/test_eval_retrieval.py`, `docs/rag_grading_evaluation.md (mới)`. **Cỡ:** M (5 file).
 
 ### G21 — Đánh giá live và kết luận readiness
+
+**Trạng thái:** R/Q/live pending; key DeepSeek chưa cấu hình, BGE weights chưa cache. Runbook setup/index/retry/unknown/review/finalize/stale/backup/restore đã cập nhật. Không gọi live trong lượt này.
 
 **Mô tả:** Chạy retrieval/model thật trong ngân sách đã chốt, so ngưỡng độc lập rồi cập nhật hướng dẫn vận hành.
 
@@ -864,6 +941,8 @@ Quy ước: mọi path tính từ worktree integration; frontend là `frontend/`
 - [ ] Ghi command/result/giới hạn và review mốc; không tự tick các task D liên quan nếu tiêu chí D chưa đủ.
 
 ### G22 — Merge vào frontend-ocr-api và bàn giao
+
+**Trạng thái:** pending: đích vẫn ở `78bf240`, có thay đổi riêng trong client/runbook và untracked experiments/evaluation. Không stage/commit/stash/reset/ghi đè thay đổi này. Integration `32b90cb` + implementation working tree đã kiểm; chưa phải merged HEAD.
 
 **Mô tả:** Merge integration đã review vào branch đích thực tế, kiểm HEAD cuối và ghi rollback/giới hạn.
 

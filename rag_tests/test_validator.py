@@ -28,16 +28,24 @@ def test_valid_grade_is_ok():
     assert g.criteria[0].evidence == ["aaaa:0001"]
 
 
-def test_score_above_criterion_limit_is_clipped():
+def test_score_above_criterion_limit_is_preserved_for_review():
     g = validate_grade(result(3, 1), rubric(2, 1), 3, CHUNKS)
-    assert g.criteria[0].score == 2 and g.total_score == 3
+    assert g.criteria[0].score == 3 and g.total_score == 4
     assert g.status == STATUS_REVIEW
-    assert any("clipped" in i for i in g.issues)
+    assert any("outside" in i for i in g.issues)
 
 
 def test_total_is_recomputed():
     g = validate_grade(result(1, 1, total=3), rubric(2, 1), 3, CHUNKS)
     assert g.total_score == 2 and g.status == STATUS_REVIEW
+
+
+def test_fractional_precision_over_four_places_needs_review_without_rounding():
+    g = validate_grade(result(1.23456, 1), rubric(2, 1), 3, CHUNKS)
+    assert g.total_score == 2.23456
+    assert g.criteria[0].score == 1.23456
+    assert g.status == STATUS_REVIEW
+    assert any("four-decimal" in issue for issue in g.issues)
 
 
 def test_small_model_total_mismatch_still_needs_review():

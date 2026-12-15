@@ -7,7 +7,7 @@ from src.pipeline.exam_parser import parse_exam_text
 from src.rubric.generator import RubricGenerator
 
 QA = parse_exam_text(
-    "## Câu 1\n**Đề bài:** Overfitting là gì? Nêu cách giảm overfitting.\n**Điểm tối đa:** 3\n**Bài làm:** x\n"
+    "# Bài làm\n- exam_id: rubric-test\n\n## Câu 1\n**Đề bài:** Overfitting là gì? Nêu cách giảm overfitting.\n**Điểm tối đa:** 3\n**Bài làm:** x\n"
 ).questions[0]
 
 ANSWER_KEY = """# Đáp án

@@ -12,6 +12,7 @@ import re
 from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
+from time import monotonic
 from typing import Any
 from uuid import uuid4
 
@@ -151,6 +152,11 @@ class KnowledgeBase:
         collection: str,
         paths: Iterable[str | Path],
         doc_type: str = "tai_lieu",
+        *,
+        max_file_bytes: int | None = None,
+        max_pages: int | None = None,
+        max_chunks: int | None = None,
+        deadline_seconds: float | None = None,
     ) -> list[dict]:
         """Parse, chunk, embed and store files. Returns one report per file.
 
@@ -159,6 +165,12 @@ class KnowledgeBase:
         """
         if doc_type not in DOC_TYPES:
             raise ValueError(f"doc_type must be one of {DOC_TYPES}, got {doc_type!r}")
+        started = monotonic()
+
+        def check_deadline() -> None:
+            if deadline_seconds is not None and monotonic() - started > deadline_seconds:
+                raise TimeoutError("knowledge index deadline exceeded")
+
         chroma = self._get(collection)
         meta = chroma.metadata or {}
         self._check_embedding(collection, meta)
@@ -169,11 +181,16 @@ class KnowledgeBase:
         files = expand_paths(paths)
         # Load the model before the loop: a model failure is not a per-file error.
         embed_model = self.embed_model if files else None
+        check_deadline()
 
         reports: list[dict] = []
+        chunk_count = 0
         for path in files:
             report: dict[str, Any] = {"file": str(path), "file_name": path.name}
             try:
+                check_deadline()
+                if max_file_bytes is not None and path.stat().st_size > max_file_bytes:
+                    raise ValueError("source exceeds file byte limit")
                 source_sha256 = file_sha256(path)
                 doc_id = source_sha256[:_DOC_ID_CHARS]
                 report["doc_id"] = doc_id
@@ -187,9 +204,14 @@ class KnowledgeBase:
                     continue
 
                 pages = parse_document(path)
+                if max_pages is not None and len(pages) > max_pages:
+                    raise ValueError("source exceeds parsed page limit")
                 nodes = chunk_pages(pages, chunking, chunk_size, chunk_overlap)
                 if not nodes:
                     raise ValueError("chunking produced no chunks")
+                if max_chunks is not None and chunk_count + len(nodes) > max_chunks:
+                    raise ValueError("generation exceeds chunk limit")
+                check_deadline()
                 added_at = _now()
                 for i, node in enumerate(nodes):
                     node.id_ = f"{doc_id}:{i:04d}"
@@ -210,6 +232,8 @@ class KnowledgeBase:
                 IngestionPipeline(transformations=[embed_model], vector_store=vector_store).run(
                     nodes=nodes
                 )
+                check_deadline()
+                chunk_count += len(nodes)
                 report |= {"status": "added", "chunks": len(nodes), "pages": len(pages)}
             except Exception as exc:  # one bad upload must not abort the batch
                 report |= {"status": "error", "error": f"{type(exc).__name__}: {exc}"}
@@ -322,6 +346,29 @@ class KnowledgeBase:
                 }
             )
         return hits
+
+    def get_chunk(self, collection: str, chunk_id: str) -> dict | None:
+        """Read one exact indexed chunk without loading the embedding model."""
+        if not re.fullmatch(r"[a-f0-9]{16}:\d{4,}", chunk_id or ""):
+            return None
+        chroma = self._get(collection)
+        result = chroma.get(ids=[chunk_id], include=["documents", "metadatas"])
+        if not result.get("ids"):
+            return None
+        meta = (result.get("metadatas") or [{}])[0] or {}
+        text = (result.get("documents") or [None])[0]
+        if not isinstance(text, str):
+            return None
+        return {
+            "chunk_id": result["ids"][0],
+            "text": text,
+            "doc_id": meta.get("doc_id"),
+            "source_sha256": meta.get("source_sha256"),
+            "file_name": meta.get("file_name"),
+            "page": meta.get("page"),
+            "section": meta.get("section") or "",
+            "doc_type": meta.get("doc_type"),
+        }
 
     # -------------------------------------------------------------------- helpers
 

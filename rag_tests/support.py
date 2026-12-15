@@ -62,7 +62,7 @@ class HashEmbedding(BaseEmbedding):
 
 
 _CHUNK_ID = re.compile(r"\[([0-9a-f]{16}:\d{4})\]")
-_CRITERION = re.compile(r"^- \[(\w+)\] \(([\d.]+) điểm\)", re.MULTILINE)
+_CRITERION = re.compile(r"^- \[([\w.-]+)\] \(([\d.]+) điểm\)", re.MULTILINE)
 
 
 class FakeLLM:
@@ -102,17 +102,19 @@ def default_response(output_cls, args):
             }
         )
     if output_cls is GradingResult:
+        answer_quote = args.get("answer", "").strip()[:160]
+        answer_quotes = [answer_quote] if answer_quote else []
         found = _CRITERION.findall(args["rubric"])
         if not found:
             # No-rubric baseline: format_rubric(None) has no "[C1] (n điểm)" lines.
             half = float(args["max_score"]) / 2
             return GradingResult(
-                criteria=[CriterionScore(criterion_id="C1", score=half, comment="Đạt một nửa.", evidence=evidence)],
+                criteria=[CriterionScore(criterion_id="C1", score=half, comment="Đạt một nửa.", evidence=evidence, answer_quotes=answer_quotes)],
                 total_score=half,
                 feedback="Bài làm đạt một phần.",
             )
         criteria = [
-            CriterionScore(criterion_id=cid, score=float(pts) / 2, comment="Đạt một nửa.", evidence=evidence)
+            CriterionScore(criterion_id=cid, score=float(pts) / 2, comment="Đạt một nửa.", evidence=evidence, answer_quotes=answer_quotes)
             for cid, pts in found
         ]
         return GradingResult(

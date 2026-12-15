@@ -18,16 +18,16 @@ from OCR output work too.
 from __future__ import annotations
 
 import hashlib
+import math
 import re
 import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
-_QUESTION_HEAD = re.compile(r"^##\s+(.+?)\s*$", re.MULTILINE)
+_QUESTION_HEAD = re.compile(r"^##[ \t]+(?:Câu|Cau)[ \t]+(\d{1,6})\b.*$", re.MULTILINE | re.IGNORECASE)
 _META_LINE = re.compile(r"^\s*[-*]\s*([A-Za-z_][\w-]*)\s*:\s*(.*?)\s*$")
 _LABEL = re.compile(r"^\s*\*\*\s*([^*:]+?)\s*:?\s*\*\*\s*:?\s*(.*)$")
-_NUMBER = re.compile(r"(\d+)")
-_SCORE = re.compile(r"(\d+(?:[.,]\d+)?)")
+_SCORE = re.compile(r"[ \t]*(\d+(?:[.,]\d+)?)[ \t]*")
 
 _QUESTION_LABELS = {"de bai", "cau hoi", "de"}
 _SCORE_LABELS = {"diem toi da", "diem", "thang diem"}
@@ -79,15 +79,43 @@ def parse_exam_text(text: str, path: str | Path = "exam.md") -> Exam:
     if not heads:
         raise ExamFormatError(f"{path}: no '## Câu N' sections found")
 
-    exam = Exam(path=Path(path), meta=_parse_meta(text[: heads[0].start()]))
+    header = text[: heads[0].start()]
+    meta = _parse_meta(header)
+    has_submission_marker = any(
+        _fold(line.lstrip("#").strip()) == "bai lam" for line in header.splitlines() if line.strip().startswith("#")
+    )
+    if not has_submission_marker and "exam_id" not in meta:
+        raise ExamFormatError(f"{path}: missing structured exam marker '# Bài làm' or '- exam_id:'")
+    exam_id = meta.get("exam_id", Path(path).stem)
+    if not _valid_exam_id(exam_id):
+        raise ExamFormatError(f"{path}: unsafe exam_id")
+
+    exam = Exam(path=Path(path), meta=meta)
     for i, head in enumerate(heads):
         end = heads[i + 1].start() if i + 1 < len(heads) else len(text)
-        exam.questions.append(_parse_question(head.group(1), text[head.end() : end], i + 1, path))
+        number = int(head.group(1))
+        if number <= 0:
+            raise ExamFormatError(f"{path}: question numbers must be positive")
+        exam.questions.append(_parse_question(number, text[head.end() : end], path))
 
     ids = [q.id for q in exam.questions]
     if len(set(ids)) != len(ids):
         raise ExamFormatError(f"{path}: duplicate question headings {ids}")
     return exam
+
+
+def _valid_exam_id(value: str) -> bool:
+    return (
+        isinstance(value, str)
+        and bool(value.strip())
+        and value == value.strip()
+        and value not in {".", ".."}
+        and not Path(value).is_absolute()
+        and "/" not in value
+        and "\\" not in value
+        and ":" not in value
+        and not any(ord(character) < 32 or ord(character) == 127 for character in value)
+    )
 
 
 def _parse_meta(block: str) -> dict[str, str]:
@@ -99,7 +127,7 @@ def _parse_meta(block: str) -> dict[str, str]:
     return meta
 
 
-def _parse_question(title: str, body: str, position: int, path) -> QuestionAnswer:
+def _parse_question(number: int, body: str, path) -> QuestionAnswer:
     fields: dict[str, list[str]] = {}
     current: str | None = None
     for line in body.split("\n"):
@@ -116,18 +144,23 @@ def _parse_question(title: str, body: str, position: int, path) -> QuestionAnswe
     get = lambda k: "\n".join(fields.get(k, [])).strip()  # noqa: E731
     question, answer, score_text = get("question"), get("answer"), get("score")
     if not question:
-        raise ExamFormatError(f"{path}: '{title}' has no 'Đề bài:' line")
+        raise ExamFormatError(f"{path}: 'Câu {number}' has no 'Đề bài:' line")
     if "answer" not in fields:
-        raise ExamFormatError(f"{path}: '{title}' has no 'Bài làm:' line; use an explicit empty field for confirmed no-answer")
-    score = _SCORE.search(score_text)
+        raise ExamFormatError(f"{path}: 'Câu {number}' has no 'Bài làm:' line; use an explicit empty field for confirmed no-answer")
+    score = _SCORE.fullmatch(score_text)
     if not score:
-        raise ExamFormatError(f"{path}: '{title}' has no 'Điểm tối đa:' value")
-    number = _NUMBER.search(title)
+        raise ExamFormatError(f"{path}: 'Câu {number}' has no valid 'Điểm tối đa:' value")
+    try:
+        max_score = float(score.group(1).replace(",", "."))
+    except (OverflowError, ValueError):
+        raise ExamFormatError(f"{path}: 'Câu {number}' has invalid 'Điểm tối đa:' value") from None
+    if not math.isfinite(max_score) or max_score < 0:
+        raise ExamFormatError(f"{path}: 'Câu {number}' has invalid 'Điểm tối đa:' value")
     return QuestionAnswer(
-        id=f"cau_{number.group(1)}" if number else f"cau_{position}",
-        number=int(number.group(1)) if number else None,
+        id=f"cau_{number}",
+        number=number,
         question=question,
-        max_score=float(score.group(1).replace(",", ".")),
+        max_score=max_score,
         answer=answer,
     )
 

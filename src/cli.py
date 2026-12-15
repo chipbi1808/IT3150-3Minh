@@ -152,15 +152,19 @@ def cmd_grade(args) -> int:
     from src.pipeline.grading_pipeline import grade_exam
 
     llm = _llm(args.offline, args.max_calls)
-    report = grade_exam(
-        args.exam,
-        collection=args.collection,
-        out_dir=args.out,
-        kb=_kb(),
-        llm=llm,
-        top_k=args.top_k,
-        refresh_rubric=args.refresh_rubric,
-    )
+    try:
+        report = grade_exam(
+            args.exam,
+            collection=args.collection,
+            out_dir=args.out,
+            kb=_kb(),
+            llm=llm,
+            top_k=args.top_k,
+            refresh_rubric=args.refresh_rubric,
+        )
+    except (ValueError, LookupError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     for q in report["questions"]:
         score = "-" if q["total_score"] is None else f"{q['total_score']:g}"
         print(f"{q['id']:<8} {score:>5} / {q['max_score']:g}  {q['status']}")
@@ -169,7 +173,7 @@ def cmd_grade(args) -> int:
     total = "-" if report["total_score"] is None else f"{report['total_score']:g}"
     print(f"total    {total:>5} / {report['max_score']:g}  {report['status']}")
     usage = report["llm_usage"]
-    print(f"gemini   {usage['api_calls']} API calls, {usage['cache_hits']} cache hits ({report['model']})")
+    print(f"DeepSeek {usage['api_calls']} API calls, {usage['cache_hits']} cache hits ({report['model']})")
     print(f"wrote    {report['output_dir']}/grading.json, feedback.md")
     return 1 if report["status"] == "error" else 0
 

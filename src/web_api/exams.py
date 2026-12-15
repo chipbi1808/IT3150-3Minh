@@ -9,11 +9,13 @@ import re
 from fastapi import APIRouter, File, Header, Query, UploadFile
 from fastapi.responses import FileResponse
 
-from .dto import EXAM, ExamInput
+from .dto import EXAM, ExamInput, RubricRevision
 from .store import WebError, digest, fingerprint, uid
 
 MAX_REFERENCE = 30 * 1024 * 1024
 MAX_RUBRIC = 1024 * 1024
+MAX_SCORE_FRACTION_DIGITS = 4
+DECIMAL_POLICY = {"maxFractionDigits": MAX_SCORE_FRACTION_DIGITS, "rounding": "reject", "sum": "exact"}
 
 
 def ensure_seed_exam(store):
@@ -32,74 +34,109 @@ def ensure_seed_exam(store):
                     "revisionNumber": 1,
                 },
             )
+        ensure_legacy_rubric_revisions(store, db)
 
 
 def read_exam(store, db, exam_id):
     return store.get(db, exam_id, "exam")
 
 
+def _score(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+        raise ValueError
+    score = Decimal(str(value))
+    if not score.is_finite():
+        raise ValueError
+    digits = max(0, -score.normalize().as_tuple().exponent)
+    if digits > MAX_SCORE_FRACTION_DIGITS:
+        raise ValueError
+    return score
+
+
+def _decimal_text(value):
+    return format(value.normalize(), "f")
+
+
+def _reject_json_constant(_value):
+    raise ValueError
+
+
 def validate_rubric(data, max_score):
     try:
-        rubric = json.loads(data)
-        if not isinstance(rubric, dict):
+        rubric = json.loads(data, parse_float=Decimal, parse_constant=_reject_json_constant)
+        if not isinstance(rubric, dict) or set(rubric) != {"questions"}:
             raise ValueError
         questions = rubric["questions"]
         if not isinstance(questions, list) or not questions:
             raise ValueError
-        maximum = Decimal(str(max_score))
+        maximum = _score(max_score)
         if not maximum.is_finite() or maximum <= 0:
             raise ValueError
         question_numbers = set()
+        question_ids = set()
         total = Decimal(0)
-        normalized = []
+        public_questions = []
+        revision_questions = []
         for item in questions:
-            if not isinstance(item, dict):
+            if not isinstance(item, dict) or set(item) - {"id", "number", "prompt", "answer", "maxScore", "criteria"}:
                 raise ValueError
             number = item["number"]
             prompt = item["prompt"]
             criteria = item["criteria"]
+            question_id = item.get("id", f"q{number}")
+            answer = item.get("answer", "")
             if (
                 isinstance(number, bool)
                 or not isinstance(number, int)
                 or number < 1
                 or number in question_numbers
+                or not isinstance(question_id, str)
+                or not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", question_id)
+                or question_id in question_ids
                 or not isinstance(prompt, str)
                 or not prompt.strip()
                 or len(prompt) > 4000
+                or not isinstance(answer, str)
+                or len(answer) > 4000
                 or not isinstance(criteria, list)
                 or not criteria
             ):
                 raise ValueError
             question_numbers.add(number)
-            question_score = Decimal(str(item["maxScore"]))
+            question_ids.add(question_id)
+            question_score = _score(item["maxScore"])
             criterion_total = Decimal(0)
-            clean_criteria = []
+            public_criteria = []
+            revision_criteria = []
             criterion_ids = set()
             for criterion in criteria:
-                if not isinstance(criterion, dict):
+                if not isinstance(criterion, dict) or set(criterion) - {"id", "description", "maxScore"}:
                     raise ValueError
                 description = criterion["description"]
-                score = Decimal(str(criterion["maxScore"]))
-                criterion_id = criterion.get("id")
-                if criterion_id is None:
-                    criterion_id = uid()
+                score = _score(criterion["maxScore"])
                 if (
                     not isinstance(description, str)
                     or not description.strip()
                     or len(description) > 4000
-                    or not isinstance(criterion_id, str)
-                    or not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", criterion_id)
-                    or criterion_id in criterion_ids
                     or not score.is_finite()
                     or score <= 0
                     or score > maximum
                 ):
                     raise ValueError
+                criterion_id = criterion.get("id")
+                if criterion_id is None:
+                    identity = f"{question_id}\0{description.strip()}"
+                    criterion_id = f"auto-{digest(identity.encode())[:16]}"
+                if (
+                    not isinstance(criterion_id, str)
+                    or not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", criterion_id)
+                    or criterion_id in criterion_ids
+                ):
+                    raise ValueError
                 criterion_ids.add(criterion_id)
                 criterion_total += score
-                clean_criteria.append(
-                    {"id": criterion_id, "description": description.strip(), "maxScore": float(score)}
-                )
+                public_criteria.append({"id": criterion_id, "description": description.strip(), "maxScore": float(score)})
+                revision_criteria.append({"id": criterion_id, "description": description.strip(), "maxScore": _decimal_text(score)})
             if (
                 not question_score.is_finite()
                 or question_score <= 0
@@ -108,20 +145,93 @@ def validate_rubric(data, max_score):
             ):
                 raise ValueError
             total += question_score
-            normalized.append(
-                {
-                    "id": f"q{number}",
-                    "number": number,
-                    "prompt": prompt.strip(),
-                    "maxScore": float(question_score),
-                    "criteria": clean_criteria,
-                }
-            )
+            question = {
+                "id": question_id,
+                "number": number,
+                "prompt": prompt.strip(),
+                "answer": answer.strip(),
+                "maxScore": float(question_score),
+                "criteria": public_criteria,
+            }
+            public_questions.append(question)
+            revision_questions.append({
+                **question,
+                "maxScore": _decimal_text(question_score),
+                "criteria": revision_criteria,
+            })
         if total != maximum:
             raise ValueError
-        return normalized
-    except (KeyError, TypeError, ValueError, InvalidOperation, json.JSONDecodeError):
+        return {
+            "questions": public_questions,
+            "revisionQuestions": revision_questions,
+            "maxScore": _decimal_text(maximum),
+        }
+    except (KeyError, TypeError, ValueError, InvalidOperation, json.JSONDecodeError, UnicodeDecodeError):
         raise WebError("INVALID_RUBRIC", 422) from None
+
+
+def _make_rubric_revision(exam, validated, revision_number, source_material_id, source_hash):
+    content = {
+        "schemaVersion": 1,
+        "examId": exam["id"],
+        "maxScore": validated["maxScore"],
+        "decimalPolicy": DECIMAL_POLICY,
+        "questions": validated["revisionQuestions"],
+    }
+    revision = {
+        **content,
+        "id": uid(),
+        "revisionNumber": revision_number,
+        "hash": fingerprint(content),
+        "sourceMaterialId": source_material_id,
+        "sourceHash": source_hash,
+        "createdAt": datetime.now(timezone.utc).isoformat(),
+    }
+    # Keep the persisted resource inside the public DTO contract, with no paths or secrets.
+    return RubricRevision.model_validate(revision).model_dump(mode="json") | {
+        "createdAt": revision["createdAt"]
+    }
+
+
+def ensure_legacy_rubric_revisions(store, db):
+    """Add a snapshot pointer for old validated rubrics without rewriting OCR artifacts."""
+    for exam in store.list(db, "exam"):
+        questions = exam.get("questions")
+        if not isinstance(questions, list) or not questions or not all(
+            isinstance(question, dict) and isinstance(question.get("criteria"), list)
+            for question in questions
+        ):
+            continue
+        current_id = exam.get("rubricRevision")
+        if current_id:
+            try:
+                existing = store.get(db, current_id, "rubric-revision")
+                if existing.get("examId") == exam["id"]:
+                    continue
+            except WebError as exc:
+                if exc.status != 404:
+                    raise
+        legacy_source = json.dumps({"questions": questions}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        try:
+            validated = validate_rubric(legacy_source, exam["maxScore"])
+        except (WebError, KeyError, TypeError):
+            continue
+        try:
+            revision_number = max(1, int(exam.get("rubricRevisionNumber", 0)))
+        except (TypeError, ValueError):
+            revision_number = 1
+        revision = _make_rubric_revision(
+            exam,
+            validated,
+            revision_number,
+            None,
+            digest(legacy_source),
+        )
+        store.save(db, "rubric-revision", revision)
+        exam["rubricRevision"] = revision["id"]
+        exam["rubricRevisionHash"] = revision["hash"]
+        exam["rubricRevisionNumber"] = revision["revisionNumber"]
+        store.save(db, "exam", exam)
 
 
 def exams_router(store):
@@ -153,6 +263,8 @@ def exams_router(store):
                 "revision": 1,
                 "revisionNumber": 1,
                 "rubricRevision": None,
+                "rubricRevisionHash": None,
+                "rubricRevisionNumber": 0,
                 "questions": [],
                 "materials": [],
                 "createdAt": now,
@@ -167,6 +279,35 @@ def exams_router(store):
     def get_exam(exam_id: str):
         with store.transaction() as db:
             return read_exam(store, db, exam_id)
+
+    @router.get("/api/v1/exams/{exam_id}/rubric-revisions")
+    def list_rubric_revisions(
+        exam_id: str,
+        page: int = Query(1, ge=1),
+        page_size: int = Query(20, ge=1, le=100, alias="pageSize"),
+    ):
+        with store.transaction() as db:
+            read_exam(store, db, exam_id)
+            revisions = [
+                value
+                for value in store.list(db, "rubric-revision")
+                if value["examId"] == exam_id
+            ]
+        revisions.sort(key=lambda value: value["revisionNumber"])
+        start = (page - 1) * page_size
+        return {
+            "data": revisions[start : start + page_size],
+            "pagination": {"page": page, "pageSize": page_size, "totalItems": len(revisions)},
+        }
+
+    @router.get("/api/v1/exams/{exam_id}/rubric-revisions/{revision_id}")
+    def get_rubric_revision(exam_id: str, revision_id: str):
+        with store.transaction() as db:
+            read_exam(store, db, exam_id)
+            revision = store.get(db, revision_id, "rubric-revision")
+            if revision["examId"] != exam_id:
+                raise WebError("NOT_FOUND", 404)
+            return revision
 
     @router.get("/api/v1/exams/{exam_id}/materials")
     def list_materials(exam_id: str):
@@ -208,7 +349,7 @@ def exams_router(store):
                 raw.decode("utf-8", errors="strict")
             except UnicodeDecodeError:
                 raise WebError("INVALID_TEXT_ENCODING", 422) from None
-        questions = validate_rubric(raw, exam["maxScore"]) if kind == "rubric" else None
+        validated_rubric = validate_rubric(raw, exam["maxScore"]) if kind == "rubric" else None
         signature = fingerprint(
             {"examId": exam_id, "kind": kind, "filename": filename, "sha256": digest(raw)}
         )
@@ -239,11 +380,31 @@ def exams_router(store):
                     "createdAt": datetime.now(timezone.utc).isoformat(),
                     "path": relative,
                 }
+                if validated_rubric is not None:
+                    # Revalidate against the exam inside the write transaction so a concurrent
+                    # exam change cannot publish a snapshot for a stale maximum score.
+                    validated_rubric = validate_rubric(raw, current["maxScore"])
+                    rubric_revision = _make_rubric_revision(
+                        current,
+                        validated_rubric,
+                        int(current.get("rubricRevisionNumber", 0)) + 1,
+                        identity,
+                        digest(raw),
+                    )
+                    item["rubricRevisionId"] = rubric_revision["id"]
+                    item["rubricRevisionHash"] = rubric_revision["hash"]
+                    store.save(db, "rubric-revision", rubric_revision)
                 store.save(db, "exam-material", item)
                 current["materials"].append({k: v for k, v in item.items() if k != "path"})
-                if questions is not None:
-                    current["questions"] = questions
-                    current["rubricRevision"] = uid()
+                if validated_rubric is not None:
+                    current["questions"] = validated_rubric["questions"]
+                    current["rubricRevision"] = rubric_revision["id"]
+                    current["rubricRevisionHash"] = rubric_revision["hash"]
+                    current["rubricRevisionNumber"] = rubric_revision["revisionNumber"]
+                elif kind == "reference":
+                    # Keep the prior generation for history, but do not advertise it
+                    # as current after the exam's reference source set changes.
+                    current["retrievalReady"] = False
                 current["revisionNumber"] = current.get("revisionNumber", 1) + 1
                 current["revision"] = (
                     f"exam-demo-v{current['revisionNumber']}"

@@ -32,6 +32,10 @@ class CriterionScore(StrictSchema):
     score: FiniteFloat = Field(ge=0, description="Điểm đạt được, không vượt điểm tối đa của tiêu chí")
     comment: str = Field(description="Nhận xét ngắn: bài làm đạt hoặc thiếu ý gì")
     evidence: list[str] = Field(description="chunk_id của tài liệu làm căn cứ; rỗng nếu không dùng tài liệu")
+    answer_quotes: list[str] = Field(
+        default_factory=list,
+        description="Trích nguyên văn ngắn từ bài làm cho tiêu chí; rỗng chỉ khi bài làm không có nội dung",
+    )
 
 
 class GradingResult(StrictSchema):

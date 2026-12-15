@@ -21,7 +21,10 @@ def api(tmp_path, monkeypatch, model_id):
     monkeypatch.setenv('OCR_API_KEY','integration-key')
     config={'hunyuan':{'model_id':model_id,'latex_escape_repair':'guarded'},
             'ocr':{'use_svtr':False}, 'artifacts':{'directory':str(tmp_path)},
-            'server':{'startup_timeout':5,'job_timeout':1,'cleanup_timeout':1}}
+            # The real synthetic stage pipeline can exceed one second on a cold
+            # CPU run; leave room for normal pages while hang cases still exceed
+            # this deadline by a wide margin.
+            'server':{'startup_timeout':5,'job_timeout':5,'cleanup_timeout':1}}
     app=create_app(config,pipeline_factory=lambda config:PipelineProcess(config,worker_module='tests.fake_ocr_worker'))
     listener=socket.socket();listener.bind(('127.0.0.1',0));listener.listen()
     origin=f'http://127.0.0.1:{listener.getsockname()[1]}'

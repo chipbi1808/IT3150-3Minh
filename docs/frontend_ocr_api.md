@@ -1,4 +1,4 @@
-# API demo OCR local — 1.0.0
+# API demo kỳ thi và OCR — 1.1.0
 
 Base `/api/v1`, same origin. OpenAPI machine-readable snapshot:
 [`schemas/frontend_api.schema.json`](../schemas/frontend_api.schema.json), generated
@@ -9,11 +9,18 @@ retain their original snake_case contracts.
 | Method/path | Behavior |
 | --- | --- |
 | GET `/health` | Local readiness and configuration booleans only; no keys, URLs or device paths |
-| GET `/exams/exam-demo` | Seed exam revision, two selectable questions, retrievalReady=false |
-| GET `/exams/exam-demo/submissions?page=1&pageSize=20` | Paginated durable list, pageSize max 100 |
+| GET `/exams` | Danh sách kỳ thi, gồm seed `exam-demo` và kỳ thi đã tạo |
+| POST `/exams` | Tạo kỳ thi (`title/subject/maxScore/passingScore`), yêu cầu `Idempotency-Key` |
+| GET `/exams/:id` | Cấu hình kỳ thi và câu hỏi/rubric hiện tại; 404 nếu không có |
+| GET `/exams/:id/submissions?page=1&pageSize=20` | Danh sách bài chỉ thuộc kỳ thi đó; pageSize max 100 |
+| GET `/exams/:id/materials` | File rubric/tài liệu tham chiếu đã lưu, không khẳng định tài liệu đã index |
+| POST `/exams/:id/materials?kind=reference\|rubric` | Multipart `file`; PDF/TXT/MD tham chiếu hoặc rubric JSON có tổng điểm hợp lệ |
+| GET `/exams/:id/materials/:materialId/file` | Download đúng file theo hash đã lưu |
 | POST `/submissions` | Multipart `metadata` JSON (`examId/studentId/studentName`) + ordered `images`; 201 |
+| POST `/exams/:id/pdf-submissions` | Một PDF, tùy chọn `studentId/studentName`; stem là MSSV mặc định; render 1–20 trang |
 | GET `/submissions/:id` | Submission, pages, current run/snapshot and answerMap; 404 for unknown ID |
 | GET `/submissions/:id/pages/:pageId/image` | Verified original bytes; server-generated IDs and paths |
+| GET `/submissions/:id/original-pdf` | PDF gốc đã upload, kiểm SHA-256 trước download |
 | POST `/submissions/:id/ocr-runs` | `{revision}`, 202 `{runId,pollUrl}`; create input snapshot before dispatch |
 | GET `/ocr-runs/:runId` | Durable stage state, per-image progress, raw prediction DTOs, restoration and review |
 | POST `/ocr-runs/:runId/resumes` | `{revision,retryFailed}`; only explicit retryFailed repeats failed/unknown images |
@@ -46,8 +53,11 @@ editor or infer line alignment from restored Markdown. Knowledge/version/index/
 grading endpoints remain in the extension backlog; no success stubs are exposed.
 
 Errors: `{error:{code,message,requestId}}`, no source text or secret echo.
-400 invalid image, 413 body/image limits, 415 MIME mismatch, 422 invalid inputs/
-intent reuse, 404 absent resource, 409 stale/busy/integrity guard, 503 missing
-OCR config. Stage/provider failures appear in run job/error and native per-image
-progress. Unknown outcome is never silently retried. Only localhost hosts and
-same-origin/trusted loopback UI origins are permitted; bind API to loopback.
+400 invalid image/PDF, 413 body/file limits, 415 MIME mismatch, 422 invalid
+inputs/rubric/page count/intent reuse, 404 absent resource, 409 duplicate
+MSSV/stale/busy/integrity guard, 503 missing OCR config or Poppler. Stage/provider
+failures appear in run job/error and native per-image progress. Unknown outcome
+is never silently retried. Only localhost hosts and same-origin/trusted loopback
+UI origins are permitted; bind API to loopback. Reference files are stored but
+not indexed or used for retrieval; grading/statistics are out of scope for this
+demo increment.

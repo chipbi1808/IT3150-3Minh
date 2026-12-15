@@ -122,3 +122,27 @@ kết nối tunnel hay đầu ra DeepSeek thật. PDF scan tổng hợp và scre
 trắng trong fixture không phải bằng chứng chất lượng nhận dạng. Chưa kiểm toàn
 bộ navigation bằng nút Back/Forward (đã kiểm riêng đổi kỳ thi), performance profiling hay
 đợt hơn 100 sinh viên. Các checkpoint tổng thể D01–D25 vẫn chưa nghiệm thu đầy đủ.
+
+## Bàn giao từ clone sạch — 15/12/2026
+
+Đã clone riêng hai branch vào thư mục tạm, dùng code backend `3f48534` và
+frontend `b93cfbc`. Không copy `.env`, `runtime-web`, model weights, công cụ
+thử prompt hoặc dependencies từ checkout đang làm việc.
+
+- Tạo venv Python 3.12 mới; cài `requirements-web.txt` và `requirements-dev.txt`.
+  `pip check` qua; requirements dev đã bổ sung OpenCV CPU 4.11.0.86 theo pin
+  sẵn có để các test SVTR không phụ thuộc ngầm vào môi trường máy phát triển.
+- Bộ backend trên clone: **1.334 passed, 66 subtests passed** trong 115,76 giây.
+  Không còn test bỏ qua do thiếu OpenCV; có một cảnh báo Starlette/httpx.
+- `npm ci --ignore-scripts` từ lockfile cài thành công, audit báo 0 lỗ hổng.
+  **10 unit tests** qua; TypeScript/Vite build qua; lint không lỗi, còn một
+  cảnh báo Fast Refresh đã có ở `ExamContext.tsx`.
+- **8 kịch bản Chrome** qua trên hai clone với `WEB_PYTHON` trỏ venv vừa tạo,
+  gồm cả mở đúng trang từ ghi chú LLM và giữ nguyên nháp đang sửa.
+- OpenAPI sinh từ môi trường mới khớp snapshot đã commit; contract OCR v2 và
+  cú pháp launcher qua. Frontend build không cần key hoặc `.env` của backend.
+
+Kiểm thử Chrome vẫn dùng provider OCR/LLM giả lập và dữ liệu tạm. Lượt bàn giao
+này không chạy lại GPU Colab hoặc gọi DeepSeek thật. Người dùng cần chuẩn bị
+archive SVTR trên Drive, Colab Secrets và `.env` theo runbook để chạy provider
+thật. Hai branch phải được push lên remote trước khi người khác clone từ GitHub.

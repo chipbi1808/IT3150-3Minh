@@ -24,7 +24,8 @@ class CorrectionError(Exception):
 
 
 class DeepSeekClient:
-    def __init__(self, *, api_key=None, model=None, timeout=(10, 90), max_tokens=4096, session=None):
+    def __init__(self, *, api_key=None, model=None, timeout=(10, 90), max_tokens=4096,
+                 temperature=0, session=None):
         api_key = os.environ.get("DEEPSEEK_API_KEY", "") if api_key is None else api_key
         model = os.environ.get("DEEPSEEK_MODEL", "deepseek-flash") if model is None else model
         if (not isinstance(api_key, str) or not api_key.strip()
@@ -37,8 +38,11 @@ class DeepSeekClient:
             raise ValueError("Timeouts must be positive finite connect/read seconds")
         if type(max_tokens) is not int or not 1 <= max_tokens <= 16384:
             raise ValueError("max_tokens must be an integer in [1, 16384]")
+        if (type(temperature) not in (int, float) or not math.isfinite(temperature)
+                or not 0 <= temperature <= 2):
+            raise ValueError("temperature must be a finite number in [0, 2]")
         self._key, self.model = api_key, model
-        self.timeout, self.max_tokens = tuple(timeout), max_tokens
+        self.timeout, self.max_tokens, self.temperature = tuple(timeout), max_tokens, float(temperature)
         self._owns_session = session is None
         self._session = requests.Session() if session is None else session
         if self._owns_session:
@@ -66,7 +70,7 @@ class DeepSeekClient:
         # https://api-docs.deepseek.com/api/create-chat-completion/
         request = {"model": self.model, "messages": chat_messages,
                    "response_format": {"type": "json_object"}, "stream": False,
-                   "thinking": {"type": "disabled"}, "temperature": 0,
+                   "thinking": {"type": "disabled"}, "temperature": self.temperature,
                    "max_tokens": self.max_tokens}
         try:
             with self._session.post(ENDPOINT, json=request,

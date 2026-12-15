@@ -1,3 +1,5 @@
+import hashlib
+
 import pytest
 
 from src.rag.knowledge_base import (
@@ -127,6 +129,25 @@ def test_delete_collection(kb, md_file):
     kb.add_documents("ml101", [md_file])
     kb.delete_collection("ml101")
     assert kb.list_collections() == []
+
+
+def test_manifest_tracks_source_content_and_collection_recreation(kb, md_file):
+    first = kb.create_collection("ml101")
+    empty = kb.manifest("ml101")
+    kb.add_documents("ml101", [md_file])
+    indexed = kb.manifest("ml101")
+
+    assert empty["generation_id"] == first["generation_id"]
+    assert indexed["generation_id"] == empty["generation_id"]
+    assert indexed["documents"][0]["sha256"] == hashlib.sha256(md_file.read_bytes()).hexdigest()
+    assert len(indexed["chunk_ids"]) == indexed["documents"][0]["chunks"]
+    assert indexed != empty
+
+    kb.delete_collection("ml101")
+    replacement = kb.create_collection("ml101")
+    recreated = kb.manifest("ml101")
+    assert replacement["generation_id"] != first["generation_id"]
+    assert recreated != indexed
 
 
 def test_persists_on_disk(config, md_file):

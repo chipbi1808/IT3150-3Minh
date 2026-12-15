@@ -1,3 +1,4 @@
+import dataclasses
 import json
 
 import pytest
@@ -41,6 +42,81 @@ def test_generated_rubric_is_cached(kb, llm, fake_llm, collection):
     assert fake_llm.count("Rubric") == 2
 
 
+def test_cache_fingerprint_tracks_collection_manifest(kb, llm, fake_llm, collection, tmp_path):
+    gen = RubricGenerator(llm, kb=kb)
+    hits = kb.retrieve(collection, QA.question)
+    first = gen.get(collection, QA, hits)
+
+    unrelated = tmp_path / "unrelated.md"
+    unrelated.write_text("# Khác biệt\nNội dung không liên quan đến câu hỏi này.", encoding="utf-8")
+    kb.add_documents(collection, [unrelated])
+    second = gen.get(collection, QA, hits)
+
+    assert first.input_fingerprint != second.input_fingerprint
+    assert second.context_chunk_ids == first.context_chunk_ids
+    # The generator cache invalidates while the lower-level prompt cache avoids a duplicate API call.
+    assert fake_llm.count("Rubric") == 1
+
+
+def test_cache_fingerprint_tracks_max_score_and_model(kb, llm, fake_llm, collection):
+    hits = kb.retrieve(collection, QA.question)
+    original = RubricGenerator(llm, kb=kb).get(collection, QA, hits)
+    changed_score_qa = dataclasses.replace(QA, max_score=4.0)
+    changed_score = RubricGenerator(llm, kb=kb).get(collection, changed_score_qa, hits)
+    other_config = dataclasses.replace(llm.config, model="fake-deepseek-v2")
+    other_llm = type(llm)(other_config, llm=fake_llm)
+    changed_model = RubricGenerator(other_llm, kb=kb).get(collection, changed_score_qa, hits)
+
+    assert len({original.input_fingerprint, changed_score.input_fingerprint, changed_model.input_fingerprint}) == 3
+    assert sum(c.points for c in changed_score.rubric.criteria) == 4.0
+
+
+def test_cache_fingerprint_tracks_prompt_revision(kb, llm, collection, monkeypatch):
+    from llama_index.core.prompts import PromptTemplate
+
+    import src.rubric.generator as generator_module
+
+    gen = RubricGenerator(llm, kb=kb)
+    hits = kb.retrieve(collection, QA.question)
+    original = gen.get(collection, QA, hits)
+    monkeypatch.setattr(
+        generator_module,
+        "RUBRIC_PROMPT",
+        PromptTemplate(template=generator_module.RUBRIC_PROMPT.template + "\nRevision two."),
+    )
+
+    revised = gen.get(collection, QA, hits)
+
+    assert revised.input_fingerprint != original.input_fingerprint
+
+
+def test_cache_fingerprint_tracks_collection_recreation(kb, llm, collection, md_file):
+    gen = RubricGenerator(llm, kb=kb)
+    first = gen.get(collection, QA, kb.retrieve(collection, QA.question))
+
+    kb.delete_collection(collection)
+    kb.create_collection(collection)
+    kb.add_documents(collection, [md_file])
+    second = gen.get(collection, QA, kb.retrieve(collection, QA.question))
+
+    assert second.input_fingerprint != first.input_fingerprint
+
+
+def test_stale_retrieval_hits_are_not_used_after_document_deletion(kb, llm, collection):
+    gen = RubricGenerator(llm, kb=kb)
+    hits = kb.retrieve(collection, QA.question)
+    first = gen.get(collection, QA, hits)
+    original_id = hits[0]["chunk_id"]
+    kb.delete_document(collection, hits[0]["doc_id"])
+
+    record = gen.get(collection, QA, hits)
+
+    assert record.input_fingerprint != first.input_fingerprint
+    assert original_id not in record.context_chunk_ids
+    assert all(original_id not in criterion.evidence for criterion in record.rubric.criteria)
+    assert any("no longer in current knowledge snapshot" in issue for issue in record.issues)
+
+
 def test_cache_is_per_collection(kb, llm, fake_llm, collection, md_file):
     kb.create_collection("other")
     kb.add_documents("other", [md_file])
@@ -81,8 +157,8 @@ def test_hand_edited_rubric_is_used_without_llm(kb, llm, fake_llm, collection):
 
     record = gen.get(collection, QA, hits)
     assert record.rubric.criteria[0].description == "Giảng viên sửa"
-    assert sum(c.points for c in record.rubric.criteria) == pytest.approx(3)
-    assert any("rescaled" in i for i in record.issues)
+    assert sum(c.points for c in record.rubric.criteria) == pytest.approx(4.5)
+    assert any("expected 3" in i for i in record.issues)
     assert fake_llm.count("Rubric") == 1
 
 
@@ -94,3 +170,19 @@ def test_invalid_cache_file_regenerates(kb, llm, fake_llm, collection):
     gen.get(collection, QA, kb.retrieve(collection, QA.question))
     assert fake_llm.count("Rubric") == 1
     assert json.loads(path.read_text(encoding="utf-8"))["question_hash"] == QA.question_hash
+
+
+def test_legacy_cache_without_fingerprint_is_refreshed(kb, llm, fake_llm, collection):
+    gen = RubricGenerator(llm, kb=kb)
+    hits = kb.retrieve(collection, QA.question)
+    gen.get(collection, QA, hits)
+    path = gen.cache_path(collection, QA)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data.pop("input_fingerprint")
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    record = gen.get(collection, QA, hits)
+
+    assert record.input_fingerprint
+    assert "input_fingerprint" in json.loads(path.read_text(encoding="utf-8"))
+    assert fake_llm.count("Rubric") == 1

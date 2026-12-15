@@ -228,14 +228,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out")
     p.set_defaults(func=cmd_parse)
 
-    p = sub.add_parser("grade", help="grade one exam.md with RAG + rubric + Gemini")
+    p = sub.add_parser("grade", help="grade one exam.md with RAG + rubric + DeepSeek")
     p.add_argument("--exam", required=True)
     p.add_argument("--collection", help="default: the exam's 'collection:' metadata")
     p.add_argument("--out", default="outputs")
     p.add_argument("--top-k", type=int, default=None, help="default: TOP_K from .env")
     p.add_argument("--refresh-rubric", action="store_true", help="regenerate cached rubrics")
-    p.add_argument("--offline", action="store_true", help="use cached Gemini responses only, never call the API")
-    p.add_argument("--max-calls", type=int, default=None, help="cap real API calls (default: GEMINI_MAX_CALLS)")
+    p.add_argument("--offline", action="store_true", help="use cached DeepSeek responses only, never call the API")
+    p.add_argument("--max-calls", type=int, default=None, help="cap real API calls (default: DEEPSEEK_MAX_CALLS)")
     p.set_defaults(func=cmd_grade)
 
     return parser

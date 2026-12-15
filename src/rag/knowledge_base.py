@@ -13,6 +13,7 @@ from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import chromadb
 from chromadb.config import Settings as ChromaSettings
@@ -33,8 +34,8 @@ _DOC_ID_CHARS = 16
 _MIN_PREFIX = 4
 
 # Only the section title is worth embedding; the rest is bookkeeping.
-_EMBED_EXCLUDED = ["doc_id", "file_name", "page", "doc_type", "chunk_index", "chunking", "added_at"]
-_LLM_EXCLUDED = ["doc_id", "doc_type", "chunk_index", "chunking", "added_at"]
+_EMBED_EXCLUDED = ["doc_id", "source_sha256", "file_name", "page", "doc_type", "chunk_index", "chunking", "added_at"]
+_LLM_EXCLUDED = ["doc_id", "source_sha256", "doc_type", "chunk_index", "chunking", "added_at"]
 
 
 class CollectionNotFoundError(LookupError):
@@ -46,11 +47,15 @@ class DocumentNotFoundError(LookupError):
 
 
 def file_hash(path: str | Path) -> str:
+    return file_sha256(path)[:_DOC_ID_CHARS]
+
+
+def file_sha256(path: str | Path) -> str:
     digest = hashlib.sha256()
     with open(path, "rb") as fh:
         for block in iter(lambda: fh.read(1 << 20), b""):
             digest.update(block)
-    return digest.hexdigest()[:_DOC_ID_CHARS]
+    return digest.hexdigest()
 
 
 def expand_paths(paths: Iterable[str | Path]) -> list[Path]:
@@ -120,6 +125,7 @@ class KnowledgeBase:
                 "chunking": chunking,
                 "chunk_size": self.config.chunk_size,
                 "chunk_overlap": self.config.chunk_overlap,
+                "generation_id": uuid4().hex,
                 "created_at": _now(),
                 "hnsw:space": "cosine",
             },
@@ -168,7 +174,8 @@ class KnowledgeBase:
         for path in files:
             report: dict[str, Any] = {"file": str(path), "file_name": path.name}
             try:
-                doc_id = file_hash(path)
+                source_sha256 = file_sha256(path)
+                doc_id = source_sha256[:_DOC_ID_CHARS]
                 report["doc_id"] = doc_id
                 existing = chroma.get(where={"doc_id": doc_id}, limit=1, include=["metadatas"])
                 if existing["ids"]:
@@ -188,6 +195,7 @@ class KnowledgeBase:
                     node.id_ = f"{doc_id}:{i:04d}"
                     node.metadata |= {
                         "doc_id": doc_id,
+                        "source_sha256": source_sha256,
                         "file_name": path.name,
                         "doc_type": doc_type,
                         "chunk_index": i,
@@ -217,6 +225,7 @@ class KnowledgeBase:
                 doc_id,
                 {
                     "doc_id": doc_id,
+                    "sha256": meta.get("source_sha256") or doc_id,
                     "file_name": meta.get("file_name"),
                     "doc_type": meta.get("doc_type"),
                     "chunks": 0,
@@ -232,6 +241,30 @@ class KnowledgeBase:
             doc["pages"] = len(doc["pages"]) or None
             out.append(doc)
         return sorted(out, key=lambda d: (d["added_at"] or "", d["file_name"] or ""))
+
+    def manifest(self, collection: str) -> dict:
+        """Stable source/config identity for cache invalidation and provenance."""
+        info = self._collection_info(collection)
+        chunk_ids = sorted(self._get(collection).get(include=["metadatas"])["ids"])
+        return {
+            "generation_id": info["generation_id"],
+            "embedding_model": info["embedding_model"],
+            "chunking": info["chunking"],
+            "chunk_size": info["chunk_size"],
+            "chunk_overlap": info["chunk_overlap"],
+            "chunk_ids": chunk_ids,
+            "documents": [
+                {
+                    "doc_id": item["doc_id"],
+                    "sha256": item["sha256"],
+                    "file_name": item["file_name"],
+                    "doc_type": item["doc_type"],
+                    "chunks": item["chunks"],
+                    "pages": item["pages"],
+                }
+                for item in sorted(self.list_documents(collection), key=lambda value: value["doc_id"])
+            ],
+        }
 
     def delete_document(self, collection: str, doc_id: str) -> dict:
         """Delete a document by doc_id or a unique prefix of it (>= 4 chars)."""
@@ -313,6 +346,7 @@ class KnowledgeBase:
             "embedding_model": meta.get("embedding_model"),
             "chunk_size": meta.get("chunk_size"),
             "chunk_overlap": meta.get("chunk_overlap"),
+            "generation_id": meta.get("generation_id"),
             "created_at": meta.get("created_at"),
             "documents": len(doc_ids),
             "chunks": chroma.count(),

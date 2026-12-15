@@ -27,7 +27,7 @@ def test_summarize_writes_combined_csv(tmp_path):
         "mode": "rag",
         "variant": "both",
         "collection": "eval_grade",
-        "model": "gemini-3.5-flash-lite",
+        "model": "deepseek-flash",
         "llm_usage": {"api_calls": 4, "cache_hits": 2},
         "ocr_gap": {"mae_clean_vs_ocr": 0.2, "within_0_5_clean_vs_ocr": 0.8},
         "variants": {

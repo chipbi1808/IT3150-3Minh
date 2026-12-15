@@ -117,6 +117,8 @@ def _parse_question(title: str, body: str, position: int, path) -> QuestionAnswe
     question, answer, score_text = get("question"), get("answer"), get("score")
     if not question:
         raise ExamFormatError(f"{path}: '{title}' has no 'Đề bài:' line")
+    if "answer" not in fields:
+        raise ExamFormatError(f"{path}: '{title}' has no 'Bài làm:' line; use an explicit empty field for confirmed no-answer")
     score = _SCORE.search(score_text)
     if not score:
         raise ExamFormatError(f"{path}: '{title}' has no 'Điểm tối đa:' value")

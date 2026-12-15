@@ -2,11 +2,10 @@ import dataclasses
 import json
 
 import pytest
-from google.genai import errors
-
 from src import cli
 from src.grading.llm import StructuredLLM
-from src.grading.schemas import CriterionScore, GradingResult
+from src.llm_correction.client import CorrectionError
+from src.grading.schemas import Criterion, CriterionScore, GradingResult, Rubric
 from src.pipeline.grading_pipeline import grade_exam
 from rag_tests.support import MOCK_DIR, default_response
 
@@ -76,15 +75,34 @@ def test_bad_model_output_marks_needs_review(kb, llm, fake_llm, collection, tmp_
     assert "chờ giảng viên xem lại" in (tmp_path / "exam_01" / "feedback.md").read_text(encoding="utf-8")
 
 
-def test_api_failure_stops_further_calls(kb, llm, fake_llm, collection, tmp_path, monkeypatch):
-    from tenacity import wait_none
+def test_generated_rubric_issues_reach_question_and_exam_status(kb, llm, fake_llm, collection, tmp_path):
+    def bad_rubric(output_cls, args):
+        if output_cls is Rubric:
+            return Rubric(
+                criteria=[
+                    Criterion(id="C1", description="ý một", points=1, evidence=[]),
+                    Criterion(id="C2", description="ý hai", points=1, evidence=[]),
+                ],
+                notes="",
+            )
+        return default_response(output_cls, args)
 
+    fake_llm.responder = bad_rubric
+    report = grade_exam(EXAM, out_dir=tmp_path, kb=kb, llm=llm)
+
+    assert report["status"] == "needs_review"
+    assert all(question["status"] == "needs_review" for question in report["questions"])
+    assert "expected 4" in " ".join(report["questions"][0]["issues"])
+
+
+def test_api_failure_stops_further_calls(kb, llm, fake_llm, collection, tmp_path, monkeypatch):
     from src.grading import llm as llm_mod
+    from tenacity import wait_none
 
     monkeypatch.setattr(llm_mod, "wait_random_exponential", lambda **_: wait_none())
 
     def quota(output_cls, args):
-        raise errors.APIError(429, {"error": {"code": 429, "message": "quota", "status": "RESOURCE_EXHAUSTED"}})
+        raise CorrectionError("HTTP_429")
 
     fake_llm.responder = quota
     report = grade_exam(EXAM, out_dir=tmp_path, kb=kb, llm=llm)

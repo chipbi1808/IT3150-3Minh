@@ -411,7 +411,7 @@ nối và no-content. Không cần GPU, không gọi Colab, chưa đo CER/WER.
 
 The RAG/grade CLI and its sample evaluation utilities are documented in
 [`docs/rag_cli.md`](docs/rag_cli.md). Install its optional API/vector-store stack
-with `pip install -r requirements-rag.txt`. This uses Gemini through its remote
+with `pip install -r requirements-rag.txt`. Grading uses DeepSeek through its remote
 API and does not install PyTorch. Local Hugging Face embeddings are a separate,
 CPU-pinned option in `requirements-rag-local-embedding-cpu.txt`. For GPU, install
 a platform-appropriate PyTorch wheel first, then use

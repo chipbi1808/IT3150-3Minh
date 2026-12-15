@@ -1,14 +1,14 @@
 # IT3150-3Minh
 
-Hệ thống hỗ trợ chấm bài thi viết tay: OCR chuyển bài làm thành `exam.md`, phần này truy xuất tài liệu đã upload (RAG), sinh barem (rubric) và chấm từng câu bằng Gemini.
+Hệ thống hỗ trợ chấm bài thi viết tay: OCR chuyển bài làm thành `exam.md`, phần này truy xuất tài liệu đã upload (RAG), sinh barem (rubric) và chấm từng câu bằng DeepSeek.
 
 Tài liệu **không gắn sẵn một môn**. Người dùng tạo một bộ tài liệu (collection), upload file vào đó, rồi khi chấm chỉ truy xuất trong collection tương ứng. Giao diện hiện tại là CLI; backend web sau này gọi cùng các hàm trong `src/rag/knowledge_base.py`.
 
 ## Yêu cầu
 
 - Python >= 3.11
-- API key Gemini. File `.env` không commit.
-- Cài `requirements-rag.txt` cho Chroma/parser/Gemini API. Nếu cần embedding local, cài riêng `requirements-rag-local-embedding-cpu.txt` trên CPU; với GPU, cài PyTorch wheel theo cấu hình máy trước rồi dùng `requirements-rag-local-embedding.txt`; model `BAAI/bge-m3` cần thêm dung lượng tải và RAM. Máy yếu có thể chọn `intfloat/multilingual-e5-small`.
+- API key DeepSeek. File `.env` không commit.
+- Cài `requirements-rag.txt` cho Chroma/parser; grading gọi DeepSeek qua HTTP. Nếu cần embedding local, cài riêng `requirements-rag-local-embedding-cpu.txt` trên CPU; với GPU, cài PyTorch wheel theo cấu hình máy trước rồi dùng `requirements-rag-local-embedding.txt`; model `BAAI/bge-m3` cần thêm dung lượng tải và RAM. Máy yếu có thể chọn `intfloat/multilingual-e5-small`.
 - PyMuPDF/PyMuPDF4LLM có điều kiện AGPL-3.0 hoặc commercial; xem [ghi chú dependency](rag_integration_validation.md#dependency-boundary) trước khi phân phối.
 
 Chạy lệnh từ **thư mục gốc repo**.
@@ -22,7 +22,7 @@ pip install -r requirements-rag.txt
 cp .env.example .env
 ```
 
-Mở `.env` và điền `GOOGLE_API_KEY` hoặc `GEMINI_API_KEY`.
+Mở `.env` và điền `DEEPSEEK_API_KEY`.
 
 Cài thêm gói chỉ dùng khi chạy test:
 
@@ -30,7 +30,7 @@ Cài thêm gói chỉ dùng khi chạy test:
 pip install -r requirements-dev.txt
 ```
 
-Khi dùng local dense embeddings, cài thêm `pip install -r requirements-rag-local-embedding-cpu.txt`. Lần đầu ingest/retrieve, model embedding mới được tải về máy; test không tải model và không gọi Gemini. Vector store lưu trong `storage/chroma` (thư mục này không commit).
+Khi dùng local dense embeddings, cài thêm `pip install -r requirements-rag-local-embedding-cpu.txt`. Lần đầu ingest/retrieve, model embedding mới được tải về máy; test không tải model và không gọi DeepSeek. Vector store lưu trong `storage/chroma` (thư mục này không commit).
 
 ## Cấu hình `.env`
 
@@ -38,18 +38,20 @@ Các biến chính (đầy đủ trong `.env.example`):
 
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
-| `GOOGLE_API_KEY` / `GEMINI_API_KEY` | trống | Key Gemini. Cần cho lệnh `grade`. |
-| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Model chấm và sinh rubric. Thí nghiệm dùng Flash-Lite vì hạn mức miễn phí rộng hơn. |
-| `GEMINI_DEMO_MODEL` | `gemini-3.8-flash` | Model demo. Flash miễn phí chỉ khoảng 20 request/ngày. |
-| `GEMINI_MAX_CALLS` | `10` | Trần số lần gọi API thật trong một lần chạy. Cache hit không tính. |
-| `GEMINI_MIN_INTERVAL` | `4.2` | Giây giữa hai lần gọi thật (Flash-Lite miễn phí khoảng 15 request/phút). |
-| `GEMINI_OFFLINE` | `0` | `1` = chỉ dùng phản hồi đã cache; thiếu cache thì báo lỗi. |
+| `DEEPSEEK_API_KEY` | trống | Key dùng cho OCR correction và lệnh `grade`. |
+| `DEEPSEEK_MODEL` | `deepseek-flash` | Model chấm, sinh rubric và OCR correction. |
+| `DEEPSEEK_TEMPERATURE` | `0` | Nhiệt độ generation cho grading. |
+| `DEEPSEEK_MAX_OUTPUT_TOKENS` | `8192` | Trần token đầu ra mỗi request. |
+| `DEEPSEEK_MAX_RETRIES` | `2` | Số lần retry tối đa với HTTP status tạm thời; lỗi mạng không tự retry. |
+| `DEEPSEEK_MIN_INTERVAL` | `0` | Thời gian tối thiểu giữa request; đặt theo rate limit của tài khoản. |
+| `DEEPSEEK_MAX_CALLS` | `10` | Trần số lần thử API trong một process; cache hit không tính. |
+| `DEEPSEEK_OFFLINE` | `0` | `1` = chỉ dùng phản hồi đã cache; cache miss thì báo lỗi. |
 | `EMBEDDING_MODEL` | `BAAI/bge-m3` | Embedding chạy local. |
 | `CHUNKING` | `heading` | Cách cắt mặc định khi tạo collection mới: `heading` hoặc `window`. |
 | `TOP_K` | `5` | Số đoạn tài liệu lấy về cho mỗi câu hỏi. |
 | `CHROMA_PATH` | `storage/chroma` | Chroma trên đĩa. Mỗi collection người dùng ứng với một collection Chroma. |
 
-Không dùng tên `gemini-2.5-*`. Mọi phản hồi Gemini được cache trong `storage/cache/llm`. Rubric cache dùng fingerprint đầu vào; cache cũ không có fingerprint hợp lệ sẽ được tạo lại. Rubric chính thức của web không đi qua generator cache.
+Phản hồi DeepSeek được cache trong `storage/cache/llm`; model là một phần của cache key nên đổi provider/model không đọc nhầm kết quả cũ. Rubric cache dùng fingerprint đầu vào; cache cũ không có fingerprint hợp lệ sẽ được tạo lại. Rubric chính thức của web không đi qua generator cache.
 
 ## Upload tài liệu
 
@@ -137,14 +139,14 @@ python -m src.cli kb create ml101
 python -m src.cli kb add ml101 data/benchmark/docs/ knowledge/ml_notes_sample.pdf
 ```
 
-Một bài 3 câu, lần đầu (chưa cache) tốn khoảng 6 lần gọi Gemini: mỗi câu một lần sinh rubric và một lần chấm. Nâng `GEMINI_MAX_CALLS` (ví dụ `20`) trong `.env` hoặc truyền `--max-calls`.
+Một bài 3 câu, lần đầu (chưa cache) tốn khoảng 6 lần gọi DeepSeek: mỗi câu một lần sinh rubric và một lần chấm. Nâng `DEEPSEEK_MAX_CALLS` (ví dụ `20`) trong `.env` hoặc truyền `--max-calls`.
 
 ```bash
 python -m src.cli grade --exam data/mock/exam_01.md --out outputs/ --max-calls 20
 python -m src.cli grade --exam data/mock/exam_02.md --collection ml101 --out outputs/ --max-calls 20
 ```
 
-`--max-calls` ở lệnh `grade` mặc định lấy `GEMINI_MAX_CALLS`. Lần chạy lại cùng câu hỏi và cùng bài làm dùng cache, số API calls bằng 0.
+`--max-calls` ở lệnh `grade` mặc định lấy `DEEPSEEK_MAX_CALLS`. Lần chạy lại cùng câu hỏi và cùng bài làm dùng cache, số API calls bằng 0.
 
 Tùy chọn khác:
 
@@ -159,7 +161,7 @@ Kết quả ghi vào `outputs/<exam_id>/`:
 
 Trạng thái: `ok`, `needs_review` (điểm vượt trần, tổng lệch, hoặc evidence không phải chunk đã truy xuất), `error` (câu đó không chấm được). Bài làm sinh viên được đặt trong thẻ `<bai_lam>`; lệnh trong bài làm không được làm theo.
 
-Luồng chấm một câu: truy xuất top-k trong collection → lấy hoặc sinh rubric → Gemini chấm có cấu trúc JSON → validator kiểm tra điểm và evidence.
+Luồng chấm một câu: truy xuất top-k trong collection → lấy hoặc sinh rubric → DeepSeek JSON mode trả cấu trúc theo Pydantic schema → validator kiểm tra điểm và evidence.
 
 `data/mock/exam_01.md` là bài đủ ý. `data/mock/exam_02.md` là bản thiếu dấu, giống lỗi OCR. Với collection `ml101` đã nạp tài liệu mẫu, lần chấm đã cache cho:
 
@@ -204,7 +206,7 @@ python -m src.eval.run_experiments --summarize
 - `rag`: có chunk truy xuất, không sinh rubric.
 - `rag-rubric`: có chunk và rubric sinh tự động.
 
-Kết quả ghi vào `outputs/eval/`. Thí nghiệm grading dùng `gemini-3.5-flash-lite`, collection `eval_grade`, chunking `heading`, embedding `BAAI/bge-m3`, `top_k=5`.
+Kết quả ghi vào `outputs/eval/`. Cấu hình grading hiện tại lấy model từ `DEEPSEEK_MODEL`; thí nghiệm lịch sử bên dưới được chạy bằng Gemini `gemini-3.5-flash-lite`, collection `eval_grade`, chunking `heading`, embedding `BAAI/bge-m3`, `top_k=5`.
 
 ## Bảng kết quả
 
@@ -223,7 +225,9 @@ Nhãn đúng gắn theo section Markdown, nên cắt theo `heading` khớp nhãn
 
 Cấu hình mặc định cho collection mới: `heading` + `BAAI/bge-m3`. Máy yếu có thể dùng e5-small; trên bộ đo này, khi đã cắt `heading`, hai embedding cho cùng kết quả retrieval.
 
-### Grading (30 mẫu, gemini-3.5-flash-lite)
+### Grading lịch sử (30 mẫu, Gemini `gemini-3.5-flash-lite`)
+
+Bảng này giữ nguyên evidence của lượt chạy Gemini cũ. Nó không phải kết quả của adapter DeepSeek hiện tại; cần chạy lại bộ dữ liệu và kiểm chứng quality riêng trước khi dùng để đánh giá DeepSeek.
 
 MAE thấp hơn thì sát điểm tham chiếu hơn. `±0.5` là tỉ lệ mẫu lệch không quá 0.5 điểm. `needs_review` = 0 trên cả 6 lượt.
 
@@ -249,7 +253,7 @@ Chi tiết từng mẫu: `outputs/eval/grading_all.csv`.
 
 ## Test
 
-LLM được mock, pytest không gọi Gemini và không tải embedding thật.
+LLM được mock, pytest không gọi DeepSeek và không tải embedding thật.
 
 ```bash
 python -m pytest
@@ -261,7 +265,7 @@ python -m pytest
 src/cli.py                 lệnh upload, retrieve, grade
 src/rag/                   parser, chunking, KnowledgeBase, Chroma
 src/rubric/                sinh và cache rubric
-src/grading/               Gemini, prompt, grader, validator
+src/grading/               DeepSeek client, prompt, grader, validator
 src/pipeline/              đọc exam.md và chạy chấm
 src/eval/                  benchmark retrieval và grading
 data/mock/                 exam.md mẫu
@@ -275,5 +279,5 @@ tests/                     pytest, LLM mock
 
 - PDF scan không có lớp chữ: không đọc được trong bước này. OCR thuộc phần reconstruction.
 - Collection phải tồn tại và khớp embedding trước khi `grade`.
-- Hạn mức Gemini miễn phí thấp: luôn để cache bật, thí nghiệm dùng Flash-Lite, demo dùng Flash khi còn quota.
+- API key, rate limit và billing phụ thuộc cấu hình DeepSeek; giới hạn `DEEPSEEK_MAX_CALLS` trước khi chạy.
 - `bge-m3` nặng trên CPU. Đổi `EMBEDDING_MODEL=intfloat/multilingual-e5-small` rồi tạo collection mới.

@@ -56,6 +56,7 @@ def test_question_hash_ignores_answer_and_whitespace():
         "# no questions here",
         "## Câu 1\n**Điểm tối đa:** 2\n**Bài làm:** A\n",
         "## Câu 1\n**Đề bài:** Q\n**Bài làm:** A\n",
+        "## Câu 1\n**Đề bài:** Q\n**Điểm tối đa:** 2\n",
         "## Câu 1\n**Đề bài:** Q\n**Điểm tối đa:** 1\n## Câu 1\n**Đề bài:** Q\n**Điểm tối đa:** 1\n",
     ],
 )

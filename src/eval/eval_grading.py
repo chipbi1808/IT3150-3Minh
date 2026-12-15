@@ -24,6 +24,7 @@ from src.eval.metrics import mae, mean, pearson, within_tolerance
 from src.grading.config import get_grading_config
 from src.grading.grader import Grader
 from src.grading.llm import LLMError, StructuredLLM
+from src.llm_correction.client import CorrectionError
 from src.pipeline.exam_parser import parse_exam_text
 from src.rag.config import ROOT
 from src.rubric.generator import RubricGenerator
@@ -234,13 +235,9 @@ def main(argv: list[str] | None = None, kb=None, llm: StructuredLLM | None = Non
     except (LLMError, ValueError, LookupError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    except Exception as exc:
-        from google.genai.errors import APIError
-
-        if not isinstance(exc, APIError):
-            raise
-        print(f"error: Gemini {exc.code} {exc.status}: {exc.message}", file=sys.stderr)
-        print("cached answers are kept; rerun the same command to resume.", file=sys.stderr)
+    except CorrectionError as exc:
+        print(f"error: DeepSeek {exc.code}", file=sys.stderr)
+        print("cached answers are kept; check provider status before retrying.", file=sys.stderr)
         return 1
 
     tag = f"grading_{args.mode}_{args.variant}_{collection}"
@@ -270,7 +267,7 @@ def main(argv: list[str] | None = None, kb=None, llm: StructuredLLM | None = Non
                 f"within±0.5={gap['within_0_5_clean_vs_ocr']:.3f}"
             )
         usage = result["llm_usage"]
-        print(f"gemini {usage['api_calls']} API calls, {usage['cache_hits']} cache hits")
+        print(f"DeepSeek {usage['api_calls']} API calls, {usage['cache_hits']} cache hits")
         print(f"wrote {out}")
         print(f"wrote {json_path}")
     return 0

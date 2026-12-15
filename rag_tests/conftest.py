@@ -8,23 +8,21 @@ from rag_tests.support import FakeLLM, GradingConfig, HashEmbedding, RagConfig
 
 
 @pytest.fixture(autouse=True)
-def no_real_gemini(monkeypatch):
-    """Any attempt to reach Gemini from a RAG test fails before network/quota use."""
-    from google.genai import models
+def no_real_deepseek(monkeypatch):
+    """Any unmocked DeepSeek grading request fails before network or quota use."""
+    from src.llm_correction.client import DeepSeekClient
 
     def blocked(*args, **kwargs):
-        raise AssertionError("test tried to call the real Gemini API")
+        raise AssertionError("test tried to call the real DeepSeek API")
 
-    monkeypatch.setattr(models.Models, "generate_content", blocked)
-    monkeypatch.setattr(models.Models, "get", blocked)
-    for name in ("GOOGLE_API_KEY", "GEMINI_API_KEY"):
-        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(DeepSeekClient, "complete_json", blocked)
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
 
 
 @pytest.fixture
 def grading_config(tmp_path: Path) -> GradingConfig:
     return GradingConfig(
-        model="fake-gemini",
+        model="fake-deepseek",
         api_key=None,
         temperature=0.0,
         max_retries=2,

@@ -10,7 +10,7 @@ def _ready(kb):
     return spec
 
 
-def test_grading_eval_with_mocked_llm_never_needs_gemini(kb, llm, fake_llm):
+def test_grading_eval_with_mocked_llm_never_calls_provider(kb, llm, fake_llm):
     spec = _ready(kb)
     result = evaluate_grading(
         spec, kb=kb, llm=llm, collection="ml101", mode="rag-rubric", variant="both", limit=3

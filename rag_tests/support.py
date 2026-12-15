@@ -66,7 +66,7 @@ _CRITERION = re.compile(r"^- \[(\w+)\] \(([\d.]+) điểm\)", re.MULTILINE)
 
 
 class FakeLLM:
-    """Stands in for GoogleGenAI.structured_predict. Records every call; never touches the network.
+    """Stands in for the structured provider client. Records calls; never touches the network.
 
     Default answers: a 2-criterion rubric citing the first context chunk, and a grade
     giving each criterion half its points. Pass `responder(output_cls, prompt_args)`

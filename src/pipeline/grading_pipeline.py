@@ -76,7 +76,13 @@ def _grade_question(qa: QuestionAnswer, collection, kb, rubrics: RubricGenerator
     hits = kb.retrieve(collection, qa.question, top_k=top_k)
     record = rubrics.get(collection, qa, hits, refresh=refresh)
     grade = grader.grade(qa, record.rubric, hits)
-    points = {c.id: c for c in record.rubric.criteria}
+    if record.issues:
+        grade = grade.model_copy(
+            update={
+                "status": STATUS_REVIEW,
+                "issues": list(dict.fromkeys([*grade.issues, *record.issues])),
+            }
+        )
     return {
         "id": qa.id,
         "question": qa.question,
@@ -86,14 +92,14 @@ def _grade_question(qa: QuestionAnswer, collection, kb, rubrics: RubricGenerator
         "total_score": grade.total_score,
         "criteria": [
             {
-                "id": s.criterion_id,
-                "description": points[s.criterion_id].description,
-                "points": points[s.criterion_id].points,
+                "id": c.id,
+                "description": c.description,
+                "points": c.points,
                 "score": s.score,
                 "comment": s.comment,
                 "evidence": s.evidence,
             }
-            for s in grade.criteria
+            for s, c in zip(grade.criteria, record.rubric.criteria, strict=True)
         ],
         "feedback": grade.feedback,
         "issues": grade.issues,

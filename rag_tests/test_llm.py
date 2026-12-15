@@ -1,9 +1,7 @@
 import dataclasses
 import json
-from types import SimpleNamespace
-
+from concurrent.futures import ThreadPoolExecutor
 import pytest
-from google.genai import errors, models
 from tenacity import wait_none
 
 from src.grading import llm as llm_mod
@@ -13,9 +11,8 @@ from src.grading.llm import (
     LLMError,
     LLMOutputError,
     StructuredLLM,
-    retry_delay_seconds,
-    wait_gemini,
 )
+from src.llm_correction.client import CorrectionError
 from src.grading.prompts import RUBRIC_PROMPT
 from src.grading.schemas import Rubric
 from rag_tests.support import FakeLLM
@@ -55,6 +52,14 @@ def test_cache_key_changes_with_prompt_model_and_system(llm, fake_llm, grading_c
     predict(other_model)
     assert len(fake_llm.calls) == 4
 
+    other_limit = StructuredLLM(
+        dataclasses.replace(grading_config, max_output_tokens=grading_config.max_output_tokens + 1),
+        llm=fake_llm,
+    )
+    assert other_limit.cache_key(Rubric, "sys", RUBRIC_PROMPT.format(**ARGS)) != llm.cache_key(
+        Rubric, "sys", RUBRIC_PROMPT.format(**ARGS)
+    )
+
 
 def test_refresh_bypasses_and_overwrites_cache(llm, fake_llm, grading_config):
     predict(llm)
@@ -63,6 +68,24 @@ def test_refresh_bypasses_and_overwrites_cache(llm, fake_llm, grading_config):
     assert predict(llm).notes == "mới"
     assert len(fake_llm.calls) == 2
     assert len(list(grading_config.llm_cache_dir.rglob("*.json"))) == 1
+
+
+def test_concurrent_cache_writers_publish_complete_json(llm):
+    key = "a" * 64
+    results = [Rubric(criteria=[], notes=f"writer-{index}") for index in range(12)]
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        list(
+            pool.map(
+                lambda result: llm._write_cache(key, Rubric, "system", result.notes, result),
+                results,
+            )
+        )
+
+    path = llm._path(key)
+    entry = json.loads(path.read_text(encoding="utf-8"))
+    assert entry["user"] in {result.notes for result in results}
+    assert Rubric.model_validate(entry["response"]) in results
+    assert list(path.parent.glob(f".{path.name}.*.tmp")) == []
 
 
 def test_system_prompt_is_sent_as_system_instruction(llm, fake_llm):
@@ -102,12 +125,12 @@ def test_corrupt_cache_entry_is_a_miss(llm, fake_llm, grading_config):
 
 
 def _api_error(code):
-    return errors.APIError(code, {"error": {"code": code, "message": "boom", "status": "X"}})
+    return CorrectionError(f"HTTP_{code}")
 
 
 def test_retry_on_transient_error(monkeypatch, llm, fake_llm):
     monkeypatch.setattr(llm_mod, "wait_random_exponential", lambda **_: wait_none())
-    failures = [_api_error(503), _api_error(429)]
+    failures = [_api_error(429)]
 
     def flaky(output_cls, args):
         if failures:
@@ -118,67 +141,40 @@ def test_retry_on_transient_error(monkeypatch, llm, fake_llm):
 
     fake_llm.responder = flaky
     assert isinstance(predict(llm), Rubric)
-    assert len(fake_llm.calls) == 3 and llm.calls == 3
+    assert len(fake_llm.calls) == 2 and llm.calls == 2
 
 
 def test_retries_are_bounded(monkeypatch, llm, fake_llm):
     monkeypatch.setattr(llm_mod, "wait_random_exponential", lambda **_: wait_none())
 
     def always_busy(output_cls, args):
-        raise _api_error(503)
+        raise _api_error(429)
 
     fake_llm.responder = always_busy
-    with pytest.raises(errors.APIError):
+    with pytest.raises(CorrectionError):
         predict(llm)
     assert len(fake_llm.calls) == llm.config.max_retries + 1
 
 
-def _quota_error():
-    return errors.ClientError(
-        429,
-        {
-            "error": {
-                "code": 429,
-                "message": "Quota exceeded. Please retry in 25.658337092s.",
-                "status": "RESOURCE_EXHAUSTED",
-                "details": [
-                    {
-                        "@type": "type.googleapis.com/google.rpc.RetryInfo",
-                        "retryDelay": "25s",
-                    }
-                ],
-            }
-        },
-    )
+def test_server_error_is_not_retried_when_outcome_is_unclear(monkeypatch, llm, fake_llm):
+    monkeypatch.setattr(llm_mod, "wait_random_exponential", lambda **_: wait_none())
+    fake_llm.responder = lambda *_: (_ for _ in ()).throw(_api_error(503))
+
+    with pytest.raises(CorrectionError):
+        predict(llm)
+
+    assert len(fake_llm.calls) == 1
 
 
-def test_retry_delay_reads_google_retry_info():
-    assert retry_delay_seconds(_quota_error()) == 25.0
-    assert retry_delay_seconds(_api_error(503)) is None
+def test_each_retry_consumes_the_call_budget(monkeypatch, grading_config, fake_llm):
+    monkeypatch.setattr(llm_mod, "wait_random_exponential", lambda **_: wait_none())
+    fake_llm.responder = lambda *_: (_ for _ in ()).throw(_api_error(429))
+    llm = StructuredLLM(dataclasses.replace(grading_config, max_calls=1), llm=fake_llm)
 
+    with pytest.raises(CallBudgetExceeded):
+        predict(llm)
 
-def test_wait_gemini_honors_retry_delay():
-    state = type("S", (), {})()
-    state.outcome = type("O", (), {"failed": True, "exception": lambda self: _quota_error()})()
-    assert wait_gemini(state) == 26.0
-
-
-def test_429_retry_waits_google_delay(monkeypatch, llm, fake_llm):
-    sleeps = []
-    monkeypatch.setattr(llm_mod.time, "sleep", lambda seconds: sleeps.append(seconds))
-    failures = [_quota_error()]
-
-    def flaky(output_cls, args):
-        if failures:
-            raise failures.pop(0)
-        from rag_tests.support import default_response
-
-        return default_response(output_cls, args)
-
-    fake_llm.responder = flaky
-    assert isinstance(predict(llm), Rubric)
-    assert sleeps == [26.0]
-    assert len(fake_llm.calls) == 2
+    assert llm.calls == 1 and len(fake_llm.calls) == 1
 
 
 def test_injected_fake_llm_is_not_paced(monkeypatch, llm, fake_llm, grading_config):
@@ -197,7 +193,15 @@ def test_no_retry_on_client_error(monkeypatch, llm, fake_llm):
         raise _api_error(400)
 
     fake_llm.responder = bad_request
-    with pytest.raises(errors.APIError):
+    with pytest.raises(CorrectionError):
+        predict(llm)
+    assert len(fake_llm.calls) == 1
+
+
+def test_unknown_transport_outcome_is_not_retried(monkeypatch, llm, fake_llm):
+    monkeypatch.setattr(llm_mod, "wait_random_exponential", lambda **_: wait_none())
+    fake_llm.responder = lambda *_: (_ for _ in ()).throw(CorrectionError("NETWORK_ERROR"))
+    with pytest.raises(CorrectionError, match="NETWORK_ERROR"):
         predict(llm)
     assert len(fake_llm.calls) == 1
 
@@ -210,30 +214,5 @@ def test_schema_mismatch_is_not_cached(llm, fake_llm, grading_config):
 
 
 def test_missing_api_key(grading_config):
-    with pytest.raises(LLMError, match="GOOGLE_API_KEY"):
+    with pytest.raises(LLMError, match="DEEPSEEK_API_KEY"):
         predict(StructuredLLM(grading_config))
-
-
-def test_real_googlegenai_wiring_without_network(monkeypatch, grading_config):
-    """Build the real GoogleGenAI client, but intercept generate_content: checks what would be sent."""
-    sent = []
-
-    def fake_generate_content(self, *, model, contents, config):
-        sent.append({"model": model, "contents": contents, "config": config})
-        rubric = Rubric(criteria=[], notes="ok")
-        return SimpleNamespace(parsed=rubric, text=rubric.model_dump_json())
-
-    monkeypatch.setattr(models.Models, "generate_content", fake_generate_content)
-    llm = StructuredLLM(dataclasses.replace(grading_config, api_key="dummy-key", model="gemini-3.5-flash-lite"))
-
-    assert predict(llm).notes == "ok"
-    assert predict(llm).notes == "ok"
-    assert len(sent) == 1  # second call came from the cache; models.get() was never called
-
-    call = sent[0]
-    assert call["model"] == "gemini-3.5-flash-lite"
-    assert call["config"]["system_instruction"] == "sys"
-    assert call["config"]["response_schema"] is Rubric
-    assert call["config"]["response_mime_type"] == "application/json"
-    assert call["config"]["temperature"] == 0.0
-    assert "Overfitting là gì?" in call["contents"][0].parts[0].text

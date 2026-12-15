@@ -19,6 +19,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ValidationError
 
+from src.contracts.io import fingerprint, write_json_atomic
 from src.grading.config import GradingConfig
 from src.grading.llm import StructuredLLM
 from src.grading.prompts import RUBRIC_PROMPT, RUBRIC_SYSTEM, format_context
@@ -39,6 +40,7 @@ class RubricRecord(BaseModel):
     source: str
     model: str
     created_at: str
+    input_fingerprint: str
     context_chunk_ids: list[str]
     issues: list[str]
     rubric: Rubric
@@ -62,24 +64,43 @@ class RubricGenerator:
     ) -> RubricRecord:
         """`hits` are the chunks retrieved for the question (any doc_type)."""
         path = self.cache_path(collection, qa)
+        context = self._reference_hits(collection, qa) + [h for h in hits if h["doc_type"] not in REFERENCE_TYPES]
+        context = _dedupe(context)
+        # Read the snapshot after retrieval so deletions during retrieval are caught.
+        collection_manifest = self.kb.manifest(collection) if self.kb is not None else None
+        stale_chunk_ids: list[str] = []
+        if collection_manifest is not None:
+            current_chunk_ids = set(collection_manifest["chunk_ids"])
+            stale_chunk_ids = sorted({h["chunk_id"] for h in context if h["chunk_id"] not in current_chunk_ids})
+            context = [h for h in context if h["chunk_id"] in current_chunk_ids]
+        chunk_ids = [h["chunk_id"] for h in context]
+        prompt_args = {
+            "question": qa.question,
+            "max_score": f"{qa.max_score:g}",
+            "context": format_context(context),
+        }
+        user_text = RUBRIC_PROMPT.format(**prompt_args)
+        identity = {
+            "collection_manifest": collection_manifest,
+            "context_chunk_ids": chunk_ids,
+            "llm_cache_key": self.llm.cache_key(Rubric, RUBRIC_SYSTEM, user_text),
+        }
+        input_fingerprint = fingerprint(identity)
         if not refresh:
-            cached = self._load(path)
+            cached = self._load(path, collection, qa, input_fingerprint, chunk_ids)
             if cached is not None:
                 return cached
 
-        context = self._reference_hits(collection, qa) + [h for h in hits if h["doc_type"] not in REFERENCE_TYPES]
-        context = _dedupe(context)
-        chunk_ids = [h["chunk_id"] for h in context]
         draft = self.llm.predict(
             Rubric,
             RUBRIC_PROMPT,
             system=RUBRIC_SYSTEM,
             refresh=refresh,
-            question=qa.question,
-            max_score=f"{qa.max_score:g}",
-            context=format_context(context),
+            **prompt_args,
         )
         rubric, issues = check_rubric(draft, qa.max_score, chunk_ids)
+        if stale_chunk_ids:
+            issues.insert(0, f"rubric: ignored chunks no longer in current knowledge snapshot: {stale_chunk_ids}")
 
         reference_ids = {h["chunk_id"] for h in context if h["doc_type"] in REFERENCE_TYPES}
         cited = {e for c in rubric.criteria for e in c.evidence}
@@ -91,12 +112,12 @@ class RubricGenerator:
             source="document" if cited & reference_ids else "generated",
             model=self.llm.model_name,
             created_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            input_fingerprint=input_fingerprint,
             context_chunk_ids=chunk_ids,
             issues=issues,
             rubric=rubric,
         )
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(record.model_dump(mode="json"), ensure_ascii=False, indent=2), encoding="utf-8")
+        write_json_atomic(path, record.model_dump(mode="json"))
         return record
 
     def _reference_hits(self, collection: str, qa: QuestionAnswer) -> list[dict]:
@@ -108,7 +129,14 @@ class RubricGenerator:
             out += self.kb.retrieve(collection, qa.question, top_k=2, doc_type=doc_type)
         return out
 
-    def _load(self, path: Path) -> RubricRecord | None:
+    def _load(
+        self,
+        path: Path,
+        collection: str,
+        qa: QuestionAnswer,
+        input_fingerprint: str,
+        context_chunk_ids: list[str],
+    ) -> RubricRecord | None:
         if not path.exists():
             return None
         try:
@@ -116,8 +144,19 @@ class RubricGenerator:
         except (OSError, ValidationError) as exc:
             log.warning("ignoring invalid rubric cache %s: %s", path, exc)
             return None
+        if (
+            record.collection != collection
+            or record.question_hash != qa.question_hash
+            or record.question != qa.question
+            or record.max_score != qa.max_score
+            or record.model != self.llm.model_name
+            or record.input_fingerprint != input_fingerprint
+            or record.context_chunk_ids != context_chunk_ids
+        ):
+            log.info("ignoring stale rubric cache %s", path)
+            return None
         # A hand-edited rubric may no longer sum to max_score; fix it without calling the model.
-        rubric, issues = check_rubric(record.rubric, record.max_score, record.context_chunk_ids)
+        rubric, issues = check_rubric(record.rubric, qa.max_score, context_chunk_ids)
         if issues:
             record = record.model_copy(update={"rubric": rubric, "issues": record.issues + issues})
         return record

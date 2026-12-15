@@ -1,4 +1,4 @@
-"""Per-question grader: one structured Gemini call, then the validator."""
+"""Per-question grader: one structured DeepSeek call, then the validator."""
 
 from __future__ import annotations
 

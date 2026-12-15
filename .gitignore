@@ -1,0 +1,22 @@
+.venv/
+.env
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+
+# Local vector store, embedding cache, Gemini response cache
+storage/
+.cache/
+
+# HuggingFace / sentence-transformers local cache if redirected into the repo
+huggingface/
+sentence_transformers/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp

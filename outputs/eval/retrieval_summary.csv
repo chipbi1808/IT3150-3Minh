@@ -1,0 +1,5 @@
+chunking,embedding,collection,documents,chunks,n,evaluator,hit_rate@1,hit_rate@3,hit_rate@5,mrr@1,mrr@3,mrr@5
+heading,BAAI/bge-m3,eval_heading_baai_bge_m3,3,25,20,RetrieverEvaluator,1.0,1.0,1.0,1.0,1.0,1.0
+heading,intfloat/multilingual-e5-small,eval_heading_intfloat_multilingual_e5_small,3,25,20,RetrieverEvaluator,1.0,1.0,1.0,1.0,1.0,1.0
+window,BAAI/bge-m3,eval_window_baai_bge_m3,3,12,20,RetrieverEvaluator,0.6,0.65,0.65,0.6,0.625,0.625
+window,intfloat/multilingual-e5-small,eval_window_intfloat_multilingual_e5_small,3,12,20,RetrieverEvaluator,0.5,0.65,0.65,0.5,0.5666666666666667,0.5666666666666667

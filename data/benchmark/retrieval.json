@@ -1,0 +1,127 @@
+{
+  "collection": "ml101",
+  "docs_dir": "docs",
+  "ks": [1, 3, 5],
+  "queries": [
+    {
+      "id": "r01",
+      "query": "Học có giám sát huấn luyện mô hình trên dữ liệu như thế nào?",
+      "relevant_sections": ["Học có giám sát"],
+      "relevant_files": ["01_hoc_co_va_khong_giam_sat.md"]
+    },
+    {
+      "id": "r02",
+      "query": "Phân biệt học có giám sát và học không giám sát.",
+      "relevant_sections": ["Phân biệt supervised và unsupervised", "Học có giám sát", "Học không giám sát"],
+      "relevant_files": ["01_hoc_co_va_khong_giam_sat.md"]
+    },
+    {
+      "id": "r03",
+      "query": "Cho ví dụ một bài toán học không giám sát.",
+      "relevant_sections": ["Học không giám sát", "Ví dụ ứng dụng", "K-means"],
+      "relevant_files": ["01_hoc_co_va_khong_giam_sat.md", "03_danh_gia_overfitting_phan_cum.md"]
+    },
+    {
+      "id": "r04",
+      "query": "Hồi quy tuyến tính dự đoán giá trị bằng công thức nào?",
+      "relevant_sections": ["Hồi quy tuyến tính"],
+      "relevant_files": ["02_mo_hinh_hoi_quy_knn_cay.md"]
+    },
+    {
+      "id": "r05",
+      "query": "MSE trong hồi quy được tính như thế nào?",
+      "relevant_sections": ["Hàm mất mát MSE"],
+      "relevant_files": ["02_mo_hinh_hoi_quy_knn_cay.md"]
+    },
+    {
+      "id": "r06",
+      "query": "Gradient descent cập nhật trọng số theo hướng nào?",
+      "relevant_sections": ["Gradient descent"],
+      "relevant_files": ["02_mo_hinh_hoi_quy_knn_cay.md"]
+    },
+    {
+      "id": "r07",
+      "query": "Overfitting là gì và dấu hiệu nhận biết ra sao?",
+      "relevant_sections": ["Overfitting"],
+      "relevant_files": ["03_danh_gia_overfitting_phan_cum.md"]
+    },
+    {
+      "id": "r08",
+      "query": "Nêu các cách giảm overfitting.",
+      "relevant_sections": ["Cách giảm overfitting", "Regularization L1 L2"],
+      "relevant_files": ["03_danh_gia_overfitting_phan_cum.md"]
+    },
+    {
+      "id": "r09",
+      "query": "Underfitting khác overfitting ở điểm nào?",
+      "relevant_sections": ["Underfitting", "Overfitting"],
+      "relevant_files": ["03_danh_gia_overfitting_phan_cum.md"]
+    },
+    {
+      "id": "r10",
+      "query": "Tập validation dùng để làm gì, có được chọn siêu tham số trên tập test không?",
+      "relevant_sections": ["Tập train validation test"],
+      "relevant_files": ["03_danh_gia_overfitting_phan_cum.md"]
+    },
+    {
+      "id": "r11",
+      "query": "KNN phân loại một mẫu mới dựa trên những gì?",
+      "relevant_sections": ["K láng giềng gần nhất"],
+      "relevant_files": ["02_mo_hinh_hoi_quy_knn_cay.md"]
+    },
+    {
+      "id": "r12",
+      "query": "K nhỏ và K lớn ảnh hưởng thế nào tới KNN?",
+      "relevant_sections": ["Ảnh hưởng của K trong KNN"],
+      "relevant_files": ["02_mo_hinh_hoi_quy_knn_cay.md"]
+    },
+    {
+      "id": "r13",
+      "query": "K-means cập nhật tâm cụm bằng bước nào?",
+      "relevant_sections": ["K-means"],
+      "relevant_files": ["03_danh_gia_overfitting_phan_cum.md"]
+    },
+    {
+      "id": "r14",
+      "query": "PCA giảm chiều dữ liệu theo nguyên tắc nào?",
+      "relevant_sections": ["PCA"],
+      "relevant_files": ["03_danh_gia_overfitting_phan_cum.md"]
+    },
+    {
+      "id": "r15",
+      "query": "Cây quyết định chọn đặc trưng và ngưỡng để làm gì?",
+      "relevant_sections": ["Cây quyết định"],
+      "relevant_files": ["02_mo_hinh_hoi_quy_knn_cay.md"]
+    },
+    {
+      "id": "r16",
+      "query": "Random forest khác một cây quyết định đơn ở chỗ nào?",
+      "relevant_sections": ["Rừng ngẫu nhiên", "Cây quyết định"],
+      "relevant_files": ["02_mo_hinh_hoi_quy_knn_cay.md"]
+    },
+    {
+      "id": "r17",
+      "query": "Precision và recall được định nghĩa thế nào?",
+      "relevant_sections": ["Precision recall và F1"],
+      "relevant_files": ["03_danh_gia_overfitting_phan_cum.md"]
+    },
+    {
+      "id": "r18",
+      "query": "Vì sao phải tách tập train và tập test?",
+      "relevant_sections": ["Tập train validation test"],
+      "relevant_files": ["03_danh_gia_overfitting_phan_cum.md"]
+    },
+    {
+      "id": "r19",
+      "query": "Regularization L2 phạt trọng số như thế nào?",
+      "relevant_sections": ["Regularization L1 L2", "Cách giảm overfitting"],
+      "relevant_files": ["03_danh_gia_overfitting_phan_cum.md"]
+    },
+    {
+      "id": "r20",
+      "query": "Phân loại và hồi quy khác nhau ở dạng nhãn đầu ra thế nào?",
+      "relevant_sections": ["Phân loại và hồi quy", "Học có giám sát"],
+      "relevant_files": ["01_hoc_co_va_khong_giam_sat.md"]
+    }
+  ]
+}

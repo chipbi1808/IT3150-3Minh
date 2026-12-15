@@ -1,0 +1,62 @@
+[
+  {
+    "chunking": "heading",
+    "embedding": "BAAI/bge-m3",
+    "collection": "eval_heading_baai_bge_m3",
+    "documents": 3,
+    "chunks": 25,
+    "n": 20,
+    "evaluator": "RetrieverEvaluator",
+    "hit_rate@1": 1.0,
+    "mrr@1": 1.0,
+    "hit_rate@3": 1.0,
+    "mrr@3": 1.0,
+    "hit_rate@5": 1.0,
+    "mrr@5": 1.0
+  },
+  {
+    "chunking": "heading",
+    "embedding": "intfloat/multilingual-e5-small",
+    "collection": "eval_heading_intfloat_multilingual_e5_small",
+    "documents": 3,
+    "chunks": 25,
+    "n": 20,
+    "evaluator": "RetrieverEvaluator",
+    "hit_rate@1": 1.0,
+    "mrr@1": 1.0,
+    "hit_rate@3": 1.0,
+    "mrr@3": 1.0,
+    "hit_rate@5": 1.0,
+    "mrr@5": 1.0
+  },
+  {
+    "chunking": "window",
+    "embedding": "BAAI/bge-m3",
+    "collection": "eval_window_baai_bge_m3",
+    "documents": 3,
+    "chunks": 12,
+    "n": 20,
+    "evaluator": "RetrieverEvaluator",
+    "hit_rate@1": 0.6,
+    "mrr@1": 0.6,
+    "hit_rate@3": 0.65,
+    "mrr@3": 0.625,
+    "hit_rate@5": 0.65,
+    "mrr@5": 0.625
+  },
+  {
+    "chunking": "window",
+    "embedding": "intfloat/multilingual-e5-small",
+    "collection": "eval_window_intfloat_multilingual_e5_small",
+    "documents": 3,
+    "chunks": 12,
+    "n": 20,
+    "evaluator": "RetrieverEvaluator",
+    "hit_rate@1": 0.5,
+    "mrr@1": 0.5,
+    "hit_rate@3": 0.65,
+    "mrr@3": 0.5666666666666667,
+    "hit_rate@5": 0.65,
+    "mrr@5": 0.5666666666666667
+  }
+]

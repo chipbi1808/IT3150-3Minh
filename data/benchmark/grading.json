@@ -1,0 +1,278 @@
+{
+  "collection": "ml101",
+  "docs_dir": "docs",
+  "questions": [
+    {
+      "id": "q01",
+      "question": "Phân biệt học có giám sát (supervised learning) và học không giám sát (unsupervised learning). Cho một ví dụ cho mỗi loại.",
+      "max_score": 4,
+      "relevant_sections": ["Học có giám sát", "Học không giám sát", "Phân biệt supervised và unsupervised"]
+    },
+    {
+      "id": "q02",
+      "question": "Hồi quy tuyến tính dự đoán giá trị như thế nào? Nêu hàm mất mát thường dùng và cách cập nhật tham số.",
+      "max_score": 3,
+      "relevant_sections": ["Hồi quy tuyến tính", "Hàm mất mát MSE", "Gradient descent"]
+    },
+    {
+      "id": "q03",
+      "question": "Overfitting là gì? Nêu hai cách giảm overfitting.",
+      "max_score": 3,
+      "relevant_sections": ["Overfitting", "Cách giảm overfitting"]
+    },
+    {
+      "id": "q04",
+      "question": "KNN phân loại một mẫu mới như thế nào? Giá trị K ảnh hưởng ra sao tới kết quả?",
+      "max_score": 3,
+      "relevant_sections": ["K láng giềng gần nhất", "Ảnh hưởng của K trong KNN"]
+    },
+    {
+      "id": "q05",
+      "question": "Vì sao phải tách tập train, validation và test? Có được chọn siêu tham số trên tập test không?",
+      "max_score": 3,
+      "relevant_sections": ["Tập train validation test"]
+    },
+    {
+      "id": "q06",
+      "question": "Regularization L1 và L2 khác nhau thế nào? Chúng giúp giảm hiện tượng gì?",
+      "max_score": 2,
+      "relevant_sections": ["Regularization L1 L2", "Cách giảm overfitting"]
+    },
+    {
+      "id": "q07",
+      "question": "K-means phân cụm dữ liệu theo các bước nào? Kết quả phụ thuộc yếu tố gì?",
+      "max_score": 3,
+      "relevant_sections": ["K-means"]
+    },
+    {
+      "id": "q08",
+      "question": "PCA dùng để làm gì? PCA có dùng nhãn khi tìm thành phần chính không?",
+      "max_score": 2,
+      "relevant_sections": ["PCA"]
+    },
+    {
+      "id": "q09",
+      "question": "Cây quyết định chia dữ liệu như thế nào? Random forest khác một cây đơn ở điểm nào?",
+      "max_score": 3,
+      "relevant_sections": ["Cây quyết định", "Rừng ngẫu nhiên"]
+    },
+    {
+      "id": "q10",
+      "question": "Precision và recall là gì? Khi nào nên ưu tiên recall?",
+      "max_score": 3,
+      "relevant_sections": ["Precision recall và F1"]
+    }
+  ],
+  "samples": [
+    {
+      "id": "g01",
+      "question_id": "q01",
+      "band": "full",
+      "reference_score": 4.0,
+      "answer": "Học có giám sát huấn luyện trên dữ liệu đã có nhãn: mỗi mẫu gồm đặc trưng x và nhãn y, mô hình học ánh xạ từ x sang y. Ví dụ: phân loại email thành spam hoặc không spam.\n\nHọc không giám sát dùng dữ liệu không có nhãn, mục tiêu là tìm cấu trúc ẩn như cụm. Ví dụ: phân cụm khách hàng theo hành vi mua sắm bằng K-means."
+    },
+    {
+      "id": "g02",
+      "question_id": "q01",
+      "band": "partial",
+      "reference_score": 2.0,
+      "answer": "Học có giám sát là học từ dữ liệu có nhãn. Ví dụ phân loại email spam.\n\nHọc không giám sát không cần nhãn. Em không nhớ ví dụ cụ thể."
+    },
+    {
+      "id": "g03",
+      "question_id": "q01",
+      "band": "wrong",
+      "reference_score": 0.5,
+      "answer": "Hai loại học này giống nhau, chỉ khác tên gọi. Cả hai đều cần nhãn đầy đủ. Ví dụ đều là dự đoán giá nhà."
+    },
+    {
+      "id": "g04",
+      "question_id": "q02",
+      "band": "full",
+      "reference_score": 3.0,
+      "answer": "Hồi quy tuyến tính dự đoán đầu ra liên tục bằng tổ hợp tuyến tính ŷ = wᵀ x + b. Hàm mất mát thường dùng là MSE, trung bình bình phương sai số giữa ŷ và y. Tham số w và b được cập nhật bằng gradient descent, đi ngược hướng đạo hàm của MSE với tốc độ học η."
+    },
+    {
+      "id": "g05",
+      "question_id": "q02",
+      "band": "partial",
+      "reference_score": 1.5,
+      "answer": "Hồi quy tuyến tính dùng công thức y = wx + b để dự đoán. Hàm mất mát là MSE. Em không nhớ cách cập nhật tham số."
+    },
+    {
+      "id": "g06",
+      "question_id": "q02",
+      "band": "wrong",
+      "reference_score": 0.0,
+      "answer": "Hồi quy tuyến tính chọn nhãn đa số của K mẫu gần nhất. Hàm mất mát là Gini. Tham số không cần cập nhật vì mô hình không học gì."
+    },
+    {
+      "id": "g07",
+      "question_id": "q03",
+      "band": "full",
+      "reference_score": 3.0,
+      "answer": "Overfitting xảy ra khi mô hình khớp quá sát tập huấn luyện, kể cả nhiễu, nên sai số train thấp nhưng sai số trên dữ liệu mới cao. Hai cách giảm: early stopping theo tập validation, và regularization L2 để phạt trọng số lớn."
+    },
+    {
+      "id": "g08",
+      "question_id": "q03",
+      "band": "partial",
+      "reference_score": 1.5,
+      "answer": "Overfitting là mô hình học thuộc tập train nên làm tốt trên train nhưng kém trên dữ liệu mới. Cách giảm: thêm dữ liệu. Cách thứ hai em không nhớ."
+    },
+    {
+      "id": "g09",
+      "question_id": "q03",
+      "band": "wrong",
+      "reference_score": 0.0,
+      "answer": "Overfitting nghĩa là mô hình quá đơn giản nên cả train và test đều kém. Cách giảm là giảm dữ liệu và bỏ tập validation."
+    },
+    {
+      "id": "g10",
+      "question_id": "q04",
+      "band": "full",
+      "reference_score": 3.0,
+      "answer": "KNN phân loại mẫu mới theo nhãn đa số của K mẫu gần nhất trong không gian đặc trưng. K nhỏ dễ bị nhiễu, biên quyết định gồ ghề. K lớn làm biên mượt hơn nhưng có thể bỏ qua cấu trúc cục bộ. K nên chọn trên tập validation."
+    },
+    {
+      "id": "g11",
+      "question_id": "q04",
+      "band": "partial",
+      "reference_score": 1.5,
+      "answer": "KNN lấy K hàng xóm gần nhất rồi bỏ phiếu. Em biết K ảnh hưởng kết quả nhưng không nói rõ K nhỏ hay K lớn thì sao."
+    },
+    {
+      "id": "g12",
+      "question_id": "q04",
+      "band": "wrong",
+      "reference_score": 0.0,
+      "answer": "KNN học vector trọng số bằng gradient descent. K càng lớn thì mô hình càng khớp nhiễu như một cây quyết định sâu."
+    },
+    {
+      "id": "g13",
+      "question_id": "q05",
+      "band": "full",
+      "reference_score": 3.0,
+      "answer": "Tập train dùng để cập nhật tham số, tập validation để chọn siêu tham số và early stopping, tập test chỉ dùng một lần cuối để ước lượng dữ liệu mới. Ba tập phải tách biệt. Không được chọn siêu tham số trên tập test vì kết quả sẽ bị rò rỉ và không còn độc lập."
+    },
+    {
+      "id": "g14",
+      "question_id": "q05",
+      "band": "partial",
+      "reference_score": 1.5,
+      "answer": "Cần tách train và test để đo mô hình trên dữ liệu chưa thấy. Em nghĩ có thể thử vài siêu tham số trên test nếu test lớn."
+    },
+    {
+      "id": "g15",
+      "question_id": "q05",
+      "band": "wrong",
+      "reference_score": 0.0,
+      "answer": "Không cần tách tập. Huấn luyện và chọn siêu tham số trên toàn bộ dữ liệu rồi báo điểm trên chính tập đó là đủ."
+    },
+    {
+      "id": "g16",
+      "question_id": "q06",
+      "band": "full",
+      "reference_score": 2.0,
+      "answer": "L2 phạt tổng bình phương trọng số, co trọng số về gần 0 nhưng thường không đúng bằng 0. L1 phạt tổng trị tuyệt đối, một số trọng số có thể về đúng 0 nên giúp chọn đặc trưng. Cả hai thêm số hạng phạt vào hàm mất mát để giảm overfitting."
+    },
+    {
+      "id": "g17",
+      "question_id": "q06",
+      "band": "partial",
+      "reference_score": 1.0,
+      "answer": "Regularization phạt trọng số lớn để mô hình đỡ overfitting. Em không phân biệt được L1 với L2."
+    },
+    {
+      "id": "g18",
+      "question_id": "q06",
+      "band": "wrong",
+      "reference_score": 0.0,
+      "answer": "L1 và L2 là hai độ đo khoảng cách trong KNN. Chúng làm mô hình khớp train chặt hơn nên tăng overfitting."
+    },
+    {
+      "id": "g19",
+      "question_id": "q07",
+      "band": "full",
+      "reference_score": 3.0,
+      "answer": "K-means lặp hai bước: gán mỗi mẫu cho tâm gần nhất, rồi cập nhật mỗi tâm bằng trung bình các mẫu trong cụm. Dừng khi phân hoạch không đổi. Kết quả phụ thuộc số cụm K và cách khởi tạo tâm, nên thường chạy nhiều lần hoặc dùng k-means++. Đặc trưng nên được chuẩn hóa vì thuật toán nhạy thang đo."
+    },
+    {
+      "id": "g20",
+      "question_id": "q07",
+      "band": "partial",
+      "reference_score": 1.5,
+      "answer": "K-means chia dữ liệu thành K nhóm quanh các tâm. Em nhớ có bước gán mẫu vào tâm gần nhất, chưa nhớ bước cập nhật tâm."
+    },
+    {
+      "id": "g21",
+      "question_id": "q07",
+      "band": "wrong",
+      "reference_score": 0.0,
+      "answer": "K-means là thuật toán có giám sát: mỗi cụm đã có nhãn sẵn, mô hình học ánh xạ từ x sang nhãn cụm bằng MSE."
+    },
+    {
+      "id": "g22",
+      "question_id": "q08",
+      "band": "full",
+      "reference_score": 2.0,
+      "answer": "PCA giảm chiều bằng các thành phần chính, tức các hướng có phương sai lớn nhất và trực giao với nhau. Chiếu dữ liệu xuống vài thành phần đầu để nén đặc trưng hoặc trực quan hóa. PCA không dùng nhãn khi tìm thành phần chính, đây là phương pháp không giám sát."
+    },
+    {
+      "id": "g23",
+      "question_id": "q08",
+      "band": "partial",
+      "reference_score": 1.0,
+      "answer": "PCA dùng để giảm số chiều dữ liệu. Em không chắc PCA có dùng nhãn hay không."
+    },
+    {
+      "id": "g24",
+      "question_id": "q08",
+      "band": "wrong",
+      "reference_score": 0.0,
+      "answer": "PCA là bộ phân loại có giám sát, học từ nhãn để chọn đặc trưng quan trọng nhất cho từng lớp."
+    },
+    {
+      "id": "g25",
+      "question_id": "q09",
+      "band": "full",
+      "reference_score": 3.0,
+      "answer": "Cây quyết định chia không gian đặc trưng bằng các ngưỡng; mỗi nút chọn đặc trưng và ngưỡng để giảm impurity như Gini hoặc entropy. Random forest huấn luyện nhiều cây trên mẫu bootstrap và tập con đặc trưng, rồi bỏ phiếu hoặc lấy trung bình. Trung bình nhiều cây giảm phương sai so với một cây đơn."
+    },
+    {
+      "id": "g26",
+      "question_id": "q09",
+      "band": "partial",
+      "reference_score": 1.5,
+      "answer": "Cây quyết định rẽ nhánh theo điều kiện trên đặc trưng. Random forest gồm nhiều cây. Em chưa giải thích vì sao nhiều cây ổn định hơn một cây."
+    },
+    {
+      "id": "g27",
+      "question_id": "q09",
+      "band": "wrong",
+      "reference_score": 0.0,
+      "answer": "Cây quyết định lấy trung bình K láng giềng. Random forest chỉ là một cây rất sâu, không lấy mẫu bootstrap."
+    },
+    {
+      "id": "g28",
+      "question_id": "q10",
+      "band": "full",
+      "reference_score": 3.0,
+      "answer": "Precision = TP / (TP + FP): trong các mẫu mô hình báo dương, bao nhiêu mẫu thật sự dương. Recall = TP / (TP + FN): trong các mẫu dương thật, mô hình bắt được bao nhiêu. Nên ưu tiên recall khi bỏ sót mẫu dương đắt, ví dụ phát hiện bệnh."
+    },
+    {
+      "id": "g29",
+      "question_id": "q10",
+      "band": "partial",
+      "reference_score": 1.5,
+      "answer": "Precision và recall đều đo độ đúng của phân loại. Em không nhớ công thức và không biết khi nào ưu tiên recall."
+    },
+    {
+      "id": "g30",
+      "question_id": "q10",
+      "band": "wrong",
+      "reference_score": 0.0,
+      "answer": "Precision là sai số bình phương trung bình, recall là tốc độ học. Hai đại lượng này dùng cho hồi quy tuyến tính, không dùng cho phân loại."
+    }
+  ]
+}

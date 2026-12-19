@@ -1,0 +1,3 @@
+# CPU-only local web adapter; no inference weights or Paddle/Torch required.
+-r requirements.txt
+-r requirements-ocr-api.txt

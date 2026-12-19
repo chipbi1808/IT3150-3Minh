@@ -1,0 +1,7 @@
+# Install in a separate Colab/server environment; never mix legacy MFR Transformers.
+-r requirements-svtr-cpu.txt
+transformers==5.13.0
+accelerate>=1.0,<2
+# Keep Colab's CUDA-enabled torch. Local GPU installs must match their CUDA runtime.
+torch>=2.7,<3
+-r requirements-ocr-api.txt

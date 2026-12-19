@@ -1,0 +1,5 @@
+{
+  "sourceRevision": "431407efe6c58c9aa649e8fe1ca7a062dfb4fd8e",
+  "source": "notebooks/Hunyoan.ipynb / INLINE_PROMPT_V2",
+  "prompt": "\n检测并识别图中的文字和数学公式。\n文字和公式必须分别输出坐标。\n行内公式也必须使用独立的边界框。\n不要将公式和文字合并到同一个边界框。\n\n按照阅读顺序输出JSON数组：\n[\n    {\"box\": [x1, y1, x2, y2], \"text\": \"文字\"},\n    {\"box\": [x1, y1, x2, y2], \"text\": \"$数学公式$\"}\n]\n\n坐标归一化到 [0, 1000]。\n"
+}

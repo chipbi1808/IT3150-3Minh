@@ -1,0 +1,4 @@
+# CPU-only local dense embeddings; this pins the official CPU PyTorch wheel.
+--extra-index-url https://download.pytorch.org/whl/cpu
+-r requirements-rag-local-embedding.txt
+torch==2.15.0+cpu

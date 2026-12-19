@@ -1,0 +1,5 @@
+# Optional local dense embeddings. Install a platform-appropriate PyTorch wheel
+# before this file for GPU use; on CPU-only systems use the CPU profile below.
+-r requirements-rag.txt
+llama-index-embeddings-huggingface==0.9.0
+sentence-transformers==6.3.0

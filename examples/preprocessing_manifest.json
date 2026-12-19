@@ -1,0 +1,186 @@
+{
+  "artifact_format_version": 1,
+  "module_version": "1.0.0",
+  "created_at": "2026-12-07T00:00:00Z",
+  "run_id": "synthetic-only",
+  "page_id": "p01",
+  "status": "review_required",
+  "source": {
+    "image_id": "synthetic_original",
+    "revision_id": "synthetic_original_rev1",
+    "page_id": "p01",
+    "role": "original",
+    "path": "synthetic/original.png",
+    "status": "ready",
+    "size": {
+      "width": 400,
+      "height": 600
+    },
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "output": {
+    "image_id": "synthetic_normalized",
+    "revision_id": "synthetic_normalized_rev1",
+    "page_id": "p01",
+    "role": "normalized",
+    "path": "synthetic/normalized.png",
+    "status": "ready",
+    "size": {
+      "width": 400,
+      "height": 600
+    },
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "source_image_id": "synthetic_original",
+    "transform": [
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        1
+      ]
+    ]
+  },
+  "observed_source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "upstream": [],
+  "config": {
+    "version": 1,
+    "max_bytes": 52428800,
+    "max_pixels": 50000000,
+    "max_dimension": 16000,
+    "target_long_edge": null,
+    "allow_upscale": false,
+    "denoise": {
+      "mode": "off",
+      "kernel": 3,
+      "actor": null,
+      "reason": null
+    },
+    "deskew": {
+      "mode": "off",
+      "angle": 0,
+      "max_angle": 5,
+      "step": 0.5,
+      "actor": null,
+      "reason": null
+    }
+  },
+  "config_sha256": "451f3f35d951558fa9d613c28207b831083d523fc18be96ba4ff740778d54e84",
+  "runtime": {
+    "python": "synthetic",
+    "pillow": "synthetic",
+    "numpy": "synthetic"
+  },
+  "operations": [
+    {
+      "name": "orientation",
+      "status": "review_required",
+      "reason": "Synthetic fixture; orientation not confirmed",
+      "parameters": {},
+      "measurements": {},
+      "transform": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ]
+    }
+  ],
+  "source_to_normalized": [
+    [
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "normalized_to_source": [
+    [
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "original_to_normalized": [
+    [
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "issues": [
+    {
+      "code": "ORIENTATION_UNCONFIRMED",
+      "stage": "preprocessing",
+      "severity": "error",
+      "message": "Synthetic fixture; not human approval",
+      "refs": [
+        {
+          "type": "page",
+          "id": "p01"
+        }
+      ]
+    }
+  ],
+  "declared_source": {
+    "image_id": "synthetic_original",
+    "revision_id": "synthetic_original_rev1",
+    "page_id": "p01",
+    "role": "original",
+    "path": "synthetic/original.png",
+    "status": "ready",
+    "size": {
+      "width": 400,
+      "height": 600
+    },
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+}

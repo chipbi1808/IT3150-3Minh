@@ -1,0 +1,185 @@
+{
+  "raw_output": "[{\"box\": [26, 12, 908, 94], \"text\": \"mang pha hợp với tinh hình, lánh đạo\"}, {\"box\": [30, 75, 828, 140], \"text\": \"nhân dân đầu tranh dân đẻ lập.\"}, {\"box\": [46, 125, 946, 189], \"text\": \"- Chuẩn bị chu đáo về mọi mắt : xây\"}, {\"box\": [16, 180, 952, 244], \"text\": \"dùng lại lượng chính trị , vũ trang cẩn\"}, {\"box\": [22, 225, 932, 290], \"text\": \"cải đỏ cách mang . tập hiệp đồng độe\"}, {\"box\": [20, 270, 941, 343], \"text\": \"quần chưng trong màn trấn viội Ninh,\"}, {\"box\": [28, 326, 926, 392], \"text\": \"phát huy sức mạnh đoàn kết toàn dân\"}, {\"box\": [-2, 379, 888, 444], \"text\": \"( - ) Lãnh đạo nhân dân tập dướt đầu\"}, {\"box\": [28, 430, 968, 488], \"text\": \"tranh qua các phong trào cách mong 18Q\"}, {\"box\": [17, 489, 945, 536], \"text\": \"1930 - 1931, 1936 - 1939 và 1939 - 1949,\"}, {\"box\": [28, 537, 972, 588], \"text\": \"qua đó rèn luyện lực lượng , tích lũy nhiều\"}, {\"box\": [24, 585, 980, 644], \"text\": \"bình nghiêm đầu tranh và quản đọc lập\"}, {\"box\": [26, 634, 728, 688], \"text\": \"chuẩn bị cho tổng khởi nghĩa.\"}, {\"box\": [61, 685, 987, 744], \"text\": \"- Chủ động đánh tinh hình , chép đúng\"}, {\"box\": [26, 730, 924, 796], \"text\": \"thời cờ , típ thời phát đọng , tổng thời\"}, {\"box\": [32, 784, 157, 834], \"text\": \"nghĩa\"}, {\"box\": [48, 829, 906, 896], \"text\": \"- Trực triển bình đạo nhân dân giành\"}, {\"box\": [28, 880, 994, 944], \"text\": \"chính quyền trên cả nước nhanh chóng\"}, {\"box\": [28, 928, 261, 976], \"text\": \"ít để mua\"}]",
+  "lines": [
+    {
+      "box": [
+        26,
+        12,
+        908,
+        94
+      ],
+      "text": "mang pha hợp với tinh hình, lánh đạo"
+    },
+    {
+      "box": [
+        30,
+        75,
+        828,
+        140
+      ],
+      "text": "nhân dân đầu tranh dân đẻ lập."
+    },
+    {
+      "box": [
+        46,
+        125,
+        946,
+        189
+      ],
+      "text": "- Chuẩn bị chu đáo về mọi mắt : xây"
+    },
+    {
+      "box": [
+        16,
+        180,
+        952,
+        244
+      ],
+      "text": "dùng lại lượng chính trị , vũ trang cẩn"
+    },
+    {
+      "box": [
+        22,
+        225,
+        932,
+        290
+      ],
+      "text": "cải đỏ cách mang . tập hiệp đồng độe"
+    },
+    {
+      "box": [
+        20,
+        270,
+        941,
+        343
+      ],
+      "text": "quần chưng trong màn trấn viội Ninh,"
+    },
+    {
+      "box": [
+        28,
+        326,
+        926,
+        392
+      ],
+      "text": "phát huy sức mạnh đoàn kết toàn dân"
+    },
+    {
+      "box": [
+        0,
+        379,
+        888,
+        444
+      ],
+      "text": "( - ) Lãnh đạo nhân dân tập dướt đầu",
+      "original_box": [
+        -2,
+        379,
+        888,
+        444
+      ],
+      "warnings": [
+        "bbox_clipped"
+      ]
+    },
+    {
+      "box": [
+        28,
+        430,
+        968,
+        488
+      ],
+      "text": "tranh qua các phong trào cách mong 18Q"
+    },
+    {
+      "box": [
+        17,
+        489,
+        945,
+        536
+      ],
+      "text": "1930 - 1931, 1936 - 1939 và 1939 - 1949,"
+    },
+    {
+      "box": [
+        28,
+        537,
+        972,
+        588
+      ],
+      "text": "qua đó rèn luyện lực lượng , tích lũy nhiều"
+    },
+    {
+      "box": [
+        24,
+        585,
+        980,
+        644
+      ],
+      "text": "bình nghiêm đầu tranh và quản đọc lập"
+    },
+    {
+      "box": [
+        26,
+        634,
+        728,
+        688
+      ],
+      "text": "chuẩn bị cho tổng khởi nghĩa."
+    },
+    {
+      "box": [
+        61,
+        685,
+        987,
+        744
+      ],
+      "text": "- Chủ động đánh tinh hình , chép đúng"
+    },
+    {
+      "box": [
+        26,
+        730,
+        924,
+        796
+      ],
+      "text": "thời cờ , típ thời phát đọng , tổng thời"
+    },
+    {
+      "box": [
+        32,
+        784,
+        157,
+        834
+      ],
+      "text": "nghĩa"
+    },
+    {
+      "box": [
+        48,
+        829,
+        906,
+        896
+      ],
+      "text": "- Trực triển bình đạo nhân dân giành"
+    },
+    {
+      "box": [
+        28,
+        880,
+        994,
+        944
+      ],
+      "text": "chính quyền trên cả nước nhanh chóng"
+    },
+    {
+      "box": [
+        28,
+        928,
+        261,
+        976
+      ],
+      "text": "ít để mua"
+    }
+  ]
+}

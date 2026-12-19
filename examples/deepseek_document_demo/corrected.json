@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "document_id": "de-toan-demo",
+  "status": "review_required",
+  "pages": [
+    {
+      "page_index": 1,
+      "source_json": "deepseek_document_demo/ocr/page-0001.json",
+      "source_page_id": "p1",
+      "lines": [
+        {
+          "line_id": "l1",
+          "reading_order": 1,
+          "label": "mixed",
+          "original": "Câu 1. Cho hình tròn có $r=2$.",
+          "content": "Câu 1. Cho hình tròn có $r=2$.",
+          "status": "unchanged"
+        },
+        {
+          "line_id": "l2",
+          "reading_order": 2,
+          "label": "text",
+          "original": "Tính diên tích và",
+          "content": "Tính diện tích và",
+          "status": "corrected"
+        }
+      ]
+    },
+    {
+      "page_index": 2,
+      "source_json": "deepseek_document_demo/ocr/page-0002.json",
+      "source_page_id": "p1",
+      "lines": [
+        {
+          "line_id": "l1",
+          "reading_order": 1,
+          "label": "text",
+          "original": "chu vi hình tròn.",
+          "content": "chu vi hình tròn.",
+          "status": "unchanged"
+        },
+        {
+          "line_id": "l2",
+          "reading_order": 2,
+          "label": "mixed",
+          "original": "Câu 2. Tính tổng $1+2+3$.",
+          "content": "Câu 2. Tính tổng $1+2+3$.",
+          "status": "unchanged"
+        }
+      ]
+    }
+  ],
+  "warnings": [
+    {
+      "code": "UPSTREAM_REVIEW_REQUIRED",
+      "page_index": 1
+    },
+    {
+      "code": "UPSTREAM_REVIEW_REQUIRED",
+      "page_index": 2
+    }
+  ]
+}

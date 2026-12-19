@@ -87,6 +87,13 @@ OCR mặc định giữ prediction chưa được xác nhận nên exit 2 là k�
 cho nhiều đề hợp lệ. Không ghép các bước CLI bằng `&&` nếu muốn xử lý exit 2.
 Correction lỗi batch giữ nguyên chữ gốc và warning; runner vẫn export khi có
 corrected document hợp lệ. Công thức/số không thuộc quyền sửa của DeepSeek.
+DeepSeek nhận thêm SVTR làm nguồn tham khảo khi prediction hợp lệ; độ dài ký tự
+gần nhau (tỷ lệ ngắn/dài ≥80%, NFC và bỏ whitespace) thì ưu tiên SVTR, lệch nhiều
+thì ưu tiên Hunyuan. Với dòng hai nguồn, candidate được căn chỉnh theo từng
+span; edit thiếu bằng chứng ở đúng span bị chặn riêng và lưu `rejected_edits`
+kèm warning `UNSUPPORTED_OCR_EDIT`. Dòng thiếu SVTR giữ correction một nguồn.
+Chi tiết và cách chạy lại correction từ OCR cũ ở
+[hai nguồn OCR](deepseek_document.md#hai-nguồn-ocr-cho-deepseek).
 Xem `warning_codes`, từng `original`/`content` và trạng thái trong corrected JSON.
 Không coi exit 0/2 là chứng nhận nội dung đúng hoặc đã được con người duyệt.
 

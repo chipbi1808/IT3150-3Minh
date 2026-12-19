@@ -106,3 +106,103 @@ Nguồn API: [DeepSeek JSON Output](https://api-docs.deepseek.com/guides/json_mo
 [Chat Completions](https://api-docs.deepseek.com/api/create-chat-completion/).
 Timeout/đọc response có giới hạn dựa trên
 [Requests Advanced Usage](https://requests.readthedocs.io/en/latest/user/advanced/).
+
+## Bổ sung nguồn SVTR — 14/12/2026
+
+Theo yêu cầu người dùng, correction nhận thêm hai prediction trong `ocr_sources`
+và chỉ dẫn `preferred_source`. SVTR hợp lệ được ưu tiên khi tỷ lệ độ dài ngắn/
+dài đạt ít nhất 0.80 sau NFC/bỏ whitespace; lệch nhiều ưu tiên Hunyuan. Không
+thay baseline `original` hoặc quyền sửa của word-span guard. Context chỉ nằm
+trong request, corrected schema/renderer và output cũ giữ tương thích.
+
+Source implementation: commit `811c569`. Review kiểm correctness, boundary
+validation, không đọc lại file nguồn lần hai để ghép evidence, ID theo trang
+toàn đề và line_id, batch budget bao gồm cả context, nguồn là dữ liệu chỉ đọc.
+
+| Kiểm tra | Evidence |
+| --- | --- |
+| Tests nguồn mới | 22 cases: ngưỡng 80%/hai phía, NFC/whitespace, SVTR lỗi/thiếu, formula/mixed, paragraph/crop ngắn, ID lặp giữa trang |
+| Provider boundary | Request DeepSeek thật về mặt code chứa hai nguồn/preference; HTTP response fake; không gọi API có phí |
+| Guards/output | SVTR khuyên số khác vẫn không đổi math; edit chứa số bị fallback; original/input không mutate; renderer đọc output cũ |
+| Batch limits | Context dài vượt budget bị skip/warning, không cắt nguồn hoặc gửi request vượt giới hạn |
+| Mutation | Đảo điều kiện ưu tiên độ dài làm focused test fail; source khôi phục trước regression |
+| Full regression | **1.240 tests +65 subtests pass, 72.92s**; một warning TestClient/httpx có sẵn |
+| Contract/diff | Canonical validator và `git diff --check` đạt |
+
+Audit offline trên JSON OCR của `bai-001-test-01`: 35 vùng có nguồn SVTR hợp lệ,
+32 ưu tiên SVTR, 3 ưu tiên Hunyuan theo độ dài. Đây là metadata của tất cả vùng;
+các dòng bị guard skip vẫn không gửi DeepSeek. Hai đoạn ảnh 1 có tỷ lệ 0.2959
+và 0.4127 nên ưu tiên Hunyuan; cặp “cám ức” / “cơm áo” đạt 1.0 nên ưu tiên SVTR.
+
+Chưa gọi DeepSeek thật với prompt hai nguồn và chưa tạo corrected/Markdown mới
+cho bộ ảnh này. Output `corrected.json`/`document.md` của lượt trước giữ nguyên;
+không dùng kết quả cũ để kết luận chất lượng policy mới. Lệnh chạy correction
+lại vào file mới nằm trong [hướng dẫn](deepseek_document.md#hai-nguồn-ocr-cho-deepseek).
+
+## Căn chỉnh từng từ và lọc bằng chứng — 14/12/2026
+
+Sau mốc S01, người dùng đã tạo `corrected-svtr.json`/`document-svtr.md` trong
+`outputs/bai-001-test-01/`. Đối chiếu hai kết quả và ảnh cho thấy chỉ dẫn ưu tiên
+SVTR có cải thiện nhưng vẫn có sửa thoái lui. Hai bước ưu tiên tiếp theo được
+triển khai trong source: candidate ở đúng word span và bộ lọc edit bằng bằng
+chứng hai nguồn. Không thay bbox, preprocessing hoặc guard dấu `+` ở lượt này.
+Commit source: `b4ad117`.
+
+Alignment dùng khoảng cách token có số/dấu câu làm mốc, tối đa 256 token mỗi
+nguồn. Chỉ cặp từ bắt buộc trong mọi đường ghép tối ưu mới thành candidate.
+Crop SVTR lệch độ dài không cung cấp candidate. Bộ lọc giữ từng edit có bằng
+chứng tại span đó và lưu đề xuất bị chặn trong `rejected_edits`, warning
+`UNSUPPORTED_OCR_EDIT` theo dòng. Dòng thiếu SVTR giữ correction một nguồn cũ.
+Schema V1 thêm trường tùy chọn; các artifact cũ vẫn dùng được với source mới.
+
+| Kiểm tra | Evidence |
+| --- | --- |
+| Alignment/sources/evidence | 45 tests: đúng vị trí, thay liên tiếp, NFC/case, từ lặp, nhiều cách ghép, crop ngắn, token cap, công thức, metadata review |
+| TDD | Test từ mượn sai span và sửa thiếu bằng chứng fail trước implementation; sau fix giữ edit tốt và chặn edit sai trong cùng batch |
+| Mutation | Cho phép candidate không thuộc support set gây regression fail; cho phép chọn tùy ý một trong nhiều cách ghép cũng gây test fail; khôi phục source sau mỗi mutation |
+| Input/provider | Payload gửi client là bản sao, support set độc lập; client sửa candidate/line ID không tự cấp quyền sửa; input/output cũ không bị ghi đè |
+| Guard/export | Sai số/ID/schema vẫn fallback cả batch; metadata review sai tham chiếu/từ gốc/đề xuất đã áp dụng bị từ chối; Markdown chỉ lấy content đã nhận |
+| Checks khác | Canonical contract validator, compileall và diff check đạt |
+
+### Replay trên kết quả đã có
+
+Phát lại **40** đề xuất từng từ từ `corrected-svtr.json`, không gọi model:
+**24 được nhận, 16 bị chặn**. Ba lỗi thoái lui đã chỉ ra đều bị chặn:
+`thếng → thắng`, `mới → về` tạo “về về quan hệ”, và `mặt → trận` sai vị trí.
+Ví dụ `eguần → quần`, `cám → cơm`, `ức → áo` vẫn được nhận. Các từ khác dù sửa
+đúng nhưng không có đối chứng cũng bị giữ nguyên, đặc biệt đoạn ảnh 1 có crop
+quá ngắn. Đây là đánh đổi bảo thủ, chưa phải số đo accuracy.
+
+Artifact mới, giữ nguyên mọi output trước:
+
+- `outputs/bai-001-test-01/corrected-aligned-replay.json`
+- `outputs/bai-001-test-01/document-aligned-replay.md`
+
+Replay giữ 10 dòng skipped, 13 corrected, 13 unchanged; không thể đề xuất thêm
+`trên → trận` nếu lượt DeepSeek cũ chưa đề xuất edit đó. Chưa chạy API thật với
+prompt/candidate mới. Cần chạy correction sang `corrected-aligned.json` rồi so
+ảnh gốc, theo lệnh trong [hướng dẫn](deepseek_document.md#hai-nguồn-ocr-cho-deepseek).
+
+### Giới hạn regression trên máy hiện tại
+
+Lượt full suite ban đầu đạt **1.260 tests +65 subtests**, lỗi 2 tests trong
+`tests/test_ocr_recovery_integration.py`: report blocked thay vì partial do
+deadline HTTP OCR 1 giây. Chạy riêng file này đạt 1, lỗi 1; checkout tạm từ
+commit cũ `4075ffb` cũng đạt 1, lỗi 1 với cùng test recovery-hang. Đo lần đầu
+chạy pipeline synthetic không profile mất **1.019 giây**; profile cho thấy phần
+lớn thời gian ở kiểm JSON schema. Đây là giới hạn timing của test có trước,
+không phải lỗi của nhánh căn chỉnh/correction (worker không chạy correction).
+Không tăng timeout, bỏ test hoặc nới guard để báo suite xanh.
+
+Sau kiểm tra mutation và bổ sung test nhiều cách ghép, lượt full suite cuối:
+**1.262 tests +65 subtests đạt (106.85s)**, còn **1 lỗi recovery-hang** giống
+checkout cũ; một warning TestClient/httpx có sẵn. Tất cả tests correction,
+provider và export đạt. Ba artifact `corrected.json`, `corrected-svtr.json`,
+`corrected-aligned-replay.json` đều qua validator/renderer mới; Markdown replay
+khớp bytes xuất từ JSON.
+
+Review correctness/readability/architecture/security/performance: hai module
+nhỏ tách alignment và evidence; không thêm dependency hoặc endpoint; ma trận
+alignment giới hạn kích thước; không tin payload client; proposal bị chặn vẫn
+phải qua kiểm ký tự/ID trước khi lưu. Bằng chứng OCR và căn chỉnh chuỗi vẫn
+không chứng nhận nghĩa của từ đúng hoặc bbox đúng; review ảnh vẫn cần thiết.

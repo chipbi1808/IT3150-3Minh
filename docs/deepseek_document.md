@@ -121,6 +121,98 @@ blank/truncated: [JSON Output](https://api-docs.deepseek.com/guides/json_mode/),
 
 ## JSON kết quả
 
+### Hai nguồn OCR cho DeepSeek
+
+Correction đọc cả Hunyuan và SVTR từ JSON OCR gốc. Với dòng `text`/`mixed` có
+SVTR `status="ok"` và text không rỗng, request thêm ngữ cảnh chỉ đọc:
+
+```json
+{
+  "ocr_sources": {
+    "hunyuan": "cám ức, hoà bình.",
+    "svtr": "cơm áo, hòa bình.",
+    "preferred_source": "svtr",
+    "char_length_ratio": 1.0,
+    "svtr_confidence": 0.93
+  }
+}
+```
+
+Tính độ dài sau NFC và bỏ mọi khoảng trắng; tỷ lệ là độ dài ngắn chia độ dài
+dài. **Tỷ lệ ≥0.80 ưu tiên SVTR**, thấp hơn ưu tiên Hunyuan để tránh lấy một
+crop ngắn thay cho cả đoạn. So sánh đối xứng: SVTR có thể ngắn hoặc dài hơn.
+Tỷ lệ dùng để quyết định trước khi làm tròn số hiển thị. Confidence chỉ là
+context, không dùng làm ngưỡng chọn nguồn và không biểu thị accuracy.
+
+Ưu tiên là chỉ dẫn cho DeepSeek, không tự ghi đè nguyên dòng bằng SVTR. `text`,
+`original`, spans và guard vẫn dựa trên `construct.selected_content`; số,
+công thức, ký hiệu, khoảng trắng và số lượng từ giữ theo bản đó. Nếu hai nguồn
+khác cấu trúc từ, guard có thể chỉ cho sửa được một phần. Hai chuỗi dài gần
+nhau cũng không chứng minh cùng nội dung hoặc bbox đúng.
+
+Thiếu/lỗi/skipped SVTR hoặc nhãn formula/unknown thì không thêm nguồn SVTR.
+Nguồn được ghép bằng **page_index toàn đề + line_id**, tránh ID dòng trùng giữa
+các response. Context hai nguồn tính vào giới hạn batch; không cắt ngắn nguồn
+để vượt giới hạn. Các dòng bị guard bỏ qua vẫn không gọi DeepSeek.
+
+`ocr_sources` và `ocr_candidates` chỉ nằm trong request, không chép vào corrected
+document. Schema V1 bổ sung root `rejected_edits` tùy chọn khi có đề xuất bị
+chặn; renderer và resume hiện tại vẫn đọc được output cũ. File có trường này
+cần renderer source mới vì schema của bản cũ từ chối trường lạ. Để thử policy mới
+trên OCR đã lưu, chạy correction sang tên mới rồi export,
+không OCR lại hoặc dùng resume để kỳ vọng thay corrected cũ:
+
+```bash
+.venv/bin/python -m src.llm_correction \
+  --input outputs/bai-001-test-01/exam-input.json \
+  --output outputs/bai-001-test-01/corrected-aligned.json
+
+.venv/bin/python -m src.document_export \
+  --input outputs/bai-001-test-01/corrected-aligned.json \
+  --output outputs/bai-001-test-01/document-aligned.md
+```
+
+Hai lệnh chạy riêng, không dùng `&&` vì exit 2 vẫn có artifact hợp lệ. Correction
+gọi DeepSeek thật và có thể phát sinh phí; renderer chạy offline.
+
+### Căn chỉnh từng từ và kiểm bằng chứng
+
+Với dòng có hai nguồn hợp lệ, mỗi span được gắn `ocr_candidates` gồm từ Hunyuan
+và từ SVTR ở cùng vị trí đã căn chỉnh. Thuật toán so chuỗi token, giữ số/dấu câu
+làm mốc và chỉ nhận cặp từ xuất hiện trong **mọi** cách căn chỉnh có chi phí nhỏ
+nhất. Từ lặp gây nhiều cách ghép không được đoán vị trí; các cặp rõ ràng khác
+trong dòng vẫn dùng được. SVTR lệch độ dài dưới ngưỡng 80% không cung cấp từ
+đối chứng. Mỗi nguồn giới hạn 256 token; vượt giới hạn thì nguồn đó không thêm
+candidate. Đây là căn chỉnh chuỗi, không chứng minh bbox hoặc nội dung OCR đúng.
+
+DeepSeek chỉ được đề xuất từ có trong candidate của **chính span đó**, so sau
+NFC/casefold; từ gốc luôn được giữ như một lựa chọn. Chẳng hạn `mặt trên Việt`
+và `mặt trận Việt` cho phép `trên → trận`, chặn `mặt → trận`. Các guard chữ,
+số/công thức, dấu câu và khoảng trắng vẫn kiểm trước khi áp dụng.
+
+Edit có cấu trúc hợp lệ nhưng thiếu bằng chứng bị chặn riêng, các edit hợp lệ
+khác cùng batch vẫn được giữ. JSON thêm warning `UNSUPPORTED_OCR_EDIT` theo
+dòng và root `rejected_edits`, ví dụ:
+
+```json
+{"page_index": 2, "line_id": "l7", "span_id": "p2-l7-w6",
+ "original": "mặt", "replacement": "trận", "reason": "UNSUPPORTED_OCR_EDIT"}
+```
+
+`content` giữ từ gốc tại vị trí bị chặn; `rejected_edits` chỉ phục vụ review,
+không tự đưa đề xuất này vào Markdown. Dòng vẫn có thể là `corrected` nếu có
+edit khác được nhận, hoặc `unchanged` nếu không; root là `review_required`.
+Sai schema/ID, edit trùng, replacement chứa số hoặc thay vùng được bảo vệ vẫn
+làm cả batch fallback `INVALID_EDITS` như trước.
+
+**Phạm vi:** bộ lọc bằng chứng áp dụng khi dòng có `ocr_sources`; thiếu/lỗi SVTR
+thì giữ hành vi correction một nguồn hiện có. Hai nguồn cùng đọc sai sẽ không
+tự phục hồi được; crop quá ngắn có thể khiến cả sửa đúng cũng bị chặn. Cần xem
+ảnh gốc khi review. Chạy correction mới để dùng prompt/candidate mới; resume
+không thay kết quả đã lưu.
+
+### Schema document
+
 Schema: `schemas/corrected_document.schema.json`. Chỉ giữ dữ liệu cần xuất và
 đối chiếu, không chép bbox, raw output hay toàn bộ prediction vào file mới:
 
@@ -165,7 +257,7 @@ con người duyệt hoặc toàn bộ sửa chữ chắc chắn đúng nghĩa.
 Các warning chính: `UPSTREAM_REVIEW_REQUIRED`, `MALFORMED_MATH_PAGE`,
 `AMBIGUOUS_MATH_LINE`, `UNKNOWN_LABEL`, `BATCH_LIMIT_EXCEEDED`, `HTTP_429`,
 `HTTP_503`, `NETWORK_ERROR`, `INVALID_RESPONSE`, `INVALID_EDITS`, `AUTH_ERROR`,
-`AUTH_ABORTED`. HTTP lỗi khác có code `HTTP_<status>`. Khi 401/403, ngừng gọi tiếp
+`AUTH_ABORTED`, `UNSUPPORTED_OCR_EDIT`. HTTP lỗi khác có code `HTTP_<status>`. Khi 401/403, ngừng gọi tiếp
 và fallback các batch còn lại. Batch lỗi không hủy các batch tốt trước đó.
 
 ## Bảo vệ nội dung

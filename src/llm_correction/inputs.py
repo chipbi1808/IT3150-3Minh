@@ -10,6 +10,8 @@ from src.contracts.validation import StrictValidator
 from src.document_construct.assembly import page_inventory, positive_int, valid_id
 from src.document_construct.validation import validate_document
 from .protection import validate_changes
+from .sources import correction_sources
+from .evidence import validate_rejections
 
 
 @lru_cache(maxsize=2)
@@ -63,15 +65,15 @@ def validate_source_document(document):
                 raise ValueError("Upstream line inventory mismatch")
 
 
-def load_exam(manifest_path):
-    """Read all declared pages before correction; leave every source unchanged."""
+def load_exam_with_sources(manifest_path):
+    """Read once, returning the document plus evidence keyed by exam page/line."""
     path = Path(manifest_path).resolve()
     manifest = read_json(path)
     _check_schema(manifest, "input")
     _orders(manifest["pages"], "page_index")
     document = {"schema_version": 1, "document_id": manifest["document_id"],
                 "status": "ok", "pages": [], "warnings": []}
-    cache, seen = {}, set()
+    cache, seen, sources = {}, set(), {}
     for entry in sorted(manifest["pages"], key=lambda p: p["page_index"]):
         source_path = resolve_path(path.parent, entry["source_json"])
         identity = (source_path, entry["source_page_id"])
@@ -94,13 +96,21 @@ def load_exam(manifest_path):
                                   "reading_order": line["reading_order"],
                                   "label": label if label in ("text", "mixed", "formula") else "unknown",
                                   "original": original, "content": original, "status": "unchanged"})
+            evidence = correction_sources(line)
+            if evidence is not None:
+                sources[(entry["page_index"], line["line_id"])] = evidence
         document["pages"].append(page)
         if upstream["status"] == "review_required" or upstream["is_provisional"]:
             document["warnings"].append({"code": "UPSTREAM_REVIEW_REQUIRED",
                                          "page_index": entry["page_index"]})
     document["status"] = "review_required" if document["warnings"] else "ok"
     validate_corrected_document(document)
-    return document
+    return document, sources
+
+
+def load_exam(manifest_path):
+    """Read a document with the existing schema, without adding context fields."""
+    return load_exam_with_sources(manifest_path)[0]
 
 
 def validate_corrected_document(document):
@@ -132,3 +142,4 @@ def validate_corrected_document(document):
     expected = "review_required" if document["warnings"] else "ok"
     if document["status"] != expected:
         raise ValueError("Correction status/warnings mismatch")
+    validate_rejections(document)

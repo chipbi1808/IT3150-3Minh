@@ -43,7 +43,12 @@ từ thư mục đó. CLI tự nạp `.env`, ưu tiên biến môi trường đ�
 
 Một manifest tương ứng một đề, mọi ảnh/trang ghép vào **một** `document.md`.
 Code chỉ cho sửa word spans được phép, giữ nguyên số/công thức/ký hiệu/dấu câu
-và khoảng trắng; API lỗi giữ bản gốc với warning. Exit 2 nghĩa file đã xuất nhưng
+và khoảng trắng. DeepSeek nhận cả Hunyuan/SVTR; ưu tiên SVTR khi tỷ lệ độ dài
+ký tự ngắn/dài đạt ít nhất 80% sau NFC/bỏ khoảng trắng, còn lại ưu tiên Hunyuan.
+Với dòng có hai nguồn, code căn chỉnh candidate theo từng từ và chặn edit thiếu
+bằng chứng tại đúng span; đề xuất bị chặn lưu trong `rejected_edits` để review.
+Thiếu SVTR giữ luồng correction một nguồn hiện có.
+API lỗi giữ bản gốc với warning. Exit 2 nghĩa file đã xuất nhưng
 cần xem cảnh báo, vẫn có thể chạy bước tiếp theo. Không ghi đè file đã tồn tại.
 Renderer chạy offline từ `corrected.json`, không cần API key hoặc GPU.
 

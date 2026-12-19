@@ -221,3 +221,58 @@ Each question commits its own attempt and proposal. Explicit `noAnswer` writes z
 - Finalizations preserve AI/final scores separately, the review, rubric, document and knowledge pins, question details, actor/time and content hash. `gradeRevision` changes independently from OCR `revision`. An idempotent replay, including the same reviewed result under another intent key, does not create duplicate history. Late provider results never write the submission's final score.
 
 The single-user demo assigns actor `local-reviewer` on the server; it does not claim multi-user authentication. Browser drafts survive a rejected navigation or a stale-write error. Changing grading run/retrying explicitly prompts before discarding an unsaved review. GET/poll never saves reviews or finalizes scores.
+
+
+## Exam-level rubric-only grading and LLM rubric drafts
+
+`PUT /api/v1/exams/{examId}/grading-mode` accepts `revisionNumber` and
+`gradingMode: rag | rubric_only`. A stale revision returns 409. Exams default to
+`rag` when the fields are absent. Actual changes increment both the exam revision
+and `gradingModeRevision`; no-op changes do not increment either.
+
+`GradingRunInput.knowledgeSnapshotId` is nullable and `retrievals` defaults to an
+empty list. They remain required together in RAG mode (`RAG_INPUT_REQUIRED`).
+Rubric-only rejects supplied RAG pins (`RAG_INPUT_NOT_ALLOWED`). The run and typed
+question inputs retain the mode and mode revision. Existing runs/inputs default
+to `rag`/0, preserving the old RAG prompt and input fingerprints. Rubric-only uses
+a separate prompt hash and validates grades without requiring retrieval evidence;
+unknown citations and nonliteral answer quotes remain validation failures.
+
+Freshness in rubric-only pins mode/revision, official rubric, approved document,
+mapping and grading configuration; it never opens KnowledgeBase or checks sources.
+An unrelated source upload cannot stale this mode. RAG guards remain unchanged.
+Finalization records also retain the mode/revision and nullable knowledge pins.
+
+`POST /api/v1/exams/{examId}/rubric-generation-runs` accepts `questions`, each with
+`id`, `number`, `prompt`, numeric `maxScore`, optional `answer`, optional
+`useReferences` (default `false`), plus an `Idempotency-Key`. The standard
+decimal/total/identity limits apply. When `useReferences` is `true`, the exam
+must have a current `ready` knowledge snapshot (otherwise HTTP 409
+`KNOWLEDGE_SNAPSHOT_STALE`); each question retrieves up to 4 verified reference
+chunks (max 3,000 chars/question, 24,000 chars total) under `lexical-support-v1`
+as reference-only context. One bounded provider call proposes an answer,
+criteria, and optional per-criterion `evidence` chunk IDs (filtered to the
+question's retrieved chunks) plus `conflictNote`. Model changes to question IDs
+are rejected (`GENERATED_QUESTIONS_CHANGED`); criterion score/precision/sum
+issues keep the draft with `validationIssues` while publication still requires
+`validate_rubric` to pass. Nothing is published automatically.
+
+GET the collection for newest-first local history or GET `/{generationRunId}`
+for status/result/stage/referenceEvidence/criterionEvidence/referenceNotes.
+Public states are `running`, `complete`, `failed`, `unknown_outcome`,
+`interrupted`. The result is `{questions: [...]}` in the existing upload format
+(without `evidence`/`conflictNote`). Failed/unknown/interrupted jobs may be
+retried explicitly with POST `/{generationRunId}/retries` and a fresh intent key.
+A retry uses the same model/prompt/schema/output configuration and, when
+`useReferences` is `true`, verifies the pinned knowledge snapshot is still
+current; network unknown outcomes are never replayed on GET or restart. The
+bounded executor is shared with OCR/index/grading.
+
+Teacher publication uses the existing multipart materials endpoint with
+`kind=rubric`, `file`, and optional `generationRunId`. The revision/material keep
+that run ID, `generationEdited`, and (when grounded) `generationKnowledgeSnapshotId`
+and `generationReferencesHash`. Publication validates the final edited rubric,
+exam maximum and unchanged base rubric pointer in one transaction. A newer rubric
+returns `RUBRIC_DRAFT_STALE` (409); a pending/failed generation returns
+`RUBRIC_DRAFT_NOT_READY` (409). The content hash still excludes provenance.
+Input/output remain local artifacts; no student answer is sent to rubric generation.

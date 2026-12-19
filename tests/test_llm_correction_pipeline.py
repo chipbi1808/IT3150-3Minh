@@ -146,7 +146,7 @@ def test_cli_loads_local_dotenv_with_environment_and_model_precedence(
             "role": "assistant", "content": json.dumps({"edits": []})}}]}).encode()
         return response
     monkeypatch.setattr(requests.Session, "post", post)
-    args = ["--input", str(path), "--output", str(output)]
+    args = ["--mode", "spans", "--input", str(path), "--output", str(output)]
     if cli_model:
         args += ["--model", cli_model]
     assert main(args) == 2
@@ -190,7 +190,7 @@ raise SystemExit(main(sys.argv[1:]))
 '''
     import os
     script = f"import sys; sys.path.insert(0, {str(Path(__file__).resolve().parents[1])!r})\n" + script
-    result = subprocess.run([sys.executable, "-c", script, "--input", str(path), "--output", str(output)],
+    result = subprocess.run([sys.executable, "-c", script, "--mode", "spans", "--input", str(path), "--output", str(output)],
                             env={**os.environ, "DEEPSEEK_API_KEY": "offline-test"},
                             cwd=tmp_path, capture_output=True, text=True)
     assert result.returncode == 2, result.stderr

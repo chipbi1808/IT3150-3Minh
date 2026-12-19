@@ -42,15 +42,26 @@ từ thư mục đó. CLI tự nạp `.env`, ưu tiên biến môi trường đ�
 ```
 
 Một manifest tương ứng một đề, mọi ảnh/trang ghép vào **một** `document.md`.
-Code chỉ cho sửa word spans được phép, giữ nguyên số/công thức/ký hiệu/dấu câu
-và khoảng trắng. DeepSeek nhận cả Hunyuan/SVTR; ưu tiên SVTR khi tỷ lệ độ dài
-ký tự ngắn/dài đạt ít nhất 80% sau NFC/bỏ khoảng trắng, còn lại ưu tiên Hunyuan.
-Với dòng có hai nguồn, code căn chỉnh candidate theo từng từ và chặn edit thiếu
-bằng chứng tại đúng span; đề xuất bị chặn lưu trong `rejected_edits` để review.
-Thiếu SVTR giữ luồng correction một nguồn hiện có.
-API lỗi giữ bản gốc với warning. Exit 2 nghĩa file đã xuất nhưng
-cần xem cảnh báo, vẫn có thể chạy bước tiếp theo. Không ghi đè file đã tồn tại.
-Renderer chạy offline từ `corrected.json`, không cần API key hoặc GPU.
+**Mặc định khôi phục toàn bài**: gửi cả hai Markdown OCR thô Hunyuan/SVTR trong
+một request, dùng ngữ cảnh qua trang, cho phép nối/tách từ và sửa ngoài word
+candidates. `corrected.json` có `mode=full_document`, Markdown và review riêng;
+nguồn/request nằm trong `corrected-context/`. Renderer đọc được cả JSON mới và
+schema spans cũ, chạy offline không cần key/GPU. Kết quả toàn bài luôn cần
+review (exit 2), có cảnh báo khi chữ số/math khác nguồn; API lỗi không xuất bản
+chép giả thành công. Không ghi đè output hoặc tự retry.
+
+Muốn dùng lại cách sửa từng từ có guard: thêm `--mode spans` vào CLI correction,
+hoặc `--correction-mode spans` vào runner `src.exam_pipeline`. Run mới của runner
+mặc định toàn bài; resume giữ mode đã lưu, run cũ thiếu mode tiếp tục bằng spans.
+
+CLI xuất bundle toàn bài riêng vẫn dùng được:
+
+```bash
+.venv/bin/python -m src.llm_correction.full_document \
+  --input /path/to/exam-input.json --output-dir outputs/de-001/full-context-01
+```
+
+Thư mục đích phải mới. [Cách dùng và kết quả so ảnh thật](docs/deepseek_document.md#khôi-phục-toàn-bài-từ-hai-markdown-ocr).
 
 [Hướng dẫn và schema](docs/deepseek_document.md),
 [JSON mẫu](examples/deepseek_document_demo/corrected.json),

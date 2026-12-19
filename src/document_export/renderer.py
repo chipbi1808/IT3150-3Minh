@@ -4,10 +4,14 @@ from pathlib import Path
 
 from src.contracts.io import read_json, write_bytes_exclusive
 from src.llm_correction.inputs import validate_corrected_document
+from src.llm_correction.restoration import validate_restoration
 
 
 def render_markdown(document):
-    """Return UTF-8 bytes after rechecking immutable spans and inventory."""
+    """Validate the artifact's mode contract, then return literal Markdown bytes."""
+    if isinstance(document, dict) and document.get('mode') == 'full_document':
+        validate_restoration(document)
+        return document['markdown'].encode('utf-8')
     validate_corrected_document(document)
     return b"\n\n".join(
         b"\n".join(line["content"].encode("utf-8")

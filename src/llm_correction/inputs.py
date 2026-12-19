@@ -65,8 +65,8 @@ def validate_source_document(document):
                 raise ValueError("Upstream line inventory mismatch")
 
 
-def load_exam_with_sources(manifest_path):
-    """Read once, returning the document plus evidence keyed by exam page/line."""
+def _load_exam(manifest_path):
+    """Read once, retaining validated raw pages as well as correction evidence."""
     path = Path(manifest_path).resolve()
     manifest = read_json(path)
     _check_schema(manifest, "input")
@@ -74,6 +74,7 @@ def load_exam_with_sources(manifest_path):
     document = {"schema_version": 1, "document_id": manifest["document_id"],
                 "status": "ok", "pages": [], "warnings": []}
     cache, seen, sources = {}, set(), {}
+    raw_pages = []
     for entry in sorted(manifest["pages"], key=lambda p: p["page_index"]):
         source_path = resolve_path(path.parent, entry["source_json"])
         identity = (source_path, entry["source_page_id"])
@@ -88,6 +89,7 @@ def load_exam_with_sources(manifest_path):
                        if p["page_id"] == entry["source_page_id"]), None)
         if source is None:
             raise ValueError("Missing source page")
+        raw_pages.append((entry["page_index"], source))
         page = {**entry, "lines": []}
         for line in sorted(source["lines"], key=lambda l: l["reading_order"]):
             original = line["construct"]["selected_content"]
@@ -105,7 +107,19 @@ def load_exam_with_sources(manifest_path):
                                          "page_index": entry["page_index"]})
     document["status"] = "review_required" if document["warnings"] else "ok"
     validate_corrected_document(document)
+    return document, sources, raw_pages
+
+
+def load_exam_with_sources(manifest_path):
+    """Return the document plus evidence keyed by exam page/line."""
+    document, sources, _ = _load_exam(manifest_path)
     return document, sources
+
+
+def load_exam_with_raw_pages(manifest_path):
+    """Return the document and ordered raw OCR pages, without rereading files."""
+    document, _, raw_pages = _load_exam(manifest_path)
+    return document, raw_pages
 
 
 def load_exam(manifest_path):

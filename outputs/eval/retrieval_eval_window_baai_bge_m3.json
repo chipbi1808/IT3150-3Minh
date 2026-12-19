@@ -1,0 +1,1114 @@
+{
+  "evaluator": "RetrieverEvaluator",
+  "metrics": [
+    "hit_rate",
+    "mrr"
+  ],
+  "summary": {
+    "n": 20,
+    "ks": [
+      1,
+      3,
+      5
+    ],
+    "metric_mismatches": 0,
+    "hit_rate@1": 0.6,
+    "mrr@1": 0.6,
+    "hit_rate@3": 0.65,
+    "mrr@3": 0.625,
+    "hit_rate@5": 0.65,
+    "mrr@5": 0.625
+  },
+  "queries": [
+    {
+      "id": "r01",
+      "query": "Học có giám sát huấn luyện mô hình trên dữ liệu như thế nào?",
+      "relevant_sections": [
+        "Học có giám sát"
+      ],
+      "expected_ids": [
+        "79692c8b8eba99a3:0000",
+        "79692c8b8eba99a3:0001",
+        "79692c8b8eba99a3:0002",
+        "79692c8b8eba99a3:0003"
+      ],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "99b5b4301c0b6ca9:0000",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát",
+          "score": 0.7014438003220914
+        },
+        {
+          "rank": 2,
+          "chunk_id": "79692c8b8eba99a3:0000",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát",
+          "score": 0.6742643921538157
+        },
+        {
+          "rank": 3,
+          "chunk_id": "79692c8b8eba99a3:0001",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Học có giám sát",
+          "score": 0.6653936832685402
+        },
+        {
+          "rank": 4,
+          "chunk_id": "79692c8b8eba99a3:0002",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Phân biệt supervised và unsupervised",
+          "score": 0.6618278336342445
+        },
+        {
+          "rank": 5,
+          "chunk_id": "6d65ba659e987241:0001",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > Hàm mất mát MSE",
+          "score": 0.6262833524201779
+        }
+      ],
+      "hit_rate@1": 0.0,
+      "mrr@1": 0.0,
+      "hit_rate@3": 1.0,
+      "mrr@3": 0.5,
+      "hit_rate@5": 1.0,
+      "mrr@5": 0.5
+    },
+    {
+      "id": "r02",
+      "query": "Phân biệt học có giám sát và học không giám sát.",
+      "relevant_sections": [
+        "Phân biệt supervised và unsupervised",
+        "Học có giám sát",
+        "Học không giám sát"
+      ],
+      "expected_ids": [
+        "79692c8b8eba99a3:0000",
+        "79692c8b8eba99a3:0001",
+        "79692c8b8eba99a3:0002",
+        "79692c8b8eba99a3:0003"
+      ],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "79692c8b8eba99a3:0002",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Phân biệt supervised và unsupervised",
+          "score": 0.7952794451514821
+        },
+        {
+          "rank": 2,
+          "chunk_id": "79692c8b8eba99a3:0000",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát",
+          "score": 0.7735008679058627
+        },
+        {
+          "rank": 3,
+          "chunk_id": "79692c8b8eba99a3:0001",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Học có giám sát",
+          "score": 0.7719350949249474
+        },
+        {
+          "rank": 4,
+          "chunk_id": "79692c8b8eba99a3:0003",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Phân loại và hồi quy",
+          "score": 0.7183461292388594
+        },
+        {
+          "rank": 5,
+          "chunk_id": "99b5b4301c0b6ca9:0000",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát",
+          "score": 0.6630857623829391
+        }
+      ],
+      "hit_rate@1": 1.0,
+      "mrr@1": 1.0,
+      "hit_rate@3": 1.0,
+      "mrr@3": 1.0,
+      "hit_rate@5": 1.0,
+      "mrr@5": 1.0
+    },
+    {
+      "id": "r03",
+      "query": "Cho ví dụ một bài toán học không giám sát.",
+      "relevant_sections": [
+        "Học không giám sát",
+        "Ví dụ ứng dụng",
+        "K-means"
+      ],
+      "expected_ids": [
+        "79692c8b8eba99a3:0000",
+        "79692c8b8eba99a3:0001",
+        "79692c8b8eba99a3:0002",
+        "79692c8b8eba99a3:0003",
+        "99b5b4301c0b6ca9:0000",
+        "99b5b4301c0b6ca9:0001",
+        "99b5b4301c0b6ca9:0002",
+        "99b5b4301c0b6ca9:0003"
+      ],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "79692c8b8eba99a3:0002",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Phân biệt supervised và unsupervised",
+          "score": 0.686413132196948
+        },
+        {
+          "rank": 2,
+          "chunk_id": "79692c8b8eba99a3:0001",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Học có giám sát",
+          "score": 0.6722659330245453
+        },
+        {
+          "rank": 3,
+          "chunk_id": "79692c8b8eba99a3:0000",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát",
+          "score": 0.6576033162360101
+        },
+        {
+          "rank": 4,
+          "chunk_id": "79692c8b8eba99a3:0003",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Phân loại và hồi quy",
+          "score": 0.6531924918518734
+        },
+        {
+          "rank": 5,
+          "chunk_id": "99b5b4301c0b6ca9:0000",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát",
+          "score": 0.6201520468827757
+        }
+      ],
+      "hit_rate@1": 1.0,
+      "mrr@1": 1.0,
+      "hit_rate@3": 1.0,
+      "mrr@3": 1.0,
+      "hit_rate@5": 1.0,
+      "mrr@5": 1.0
+    },
+    {
+      "id": "r04",
+      "query": "Hồi quy tuyến tính dự đoán giá trị bằng công thức nào?",
+      "relevant_sections": [
+        "Hồi quy tuyến tính"
+      ],
+      "expected_ids": [],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "6d65ba659e987241:0000",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây",
+          "score": 0.6999441171169002
+        },
+        {
+          "rank": 2,
+          "chunk_id": "6d65ba659e987241:0001",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > Hàm mất mát MSE",
+          "score": 0.662746267780432
+        },
+        {
+          "rank": 3,
+          "chunk_id": "79692c8b8eba99a3:0001",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Học có giám sát",
+          "score": 0.6513647212737997
+        },
+        {
+          "rank": 4,
+          "chunk_id": "6d65ba659e987241:0002",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > K láng giềng gần nhất",
+          "score": 0.6324974815987103
+        },
+        {
+          "rank": 5,
+          "chunk_id": "79692c8b8eba99a3:0003",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Phân loại và hồi quy",
+          "score": 0.628545857860721
+        }
+      ],
+      "hit_rate@1": 0.0,
+      "mrr@1": 0.0,
+      "hit_rate@3": 0.0,
+      "mrr@3": 0.0,
+      "hit_rate@5": 0.0,
+      "mrr@5": 0.0
+    },
+    {
+      "id": "r05",
+      "query": "MSE trong hồi quy được tính như thế nào?",
+      "relevant_sections": [
+        "Hàm mất mát MSE"
+      ],
+      "expected_ids": [
+        "6d65ba659e987241:0001"
+      ],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "6d65ba659e987241:0001",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > Hàm mất mát MSE",
+          "score": 0.6659527748913439
+        },
+        {
+          "rank": 2,
+          "chunk_id": "6d65ba659e987241:0000",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây",
+          "score": 0.6601900096463728
+        },
+        {
+          "rank": 3,
+          "chunk_id": "79692c8b8eba99a3:0003",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Phân loại và hồi quy",
+          "score": 0.6255586485076958
+        },
+        {
+          "rank": 4,
+          "chunk_id": "6d65ba659e987241:0002",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > K láng giềng gần nhất",
+          "score": 0.5871838897567019
+        },
+        {
+          "rank": 5,
+          "chunk_id": "79692c8b8eba99a3:0001",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Học có giám sát",
+          "score": 0.5555759155170351
+        }
+      ],
+      "hit_rate@1": 1.0,
+      "mrr@1": 1.0,
+      "hit_rate@3": 1.0,
+      "mrr@3": 1.0,
+      "hit_rate@5": 1.0,
+      "mrr@5": 1.0
+    },
+    {
+      "id": "r06",
+      "query": "Gradient descent cập nhật trọng số theo hướng nào?",
+      "relevant_sections": [
+        "Gradient descent"
+      ],
+      "expected_ids": [],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "6d65ba659e987241:0001",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > Hàm mất mát MSE",
+          "score": 0.6749407954308576
+        },
+        {
+          "rank": 2,
+          "chunk_id": "99b5b4301c0b6ca9:0002",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > Regularization L1 L2",
+          "score": 0.6022289984905324
+        },
+        {
+          "rank": 3,
+          "chunk_id": "99b5b4301c0b6ca9:0001",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > Cách giảm overfitting",
+          "score": 0.5867432092217383
+        },
+        {
+          "rank": 4,
+          "chunk_id": "99b5b4301c0b6ca9:0003",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > K-means",
+          "score": 0.5836071617778529
+        },
+        {
+          "rank": 5,
+          "chunk_id": "79692c8b8eba99a3:0001",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Học có giám sát",
+          "score": 0.5765041237956822
+        }
+      ],
+      "hit_rate@1": 0.0,
+      "mrr@1": 0.0,
+      "hit_rate@3": 0.0,
+      "mrr@3": 0.0,
+      "hit_rate@5": 0.0,
+      "mrr@5": 0.0
+    },
+    {
+      "id": "r07",
+      "query": "Overfitting là gì và dấu hiệu nhận biết ra sao?",
+      "relevant_sections": [
+        "Overfitting"
+      ],
+      "expected_ids": [
+        "99b5b4301c0b6ca9:0000",
+        "99b5b4301c0b6ca9:0001",
+        "99b5b4301c0b6ca9:0002",
+        "99b5b4301c0b6ca9:0003"
+      ],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "99b5b4301c0b6ca9:0000",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát",
+          "score": 0.6916911029088477
+        },
+        {
+          "rank": 2,
+          "chunk_id": "99b5b4301c0b6ca9:0001",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > Cách giảm overfitting",
+          "score": 0.6773475078326867
+        },
+        {
+          "rank": 3,
+          "chunk_id": "6d65ba659e987241:0003",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > Cây quyết định",
+          "score": 0.5950993720718898
+        },
+        {
+          "rank": 4,
+          "chunk_id": "99b5b4301c0b6ca9:0003",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > K-means",
+          "score": 0.5946010048958185
+        },
+        {
+          "rank": 5,
+          "chunk_id": "99b5b4301c0b6ca9:0002",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > Regularization L1 L2",
+          "score": 0.5869014816727249
+        }
+      ],
+      "hit_rate@1": 1.0,
+      "mrr@1": 1.0,
+      "hit_rate@3": 1.0,
+      "mrr@3": 1.0,
+      "hit_rate@5": 1.0,
+      "mrr@5": 1.0
+    },
+    {
+      "id": "r08",
+      "query": "Nêu các cách giảm overfitting.",
+      "relevant_sections": [
+        "Cách giảm overfitting",
+        "Regularization L1 L2"
+      ],
+      "expected_ids": [
+        "99b5b4301c0b6ca9:0001",
+        "99b5b4301c0b6ca9:0002"
+      ],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "99b5b4301c0b6ca9:0001",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > Cách giảm overfitting",
+          "score": 0.7712816025712683
+        },
+        {
+          "rank": 2,
+          "chunk_id": "99b5b4301c0b6ca9:0000",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát",
+          "score": 0.7106623895995081
+        },
+        {
+          "rank": 3,
+          "chunk_id": "99b5b4301c0b6ca9:0003",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > K-means",
+          "score": 0.6650099987503828
+        },
+        {
+          "rank": 4,
+          "chunk_id": "6d65ba659e987241:0003",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > Cây quyết định",
+          "score": 0.6309642077011722
+        },
+        {
+          "rank": 5,
+          "chunk_id": "99b5b4301c0b6ca9:0002",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > Regularization L1 L2",
+          "score": 0.6144981720914766
+        }
+      ],
+      "hit_rate@1": 1.0,
+      "mrr@1": 1.0,
+      "hit_rate@3": 1.0,
+      "mrr@3": 1.0,
+      "hit_rate@5": 1.0,
+      "mrr@5": 1.0
+    },
+    {
+      "id": "r09",
+      "query": "Underfitting khác overfitting ở điểm nào?",
+      "relevant_sections": [
+        "Underfitting",
+        "Overfitting"
+      ],
+      "expected_ids": [
+        "99b5b4301c0b6ca9:0000",
+        "99b5b4301c0b6ca9:0001",
+        "99b5b4301c0b6ca9:0002",
+        "99b5b4301c0b6ca9:0003"
+      ],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "99b5b4301c0b6ca9:0001",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > Cách giảm overfitting",
+          "score": 0.6784412886709111
+        },
+        {
+          "rank": 2,
+          "chunk_id": "99b5b4301c0b6ca9:0000",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát",
+          "score": 0.656349372190244
+        },
+        {
+          "rank": 3,
+          "chunk_id": "6d65ba659e987241:0003",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > Cây quyết định",
+          "score": 0.6163595833747532
+        },
+        {
+          "rank": 4,
+          "chunk_id": "99b5b4301c0b6ca9:0003",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > K-means",
+          "score": 0.6112553482554259
+        },
+        {
+          "rank": 5,
+          "chunk_id": "79692c8b8eba99a3:0001",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Học có giám sát",
+          "score": 0.6061151981653565
+        }
+      ],
+      "hit_rate@1": 1.0,
+      "mrr@1": 1.0,
+      "hit_rate@3": 1.0,
+      "mrr@3": 1.0,
+      "hit_rate@5": 1.0,
+      "mrr@5": 1.0
+    },
+    {
+      "id": "r10",
+      "query": "Tập validation dùng để làm gì, có được chọn siêu tham số trên tập test không?",
+      "relevant_sections": [
+        "Tập train validation test"
+      ],
+      "expected_ids": [],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "99b5b4301c0b6ca9:0000",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát",
+          "score": 0.7151145883553504
+        },
+        {
+          "rank": 2,
+          "chunk_id": "99b5b4301c0b6ca9:0002",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > Regularization L1 L2",
+          "score": 0.6279452932751742
+        },
+        {
+          "rank": 3,
+          "chunk_id": "79692c8b8eba99a3:0003",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Phân loại và hồi quy",
+          "score": 0.6165329003841897
+        },
+        {
+          "rank": 4,
+          "chunk_id": "79692c8b8eba99a3:0001",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Học có giám sát",
+          "score": 0.6141018132921269
+        },
+        {
+          "rank": 5,
+          "chunk_id": "79692c8b8eba99a3:0002",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Phân biệt supervised và unsupervised",
+          "score": 0.61231167013216
+        }
+      ],
+      "hit_rate@1": 0.0,
+      "mrr@1": 0.0,
+      "hit_rate@3": 0.0,
+      "mrr@3": 0.0,
+      "hit_rate@5": 0.0,
+      "mrr@5": 0.0
+    },
+    {
+      "id": "r11",
+      "query": "KNN phân loại một mẫu mới dựa trên những gì?",
+      "relevant_sections": [
+        "K láng giềng gần nhất"
+      ],
+      "expected_ids": [
+        "6d65ba659e987241:0002"
+      ],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "6d65ba659e987241:0002",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > K láng giềng gần nhất",
+          "score": 0.6594950542698715
+        },
+        {
+          "rank": 2,
+          "chunk_id": "99b5b4301c0b6ca9:0003",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > K-means",
+          "score": 0.5972307470479078
+        },
+        {
+          "rank": 3,
+          "chunk_id": "6d65ba659e987241:0003",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > Cây quyết định",
+          "score": 0.5944802342968932
+        },
+        {
+          "rank": 4,
+          "chunk_id": "99b5b4301c0b6ca9:0002",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > Regularization L1 L2",
+          "score": 0.5916813738949906
+        },
+        {
+          "rank": 5,
+          "chunk_id": "6d65ba659e987241:0000",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây",
+          "score": 0.5907747561672061
+        }
+      ],
+      "hit_rate@1": 1.0,
+      "mrr@1": 1.0,
+      "hit_rate@3": 1.0,
+      "mrr@3": 1.0,
+      "hit_rate@5": 1.0,
+      "mrr@5": 1.0
+    },
+    {
+      "id": "r12",
+      "query": "K nhỏ và K lớn ảnh hưởng thế nào tới KNN?",
+      "relevant_sections": [
+        "Ảnh hưởng của K trong KNN"
+      ],
+      "expected_ids": [],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "6d65ba659e987241:0002",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > K láng giềng gần nhất",
+          "score": 0.6582358943905572
+        },
+        {
+          "rank": 2,
+          "chunk_id": "6d65ba659e987241:0001",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > Hàm mất mát MSE",
+          "score": 0.5774376784846907
+        },
+        {
+          "rank": 3,
+          "chunk_id": "6d65ba659e987241:0003",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > Cây quyết định",
+          "score": 0.5746767855389991
+        },
+        {
+          "rank": 4,
+          "chunk_id": "99b5b4301c0b6ca9:0002",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > Regularization L1 L2",
+          "score": 0.5740404358154708
+        },
+        {
+          "rank": 5,
+          "chunk_id": "99b5b4301c0b6ca9:0003",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > K-means",
+          "score": 0.5619759909759537
+        }
+      ],
+      "hit_rate@1": 0.0,
+      "mrr@1": 0.0,
+      "hit_rate@3": 0.0,
+      "mrr@3": 0.0,
+      "hit_rate@5": 0.0,
+      "mrr@5": 0.0
+    },
+    {
+      "id": "r13",
+      "query": "K-means cập nhật tâm cụm bằng bước nào?",
+      "relevant_sections": [
+        "K-means"
+      ],
+      "expected_ids": [
+        "99b5b4301c0b6ca9:0003"
+      ],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "99b5b4301c0b6ca9:0003",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > K-means",
+          "score": 0.674566401902823
+        },
+        {
+          "rank": 2,
+          "chunk_id": "6d65ba659e987241:0001",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > Hàm mất mát MSE",
+          "score": 0.6161487806577765
+        },
+        {
+          "rank": 3,
+          "chunk_id": "6d65ba659e987241:0002",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > K láng giềng gần nhất",
+          "score": 0.5758958194769122
+        },
+        {
+          "rank": 4,
+          "chunk_id": "99b5b4301c0b6ca9:0002",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > Regularization L1 L2",
+          "score": 0.5755728331520562
+        },
+        {
+          "rank": 5,
+          "chunk_id": "6d65ba659e987241:0000",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây",
+          "score": 0.5597370762716097
+        }
+      ],
+      "hit_rate@1": 1.0,
+      "mrr@1": 1.0,
+      "hit_rate@3": 1.0,
+      "mrr@3": 1.0,
+      "hit_rate@5": 1.0,
+      "mrr@5": 1.0
+    },
+    {
+      "id": "r14",
+      "query": "PCA giảm chiều dữ liệu theo nguyên tắc nào?",
+      "relevant_sections": [
+        "PCA"
+      ],
+      "expected_ids": [],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "99b5b4301c0b6ca9:0003",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > K-means",
+          "score": 0.6772029877062358
+        },
+        {
+          "rank": 2,
+          "chunk_id": "99b5b4301c0b6ca9:0000",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát",
+          "score": 0.5689392976553674
+        },
+        {
+          "rank": 3,
+          "chunk_id": "6d65ba659e987241:0001",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > Hàm mất mát MSE",
+          "score": 0.5679082405718334
+        },
+        {
+          "rank": 4,
+          "chunk_id": "79692c8b8eba99a3:0001",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Học có giám sát",
+          "score": 0.556925029510777
+        },
+        {
+          "rank": 5,
+          "chunk_id": "6d65ba659e987241:0002",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > K láng giềng gần nhất",
+          "score": 0.5562384759185767
+        }
+      ],
+      "hit_rate@1": 0.0,
+      "mrr@1": 0.0,
+      "hit_rate@3": 0.0,
+      "mrr@3": 0.0,
+      "hit_rate@5": 0.0,
+      "mrr@5": 0.0
+    },
+    {
+      "id": "r15",
+      "query": "Cây quyết định chọn đặc trưng và ngưỡng để làm gì?",
+      "relevant_sections": [
+        "Cây quyết định"
+      ],
+      "expected_ids": [
+        "6d65ba659e987241:0003"
+      ],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "6d65ba659e987241:0003",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > Cây quyết định",
+          "score": 0.6536039517737897
+        },
+        {
+          "rank": 2,
+          "chunk_id": "6d65ba659e987241:0002",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > K láng giềng gần nhất",
+          "score": 0.6283308872848503
+        },
+        {
+          "rank": 3,
+          "chunk_id": "99b5b4301c0b6ca9:0003",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > K-means",
+          "score": 0.5484791436848904
+        },
+        {
+          "rank": 4,
+          "chunk_id": "79692c8b8eba99a3:0003",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Phân loại và hồi quy",
+          "score": 0.5475098036135694
+        },
+        {
+          "rank": 5,
+          "chunk_id": "79692c8b8eba99a3:0001",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Học có giám sát",
+          "score": 0.5443501819974482
+        }
+      ],
+      "hit_rate@1": 1.0,
+      "mrr@1": 1.0,
+      "hit_rate@3": 1.0,
+      "mrr@3": 1.0,
+      "hit_rate@5": 1.0,
+      "mrr@5": 1.0
+    },
+    {
+      "id": "r16",
+      "query": "Random forest khác một cây quyết định đơn ở chỗ nào?",
+      "relevant_sections": [
+        "Rừng ngẫu nhiên",
+        "Cây quyết định"
+      ],
+      "expected_ids": [
+        "6d65ba659e987241:0003"
+      ],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "6d65ba659e987241:0003",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > Cây quyết định",
+          "score": 0.6866979486106295
+        },
+        {
+          "rank": 2,
+          "chunk_id": "6d65ba659e987241:0002",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > K láng giềng gần nhất",
+          "score": 0.6239682173510985
+        },
+        {
+          "rank": 3,
+          "chunk_id": "99b5b4301c0b6ca9:0003",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > K-means",
+          "score": 0.5379358419496839
+        },
+        {
+          "rank": 4,
+          "chunk_id": "99b5b4301c0b6ca9:0001",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > Cách giảm overfitting",
+          "score": 0.5289812059198801
+        },
+        {
+          "rank": 5,
+          "chunk_id": "6d65ba659e987241:0000",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây",
+          "score": 0.5272894772609643
+        }
+      ],
+      "hit_rate@1": 1.0,
+      "mrr@1": 1.0,
+      "hit_rate@3": 1.0,
+      "mrr@3": 1.0,
+      "hit_rate@5": 1.0,
+      "mrr@5": 1.0
+    },
+    {
+      "id": "r17",
+      "query": "Precision và recall được định nghĩa thế nào?",
+      "relevant_sections": [
+        "Precision recall và F1"
+      ],
+      "expected_ids": [],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "99b5b4301c0b6ca9:0002",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > Regularization L1 L2",
+          "score": 0.660606979960342
+        },
+        {
+          "rank": 2,
+          "chunk_id": "79692c8b8eba99a3:0001",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Học có giám sát",
+          "score": 0.5832118171490482
+        },
+        {
+          "rank": 3,
+          "chunk_id": "6d65ba659e987241:0000",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây",
+          "score": 0.5632375722097713
+        },
+        {
+          "rank": 4,
+          "chunk_id": "6d65ba659e987241:0002",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > K láng giềng gần nhất",
+          "score": 0.5629259799244001
+        },
+        {
+          "rank": 5,
+          "chunk_id": "79692c8b8eba99a3:0003",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Phân loại và hồi quy",
+          "score": 0.5613748851948588
+        }
+      ],
+      "hit_rate@1": 0.0,
+      "mrr@1": 0.0,
+      "hit_rate@3": 0.0,
+      "mrr@3": 0.0,
+      "hit_rate@5": 0.0,
+      "mrr@5": 0.0
+    },
+    {
+      "id": "r18",
+      "query": "Vì sao phải tách tập train và tập test?",
+      "relevant_sections": [
+        "Tập train validation test"
+      ],
+      "expected_ids": [],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "99b5b4301c0b6ca9:0000",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát",
+          "score": 0.6922732810284781
+        },
+        {
+          "rank": 2,
+          "chunk_id": "6d65ba659e987241:0003",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > Cây quyết định",
+          "score": 0.6017823352183169
+        },
+        {
+          "rank": 3,
+          "chunk_id": "79692c8b8eba99a3:0000",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát",
+          "score": 0.5988383286264716
+        },
+        {
+          "rank": 4,
+          "chunk_id": "79692c8b8eba99a3:0001",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Học có giám sát",
+          "score": 0.5930168514674661
+        },
+        {
+          "rank": 5,
+          "chunk_id": "79692c8b8eba99a3:0003",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Phân loại và hồi quy",
+          "score": 0.5802077200593933
+        }
+      ],
+      "hit_rate@1": 0.0,
+      "mrr@1": 0.0,
+      "hit_rate@3": 0.0,
+      "mrr@3": 0.0,
+      "hit_rate@5": 0.0,
+      "mrr@5": 0.0
+    },
+    {
+      "id": "r19",
+      "query": "Regularization L2 phạt trọng số như thế nào?",
+      "relevant_sections": [
+        "Regularization L1 L2",
+        "Cách giảm overfitting"
+      ],
+      "expected_ids": [
+        "99b5b4301c0b6ca9:0001",
+        "99b5b4301c0b6ca9:0002"
+      ],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "99b5b4301c0b6ca9:0002",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > Regularization L1 L2",
+          "score": 0.7314048597405534
+        },
+        {
+          "rank": 2,
+          "chunk_id": "99b5b4301c0b6ca9:0001",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát > Cách giảm overfitting",
+          "score": 0.6576658763660641
+        },
+        {
+          "rank": 3,
+          "chunk_id": "6d65ba659e987241:0002",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > K láng giềng gần nhất",
+          "score": 0.5530808958095658
+        },
+        {
+          "rank": 4,
+          "chunk_id": "79692c8b8eba99a3:0003",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Phân loại và hồi quy",
+          "score": 0.5490521722903946
+        },
+        {
+          "rank": 5,
+          "chunk_id": "99b5b4301c0b6ca9:0000",
+          "file_name": "03_danh_gia_overfitting_phan_cum.md",
+          "section": "Đánh giá mô hình, overfitting và học không giám sát",
+          "score": 0.5489887528496914
+        }
+      ],
+      "hit_rate@1": 1.0,
+      "mrr@1": 1.0,
+      "hit_rate@3": 1.0,
+      "mrr@3": 1.0,
+      "hit_rate@5": 1.0,
+      "mrr@5": 1.0
+    },
+    {
+      "id": "r20",
+      "query": "Phân loại và hồi quy khác nhau ở dạng nhãn đầu ra thế nào?",
+      "relevant_sections": [
+        "Phân loại và hồi quy",
+        "Học có giám sát"
+      ],
+      "expected_ids": [
+        "79692c8b8eba99a3:0000",
+        "79692c8b8eba99a3:0001",
+        "79692c8b8eba99a3:0002",
+        "79692c8b8eba99a3:0003"
+      ],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "79692c8b8eba99a3:0003",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Phân loại và hồi quy",
+          "score": 0.6980788893932014
+        },
+        {
+          "rank": 2,
+          "chunk_id": "79692c8b8eba99a3:0001",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Học có giám sát",
+          "score": 0.6623436990018636
+        },
+        {
+          "rank": 3,
+          "chunk_id": "6d65ba659e987241:0000",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây",
+          "score": 0.6617553716016406
+        },
+        {
+          "rank": 4,
+          "chunk_id": "79692c8b8eba99a3:0002",
+          "file_name": "01_hoc_co_va_khong_giam_sat.md",
+          "section": "Học có giám sát và học không giám sát > Phân biệt supervised và unsupervised",
+          "score": 0.6507959598735394
+        },
+        {
+          "rank": 5,
+          "chunk_id": "6d65ba659e987241:0001",
+          "file_name": "02_mo_hinh_hoi_quy_knn_cay.md",
+          "section": "Mô hình cơ bản: hồi quy, KNN và cây > Hàm mất mát MSE",
+          "score": 0.6209436169710613
+        }
+      ],
+      "hit_rate@1": 1.0,
+      "mrr@1": 1.0,
+      "hit_rate@3": 1.0,
+      "mrr@3": 1.0,
+      "hit_rate@5": 1.0,
+      "mrr@5": 1.0
+    }
+  ],
+  "collection": {
+    "name": "eval_window_baai_bge_m3",
+    "chunking": "window",
+    "embedding_model": "BAAI/bge-m3",
+    "chunk_size": 512,
+    "chunk_overlap": 64,
+    "created_at": "2026-12-15T04:11:24+00:00",
+    "documents": 3,
+    "chunks": 12
+  },
+  "embedding_model": "BAAI/bge-m3"
+}

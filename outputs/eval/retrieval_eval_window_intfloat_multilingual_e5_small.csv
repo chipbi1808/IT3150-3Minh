@@ -1,0 +1,22 @@
+id,query,hit_rate@1,hit_rate@3,hit_rate@5,mrr@1,mrr@3,mrr@5,top_section,top_file
+r01,Học có giám sát huấn luyện mô hình trên dữ liệu như thế nào?,0.0,1.0,1.0,0.0,0.5,0.5,"Đánh giá mô hình, overfitting và học không giám sát",03_danh_gia_overfitting_phan_cum.md
+r02,Phân biệt học có giám sát và học không giám sát.,1.0,1.0,1.0,1.0,1.0,1.0,Học có giám sát và học không giám sát,01_hoc_co_va_khong_giam_sat.md
+r03,Cho ví dụ một bài toán học không giám sát.,1.0,1.0,1.0,1.0,1.0,1.0,Học có giám sát và học không giám sát > Phân loại và hồi quy,01_hoc_co_va_khong_giam_sat.md
+r04,Hồi quy tuyến tính dự đoán giá trị bằng công thức nào?,0.0,0.0,0.0,0.0,0.0,0.0,"Mô hình cơ bản: hồi quy, KNN và cây > Hàm mất mát MSE",02_mo_hinh_hoi_quy_knn_cay.md
+r05,MSE trong hồi quy được tính như thế nào?,0.0,1.0,1.0,0.0,0.3333333333333333,0.3333333333333333,"Mô hình cơ bản: hồi quy, KNN và cây",02_mo_hinh_hoi_quy_knn_cay.md
+r06,Gradient descent cập nhật trọng số theo hướng nào?,0.0,0.0,0.0,0.0,0.0,0.0,"Mô hình cơ bản: hồi quy, KNN và cây > Hàm mất mát MSE",02_mo_hinh_hoi_quy_knn_cay.md
+r07,Overfitting là gì và dấu hiệu nhận biết ra sao?,1.0,1.0,1.0,1.0,1.0,1.0,"Đánh giá mô hình, overfitting và học không giám sát > Cách giảm overfitting",03_danh_gia_overfitting_phan_cum.md
+r08,Nêu các cách giảm overfitting.,1.0,1.0,1.0,1.0,1.0,1.0,"Đánh giá mô hình, overfitting và học không giám sát > Cách giảm overfitting",03_danh_gia_overfitting_phan_cum.md
+r09,Underfitting khác overfitting ở điểm nào?,1.0,1.0,1.0,1.0,1.0,1.0,"Đánh giá mô hình, overfitting và học không giám sát > Cách giảm overfitting",03_danh_gia_overfitting_phan_cum.md
+r10,"Tập validation dùng để làm gì, có được chọn siêu tham số trên tập test không?",0.0,0.0,0.0,0.0,0.0,0.0,"Đánh giá mô hình, overfitting và học không giám sát",03_danh_gia_overfitting_phan_cum.md
+r11,KNN phân loại một mẫu mới dựa trên những gì?,0.0,1.0,1.0,0.0,0.5,0.5,"Mô hình cơ bản: hồi quy, KNN và cây > Hàm mất mát MSE",02_mo_hinh_hoi_quy_knn_cay.md
+r12,K nhỏ và K lớn ảnh hưởng thế nào tới KNN?,0.0,0.0,0.0,0.0,0.0,0.0,"Mô hình cơ bản: hồi quy, KNN và cây > K láng giềng gần nhất",02_mo_hinh_hoi_quy_knn_cay.md
+r13,K-means cập nhật tâm cụm bằng bước nào?,1.0,1.0,1.0,1.0,1.0,1.0,"Đánh giá mô hình, overfitting và học không giám sát > K-means",03_danh_gia_overfitting_phan_cum.md
+r14,PCA giảm chiều dữ liệu theo nguyên tắc nào?,0.0,0.0,0.0,0.0,0.0,0.0,"Đánh giá mô hình, overfitting và học không giám sát > K-means",03_danh_gia_overfitting_phan_cum.md
+r15,Cây quyết định chọn đặc trưng và ngưỡng để làm gì?,1.0,1.0,1.0,1.0,1.0,1.0,"Mô hình cơ bản: hồi quy, KNN và cây > Cây quyết định",02_mo_hinh_hoi_quy_knn_cay.md
+r16,Random forest khác một cây quyết định đơn ở chỗ nào?,1.0,1.0,1.0,1.0,1.0,1.0,"Mô hình cơ bản: hồi quy, KNN và cây > Cây quyết định",02_mo_hinh_hoi_quy_knn_cay.md
+r17,Precision và recall được định nghĩa thế nào?,0.0,0.0,0.0,0.0,0.0,0.0,"Đánh giá mô hình, overfitting và học không giám sát > Regularization L1 L2",03_danh_gia_overfitting_phan_cum.md
+r18,Vì sao phải tách tập train và tập test?,0.0,0.0,0.0,0.0,0.0,0.0,"Đánh giá mô hình, overfitting và học không giám sát",03_danh_gia_overfitting_phan_cum.md
+r19,Regularization L2 phạt trọng số như thế nào?,1.0,1.0,1.0,1.0,1.0,1.0,"Đánh giá mô hình, overfitting và học không giám sát > Regularization L1 L2",03_danh_gia_overfitting_phan_cum.md
+r20,Phân loại và hồi quy khác nhau ở dạng nhãn đầu ra thế nào?,1.0,1.0,1.0,1.0,1.0,1.0,Học có giám sát và học không giám sát > Phân biệt supervised và unsupervised,01_hoc_co_va_khong_giam_sat.md
+MEAN,,0.5,0.65,0.65,0.5,0.5666666666666667,0.5666666666666667,,

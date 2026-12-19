@@ -69,6 +69,25 @@ def write_json(path, value):
     Path(path).write_text(content, encoding="utf-8")
 
 
+def write_json_atomic(path, value):
+    """Atomically replace a JSON file, using a unique temporary file beside it."""
+    ensure_json_value(value)
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    content = (json.dumps(value, ensure_ascii=False, allow_nan=False, indent=2) + "\n").encode("utf-8")
+    fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+    return sha256(content).hexdigest()
+
+
 def relative_path(value):
     if not isinstance(value, str) or not value.strip() or "\\" in value or ":" in value:
         raise ValueError("Expected a nonempty relative POSIX path")

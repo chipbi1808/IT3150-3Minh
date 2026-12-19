@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api/examApi";
 import { ErrorMessage, Status } from "../components/Feedback";
+import KnowledgePanel from "../components/KnowledgePanel";
 import type { Exam, ExamMaterial, Submission } from "../types/web";
 
 export default function ExamAndBatchPage() {
@@ -148,13 +149,13 @@ export default function ExamAndBatchPage() {
 
         {exam && <section className="panel space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div><h2>Tài liệu kỳ thi</h2><p className="muted mt-1 text-sm">Tệp tham chiếu được lưu để nối RAG ở bước tiếp theo; phần demo hiện chạy đến văn bản đã hiệu chỉnh.</p></div>
+            <div><h2>Tài liệu kỳ thi</h2><p className="muted mt-1 text-sm">Quản lý tài liệu tham chiếu và rubric cho kỳ thi.</p></div>
             <a className="text-sm text-blue-700 underline" href={`data:application/json;charset=utf-8,${encodeURIComponent(rubricTemplate)}`} download="rubric-template.json">Tải mẫu rubric JSON</a>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             <label className="field rounded-lg border p-4">Tài liệu tham chiếu cho RAG
               <input type="file" accept=".pdf,.txt,.md" disabled={busy} onChange={(event) => { void addMaterial("reference", event.target.files?.[0]); event.currentTarget.value = ""; }} />
-              <span className="muted text-xs">PDF, TXT hoặc Markdown · tối đa 30 MiB · chưa lập chỉ mục</span>
+              <span className="muted text-xs">PDF, TXT hoặc Markdown · tối đa 30 MiB · lập chỉ mục riêng sau khi tải</span>
             </label>
             <label className="field rounded-lg border p-4">Rubric chấm điểm
               <input type="file" accept="application/json,.json" disabled={busy} onChange={(event) => { void addMaterial("rubric", event.target.files?.[0]); event.currentTarget.value = ""; }} />
@@ -164,12 +165,14 @@ export default function ExamAndBatchPage() {
           <ul className="divide-y rounded-lg border">
             {!materials.length && <li className="p-3 text-sm muted">Chưa có tài liệu.</li>}
             {materials.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
-              <span><strong>{item.filename}</strong><span className="muted"> · {item.kind === "rubric" ? "Rubric đã kiểm tra" : "Tài liệu tham chiếu · chưa lập chỉ mục"}</span></span>
+              <span><strong>{item.filename}</strong><span className="muted"> · {item.kind === "rubric" ? "Rubric đã kiểm tra" : "Tài liệu tham chiếu"}</span></span>
               <a className="text-blue-700 underline" href={item.downloadUrl}>Tải xuống</a>
             </li>)}
           </ul>
         </section>}
       </div>
+
+      {exam && <KnowledgePanel exam={exam} materials={materials} />}
 
       {exam && <section className="panel space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

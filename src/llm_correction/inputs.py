@@ -8,6 +8,7 @@ from jsonschema import Draft202012Validator
 from src.contracts.io import ensure_json_value, read_json, relative_path, resolve_path
 from src.contracts.validation import StrictValidator
 from src.document_construct.validation import validate_document
+from .protection import validate_changes
 
 
 @lru_cache(maxsize=2)
@@ -117,6 +118,12 @@ def validate_corrected_document(document):
         for line in page["lines"]:
             if (line["status"] == "corrected") != (line["content"] != line["original"]):
                 raise ValueError("Correction content/status mismatch")
+            if line["status"] == "fallback" and not any(
+                w["page_index"] == page["page_index"] and w.get("line_id") == line["line_id"]
+                for w in document["warnings"]
+            ):
+                raise ValueError("Fallback requires a line warning")
+        validate_changes(page)
     for warning in document["warnings"]:
         page = pages.get(warning["page_index"])
         if page is None or ("line_id" in warning

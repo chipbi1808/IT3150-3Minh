@@ -1,0 +1,15 @@
+{
+  "document_id": "de-toan-demo",
+  "pages": [
+    {
+      "page_index": 1,
+      "source_json": "deepseek_document_demo/ocr/page-0001.json",
+      "source_page_id": "p1"
+    },
+    {
+      "page_index": 2,
+      "source_json": "deepseek_document_demo/ocr/page-0002.json",
+      "source_page_id": "p1"
+    }
+  ]
+}

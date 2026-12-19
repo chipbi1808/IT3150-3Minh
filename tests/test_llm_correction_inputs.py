@@ -134,3 +134,18 @@ def test_schema_is_valid_json_schema():
     from pathlib import Path
     schema = json.loads(Path("schemas/corrected_document.schema.json").read_text())
     Draft202012Validator.check_schema(schema)
+
+
+@pytest.mark.parametrize("change", [
+    lambda d: d["source_inventory"][0].update(expected_lines=[{"line_id": [], "reading_order": 1}]),
+    lambda d: d["source_inventory"][0].update(line_count=True),
+    lambda d: d["source_inventory"][0].update(page_index=True),
+])
+def test_untrusted_inventory_is_rejected_as_a_contract_error(tmp_path, change):
+    path = make_exam(tmp_path)
+    source = tmp_path / "image-1.json"
+    doc = read_json(source)
+    change(doc)
+    write_json(source, doc)
+    with pytest.raises(ValueError):
+        load_exam(path)

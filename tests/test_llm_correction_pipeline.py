@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 import pytest
+import requests
 
 from src.contracts.io import read_json
 from src.llm_correction.client import CorrectionError
@@ -107,12 +108,68 @@ def test_existing_output_and_io_failure_never_publish_or_call_again(tmp_path, mo
 
 def test_cli_failure_does_not_leak_key_or_exam_text(tmp_path, monkeypatch, capsys):
     path = make_exam(tmp_path)
+    monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
     output = tmp_path / "corrected.json"
     assert main(["--input", str(path), "--output", str(output)]) == 1
     report = json.loads(capsys.readouterr().err)
     assert report["error"]["code"] == "CORRECTION_FAILED"
     assert not output.exists()
+
+
+@pytest.mark.parametrize("env_key,env_model,cli_model", [
+    (None, None, None),
+    ("shell-test-key", "shell-test-model", None),
+    ("shell-test-key", "shell-test-model", "cli-test-model"),
+])
+def test_cli_loads_local_dotenv_with_environment_and_model_precedence(
+        tmp_path, monkeypatch, capsys, env_key, env_model, cli_model):
+    path = make_exam(tmp_path)
+    output = tmp_path / "corrected.json"
+    (tmp_path / ".env").write_text(
+        "DEEPSEEK_API_KEY=dotenv-test-${LITERAL}\nDEEPSEEK_MODEL=dotenv-test-model\n")
+    monkeypatch.chdir(tmp_path)
+    for key, value in (("DEEPSEEK_API_KEY", env_key), ("DEEPSEEK_MODEL", env_model)):
+        if value is None:
+            monkeypatch.setenv(key, "")
+            monkeypatch.delenv(key)
+        else:
+            monkeypatch.setenv(key, value)
+    # Register unset keys with monkeypatch before load_dotenv mutates the environment.
+    calls = []
+    def post(self, url, **kwargs):
+        calls.append(kwargs)
+        response = requests.Response()
+        response.status_code = 200
+        response._content_consumed = True
+        response._content = json.dumps({"choices": [{"finish_reason": "stop", "message": {
+            "role": "assistant", "content": json.dumps({"edits": []})}}]}).encode()
+        return response
+    monkeypatch.setattr(requests.Session, "post", post)
+    args = ["--input", str(path), "--output", str(output)]
+    if cli_model:
+        args += ["--model", cli_model]
+    assert main(args) == 2
+    assert output.is_file() and calls
+    assert calls[0]["headers"]["Authorization"] == "Bearer " + (env_key or "dotenv-test-${LITERAL}")
+    assert calls[0]["json"]["model"] == (cli_model or env_model or "dotenv-test-model")
+    captured = capsys.readouterr()
+    assert "dotenv-test-${LITERAL}" not in captured.out + captured.err
+    assert "shell-test-key" not in captured.out + captured.err
+
+
+def test_cli_does_not_search_parent_directories_for_dotenv(tmp_path, monkeypatch, capsys):
+    path = make_exam(tmp_path)
+    (tmp_path / ".env").write_text("DEEPSEEK_API_KEY=parent-test-key\n")
+    working = tmp_path / "working"
+    working.mkdir()
+    monkeypatch.chdir(working)
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    output = tmp_path / "corrected.json"
+    assert main(["--input", str(path), "--output", str(output)]) == 1
+    assert not output.exists()
+    captured = capsys.readouterr()
+    assert "parent-test-key" not in captured.out + captured.err
 
 
 def test_cli_subprocess_runs_real_pipeline_with_fake_http(tmp_path):
@@ -126,15 +183,16 @@ def post(self, url, **kwargs):
     records=json.loads(kwargs['json']['messages'][1]['content'])['lines']
     edits=[{'span_id':s['span_id'],'replacement':'diện'} for r in records for s in r['spans'] if s['text']=='diên']
     r=requests.Response(); r.status_code=200; r._content_consumed=True
-    r._content=json.dumps({'choices':[{'finish_reason':'stop','message':{'content':json.dumps({'edits':edits})}}]}).encode()
+    r._content=json.dumps({'choices':[{'finish_reason':'stop','message':{'role':'assistant','content':json.dumps({'edits':edits})}}]}).encode()
     return r
 requests.Session.post=post
 raise SystemExit(main(sys.argv[1:]))
 '''
     import os
+    script = f"import sys; sys.path.insert(0, {str(Path(__file__).resolve().parents[1])!r})\n" + script
     result = subprocess.run([sys.executable, "-c", script, "--input", str(path), "--output", str(output)],
                             env={**os.environ, "DEEPSEEK_API_KEY": "offline-test"},
-                            capture_output=True, text=True)
+                            cwd=tmp_path, capture_output=True, text=True)
     assert result.returncode == 2, result.stderr
     assert json.loads(result.stdout)["status"] == "review_required"
     assert "diện" in read_json(output)["pages"][0]["lines"][0]["content"]

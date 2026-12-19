@@ -1,0 +1,210 @@
+# Sửa chính tả và ghép đề thi nhiều ảnh
+
+Luồng sử dụng: **JSON từ notebook → manifest thứ tự trang → corrected.json →
+một document.md cho toàn đề**. Hai module chạy local, dùng requirements Python
+hiện có; không cần GPU hoặc ảnh/crop còn tồn tại. Server OCR vẫn nhận một ảnh
+mỗi request và giữ nguyên output Document Construct.
+
+## Lấy JSON từ notebook
+
+Trong `notebooks/deploy_ocr_colab.ipynb` hoặc
+`notebooks/deploy_ocr_colab_svtr_gpu.ipynb`, sau khi server sẵn sàng:
+
+Notebook GPU worker mặc định lấy branch `feature/llm-correction-local` từ GitHub,
+đã đặt đường dẫn import và bật capture. Chỉ cần chạy cell upload, chọn ảnh, rồi
+chạy cell tiếp và nhập thứ tự bằng số, ví dụ `2,1,3` theo danh sách được in ra.
+Mỗi lần chạy tạo thư mục/ZIP mới; không cần sửa tên file trong code. Có thể điền
+`EXAM_IMAGE_ORDER` thủ công nếu muốn. Notebook cũ vẫn dùng các bước thủ công sau:
+
+1. Đến phần **Xuất một đề gồm nhiều ảnh**, bật `CAPTURE_EXAM = True`, chạy cell
+   upload và chọn tất cả PNG/JPEG của cùng một đề.
+2. Điền `EXAM_IMAGE_ORDER = ['trang-1.png', 'trang-2.jpg', ...]` theo thứ tự trang
+   thực tế. Phải liệt kê đủ mỗi ảnh một lần; không lấy thứ tự dictionary upload.
+3. Đặt `EXAM_DOCUMENT_ID` và `EXAM_OUTPUT` là thư mục mới. Chạy cell tiếp theo
+   để gọi OCR tuần tự, lưu nguyên JSON phản hồi và tải một ZIP.
+4. Giải nén trên máy local, giữ cấu trúc `exam-input.json` và `ocr/`. Không cần
+   giữ API/tunnel Colab khi đã có JSON đầy đủ.
+
+Helper `src.llm_correction.capture.capture_exam` chỉ lưu dữ liệu và inventory,
+không gọi DeepSeek. HTTP/JSON/schema lỗi hoặc một trang chưa đầy đủ sẽ dừng cả
+lần capture và dọn thư mục mới tạo, không xuất một manifest giả thành công.
+Response `review_required` được giữ cảnh báo, vì đó chưa phải OCR được duyệt.
+Không tự retry request OCR. Upload tối đa 15 MiB/ảnh; JSON tối đa 32 MiB/response.
+Capture là bước riêng của notebook, không phải dependency runtime của renderer.
+
+Có thể tự lưu `result` từ notebook bằng JSON UTF-8 và viết manifest tương tự:
+
+```json
+{
+  "document_id": "de-001",
+  "pages": [
+    {"page_index": 1, "source_json": "ocr/anh-1.json", "source_page_id": "page-a"},
+    {"page_index": 2, "source_json": "ocr/anh-2.json", "source_page_id": "page-b"}
+  ]
+}
+```
+
+Lấy `source_page_id` đúng từ `pages[].page_id` trong từng response. Mỗi response
+có thể đều ghi `page_index=1`; **manifest mới quyết định thứ tự trong toàn đề**.
+Nếu response chứa nhiều trang, khai báo từng trang bằng một entry riêng.
+Đường dẫn tương đối với manifest, không chứa `..` hoặc symlink thoát thư mục.
+ID dòng có thể lặp giữa hai response; định danh toàn đề là trang + ID dòng.
+Một đề dùng một manifest; nhiều đề dùng các manifest/thư mục khác nhau.
+
+## Gọi DeepSeek và xuất Markdown
+
+Chạy từ repository bằng venv đã cài `requirements.txt`. Nếu chưa có venv,
+tạo venv local rồi cài requirements theo README; không cần requirements GPU.
+CLI tự nạp `.env` trong thư mục chạy lệnh, không tìm lên thư mục cha.
+Chạy từ repository root và lưu key trong `.env` trên máy local:
+
+```dotenv
+DEEPSEEK_API_KEY=replace-with-your-deepseek-key
+DEEPSEEK_MODEL=deepseek-flash
+```
+
+Biến môi trường đã đặt sẵn được ưu tiên hơn `.env`; `--model` được ưu tiên hơn
+`DEEPSEEK_MODEL`. Giá trị trong `.env` được đọc nguyên văn, không nội suy `${...}`.
+Không cần `export` khi dùng `.env`. File `.env` đã được gitignore; `.env.example`
+chỉ chứa placeholders. Key DeepSeek không đặt trong notebook hoặc Colab Secrets.
+`OCR_API_KEY` ở Colab là key riêng do người dùng tự đặt để bảo vệ OCR server.
+
+```bash
+.venv/bin/python -m src.llm_correction \
+  --input /path/to/exam-de-001/exam-input.json \
+  --output /path/to/exam-de-001/corrected.json
+
+.venv/bin/python -m src.document_export \
+  --input /path/to/exam-de-001/corrected.json \
+  --output /path/to/exam-de-001/document.md
+```
+
+Hai lệnh là hai bước độc lập. Exit **0**: hoàn tất không warning; **2**: đã xuất
+file đầy đủ nhưng có warning/fallback/upstream chưa được xác minh; **1**:
+input/config/I/O lỗi. Exit 2 vẫn cho phép chạy renderer; không dùng `&&` như thể
+mọi mã khác 0 đều là không có output. File đích đã có sẽ bị từ chối ghi đè;
+chọn tên/thư mục mới khi chạy lại. Ghi file theo cơ chế atomic, không công bố
+file đích nửa chừng.
+
+Mặc định model là `deepseek-flash`; `DEEPSEEK_MODEL` hoặc `--model` có thể chọn
+model khác phù hợp API. Tham số CLI: `--connect-timeout 10`, `--read-timeout 90`
+(giây, timeout kết nối/đọc, không phải deadline toàn đề), `--max-tokens 4096`,
+`--max-batch-chars 12000`, `--max-batch-lines 20`. Giới hạn batch đo trên JSON
+payload chứa context và spans, không chỉ chiều dài dòng OCR. Dòng quá lớn được
+giữ nguyên với `BATCH_LIMIT_EXCEEDED`, không cắt ngang từ/công thức. Giới hạn
+cho phép: batch chars 1–120000, lines 1–100, max tokens 1–16384.
+
+Endpoint cố định `https://api.deepseek.com/chat/completions`, không streaming,
+không retry hoặc theo redirect. JSON mode dùng `response_format=json_object`,
+prompt yêu cầu JSON và ví dụ edits; vẫn kiểm nội dung trắng, `finish_reason`,
+schema/ID/ký tự và giới hạn response 2 MiB. Nguồn tham số và các trường hợp
+blank/truncated: [JSON Output](https://api-docs.deepseek.com/guides/json_mode/),
+[Chat Completions](https://api-docs.deepseek.com/api/create-chat-completion/).
+
+## JSON kết quả
+
+Schema: `schemas/corrected_document.schema.json`. Chỉ giữ dữ liệu cần xuất và
+đối chiếu, không chép bbox, raw output hay toàn bộ prediction vào file mới:
+
+```json
+{
+  "schema_version": 1,
+  "document_id": "de-001",
+  "status": "review_required",
+  "pages": [{
+    "page_index": 1,
+    "source_json": "ocr/anh-1.json",
+    "source_page_id": "page-a",
+    "lines": [{
+      "line_id": "l1",
+      "reading_order": 1,
+      "label": "mixed",
+      "original": "Tính diên tích khi $r=2$.",
+      "content": "Tính diện tích khi $r=2$.",
+      "status": "corrected"
+    }]
+  }],
+  "warnings": [{"code": "UPSTREAM_REVIEW_REQUIRED", "page_index": 1}]
+}
+```
+
+`original` lấy đúng `construct.selected_content` của notebook; không tự thay bằng
+SVTR khi confidence cao. `label` giúp renderer biết dòng formula/unknown khi
+không có JSON nguồn. Dòng có trạng thái:
+
+| Status | Nội dung |
+| --- | --- |
+| `corrected` | Đã nhận edits hợp lệ và `content` khác `original` |
+| `unchanged` | Đã xét nhưng không nhận thay đổi |
+| `skipped` | Không có chữ mở cho sửa, toán mơ hồ, hoặc dòng vượt giới hạn |
+| `fallback` | API/validation lỗi; giữ nguyên bản gốc |
+
+Ba trạng thái cuối đều có `content == original`; `fallback` phải có warning
+theo dòng. Warning chỉ chứa code và tham chiếu trang/dòng, không chứa key/raw
+response. Root `ok` chỉ nghĩa không có warning xử lý; **không phải** OCR đã được
+con người duyệt hoặc toàn bộ sửa chữ chắc chắn đúng nghĩa.
+
+Các warning chính: `UPSTREAM_REVIEW_REQUIRED`, `MALFORMED_MATH_PAGE`,
+`AMBIGUOUS_MATH_LINE`, `UNKNOWN_LABEL`, `BATCH_LIMIT_EXCEEDED`, `HTTP_429`,
+`HTTP_503`, `NETWORK_ERROR`, `INVALID_RESPONSE`, `INVALID_EDITS`, `AUTH_ERROR`,
+`AUTH_ABORTED`. HTTP lỗi khác có code `HTTP_<status>`. Khi 401/403, ngừng gọi tiếp
+và fallback các batch còn lại. Batch lỗi không hủy các batch tốt trước đó.
+
+## Bảo vệ nội dung
+
+Code scan công thức trên toàn trang trước khi chia batch, mở đúng các word
+spans bằng chữ Unicode/combining marks, rồi dựng kết quả bằng cách thay các span
+đó trên bản gốc. Chỉ mở chữ Latin Unicode và combining marks; không nhận
+replacement là tên biến/đơn vị/số viết bằng chữ đã được nhận diện trong danh sách
+bảo vệ hoặc ký hiệu toán Unicode. DeepSeek chỉ trả `edits` theo ID, không viết lại tài liệu.
+Số, dấu câu, khoảng trắng, dòng, vùng LaTeX và thứ tự không nằm trong quyền sửa.
+Renderer kiểm lại reconstruction trước khi ghi, nên sửa tay số trong `content`
+nhưng giữ nguyên `original` cũng bị từ chối.
+
+Các delimiter hỗ trợ: `$...$`, `$$...$$`, `\(...\)`, `\[...\]`, gồm công thức
+nhiều dòng trong một trang. Nhãn `formula` giữ nguyên toàn dòng. Delimiter lỗi
+giữ nguyên cả trang; biểu thức không delimiter có dấu toán/LaTeX mơ hồ giữ nguyên
+dòng và cảnh báo. Biến đơn, mã có số, đơn vị/tên hàm toán quen thuộc và số viết
+bằng chữ trong danh sách bảo thủ không được mở span. Đây không phải bộ hiểu toán
+tổng quát, không bảo đảm phân biệt mọi biến/đơn vị lạ hoặc mọi số viết bằng chữ.
+
+Guard bảo đảm vùng bất biến và cấu trúc, không chứng minh mọi thay đổi chữ đều
+chỉ là chính tả. Cần xem lại các từ model đã đổi khi sử dụng đề chính thức.
+Không đổi tên biến hoặc giải/sửa bài; chưa sửa khoảng trắng, dấu câu, tách/ghép
+từ dính, khử ảnh chồng lấn hay phục dựng hình/bảng từ OCR thiếu cấu trúc.
+
+Markdown có một newline giữa dòng, hai giữa trang; không tự chèn heading,
+warning, số câu hoặc escape công thức. Câu tiếp từ ảnh sau nằm trong cùng file,
+không bị viết lại hoặc nhân đôi; newline nội tại giữ nguyên. LaTeX cần renderer
+Markdown hỗ trợ math để hiển thị. Không thể phát hiện trang người dùng không
+khai báo hoặc nội dung OCR chưa từng nhận ra.
+
+## Python API và ví dụ offline
+
+```python
+from src.llm_correction.pipeline import correct_exam, run_correction
+from src.document_export import render_markdown, export_document
+
+document = run_correction("exam-input.json", "out/corrected.json")
+report = export_document("out/corrected.json", "out/document.md")
+# correct_exam trả dict không ghi file; render_markdown trả UTF-8 bytes.
+```
+
+Client tùy chọn truyền vào `correct_exam`/`run_correction` có phương thức
+`correct(records) -> list[edit]`; caller quản lý vòng đời client được truyền vào.
+Mặc định tự tạo/đóng DeepSeek client. Input JSON và JSON Construct nguồn không
+bị sửa. Renderer chạy hoàn toàn offline, chỉ cần `corrected.json`.
+
+Ví dụ chạy được: `examples/exam_correction_input.json` cùng
+`examples/deepseek_document_demo/ocr/`. Cặp
+`examples/deepseek_document_demo/corrected.json` và `document.md` minh họa kết quả
+hai trang; được tạo bằng **edits giả lập**, không phải evidence DeepSeek thật.
+Có thể thử riêng renderer không cần key:
+
+```bash
+.venv/bin/python -m src.document_export \
+  --input examples/deepseek_document_demo/corrected.json \
+  --output /tmp/de-toan-demo-document.md
+```
+
+Kiểm chứng: [deepseek_document_validation.md](deepseek_document_validation.md).

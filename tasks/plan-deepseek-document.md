@@ -1,6 +1,6 @@
 # Kế hoạch: sửa chính tả bằng DeepSeek và xuất đề thi nhiều trang
 
-Ngày: 13/12/2026. Trạng thái: **người dùng yêu cầu triển khai ngày 13/12/2026; đang thực hiện**.
+Ngày: 13/12/2026. Trạng thái: **đã triển khai D01–D06 và kiểm chứng offline D07; smoke API/Colab thật pending**.
 Checklist triển khai: [todo-deepseek-document.md](todo-deepseek-document.md).
 Người dùng đã chọn lưu riêng hai file này, giữ tiến độ OCR/SVTR tại `plan.md` và `todo.md`.
 
@@ -295,3 +295,12 @@ giữ khoảng trắng/dấu câu nên chưa sửa tách/ghép từ; không tự
 không sửa tên biến/đơn vị mơ hồ. Model DeepSeek cụ thể được chốt theo API hiện
 hành khi triển khai. Các lựa chọn này không chặn việc lưu kế hoạch; nếu người
 dùng thay đổi yêu cầu thì cập nhật contract trước khi viết code.
+
+## Evidence triển khai
+
+Full suite: **932 tests + 64 subtests pass**, 1 warning có sẵn (56.60s).
+Hướng dẫn chạy: [deepseek_document.md](../docs/deepseek_document.md).
+Báo cáo, review và giới hạn: [deepseek_document_validation.md](../docs/deepseek_document_validation.md).
+Helper capture được đưa vào source để notebook chỉ điều phối; D06 chia thành
+hai increment riêng (demo fixtures và capture/notebook/docs). Writer atomic bytes
+được tách từ helper JSON dùng chung, không lặp cơ chế ghi file.

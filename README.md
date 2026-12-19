@@ -1,6 +1,35 @@
 # OCR Pipeline — HunyuanOCR Base + SVTR, Colab demo
 
-Branch `feature/ocr-pipeline-colab` có unified runner, CLI và FastAPI. HunyuanOCR Base nhận dạng/layout/reading order; SVTR nhận diện đối chứng toàn bộ crop dòng text/mixed, gồm dòng có chữ cái ngoài công thức. Dòng formula không chạy SVTR; số và dấu câu ngoài công thức chưa đủ để chọn dòng. Construct giữ cả hai prediction, dùng Hunyuan làm nội dung provisional và giữ nguyên LaTeX. Lỗi SVTR riêng region có text null/diagnostic, không làm mất tài liệu. LLM Correction, RAG, grading và frontend ở ngoài branch.
+Unified OCR runner có CLI và FastAPI. HunyuanOCR Base nhận dạng/layout/reading order; SVTR nhận diện đối chứng toàn bộ crop dòng text/mixed, gồm dòng có chữ cái ngoài công thức. Dòng formula không chạy SVTR; số và dấu câu ngoài công thức chưa đủ để chọn dòng. Construct giữ cả hai prediction, dùng Hunyuan làm nội dung provisional và giữ nguyên LaTeX. Lỗi SVTR riêng region có text null/diagnostic, không làm mất tài liệu. Branch `feature/llm-correction-local` bổ sung bước sửa chính tả DeepSeek và ghép Markdown chạy local sau khi lấy JSON; RAG, grading và frontend chưa triển khai.
+
+## Sửa chính tả DeepSeek và ghép đề nhiều ảnh
+
+Hai notebook triển khai có mục **Xuất một đề gồm nhiều ảnh**: khai báo thứ tự ảnh,
+tải ZIP chứa JSON OCR nguyên bản và `exam-input.json`. Trên local, đặt
+`DEEPSEEK_API_KEY` trong `.env` tại repository root rồi chạy các lệnh bên dưới
+từ thư mục đó. CLI tự nạp `.env`, ưu tiên biến môi trường đã đặt sẵn:
+
+```bash
+.venv/bin/python -m src.llm_correction \
+  --input /path/to/exam-input.json --output outputs/de-001/corrected.json
+
+.venv/bin/python -m src.document_export \
+  --input outputs/de-001/corrected.json --output outputs/de-001/document.md
+```
+
+Một manifest tương ứng một đề, mọi ảnh/trang ghép vào **một** `document.md`.
+Code chỉ cho sửa word spans được phép, giữ nguyên số/công thức/ký hiệu/dấu câu
+và khoảng trắng; API lỗi giữ bản gốc với warning. Exit 2 nghĩa file đã xuất nhưng
+cần xem cảnh báo, vẫn có thể chạy bước tiếp theo. Không ghi đè file đã tồn tại.
+Renderer chạy offline từ `corrected.json`, không cần API key hoặc GPU.
+
+[Hướng dẫn và schema](docs/deepseek_document.md),
+[JSON mẫu](examples/deepseek_document_demo/corrected.json),
+[Markdown hai trang mẫu](examples/deepseek_document_demo/document.md),
+[evidence và giới hạn kiểm chứng](docs/deepseek_document_validation.md).
+Ví dụ dùng edits giả lập; chất lượng DeepSeek thật chưa được xác minh nếu chưa
+chạy smoke có API key. Toán không delimiter được xử lý bảo thủ, chưa phục dựng
+hình/bảng hoặc khử ảnh chồng lấn.
 
 Cấu hình chuẩn trích từ [`Hunyoan.ipynb`](notebooks/Hunyoan.ipynb), luồng cuối `INLINE_PROMPT_V2`: Transformers **5.13.0**, processor **backend="pil"**, attention mặc định, 1048576 pixels/1600 cạnh dài, 4096 tokens, sampling tắt, penalty 1.08, cache bật. BF16 chỉ dùng khi GPU hỗ trợ native; `precision="fp16"` có thể đặt rõ cho T4. Không tự load LoRA hoặc quay lại prompt line-level cũ.
 
@@ -106,6 +135,10 @@ Response chỉ là Document Construct JSON, không crop/base64. Error body `{"er
 ## Parser và triển khai Colab
 
 Parser strict mặc định, kiểm cả raw LaTeX để ngăn escape JSON hợp lệ làm đổi `\frac`, `\beta`, `\text`. `hunyuan.latex_escape_repair="guarded"` là opt-in có golden tests, chỉ phục hồi dollar-math xác định chắc chắn, lưu raw/fixed/repair events; ca mơ hồ báo lỗi. Không phải parser LaTeX tổng quát. Output cắt token không thành tài liệu rỗng giả.
+
+Notebook GPU worker đã chọn `guarded` cho demo, gồm recovery `\geqslant` được
+kiểm bằng fixture tổng hợp. Cập nhật source và config trên Colab nếu smoke ở
+revision cũ báo `UNSAFE_LATEX_ESCAPE`; không bỏ kiểm tra smoke.
 
 Notebook triển khai: [`deploy_ocr_colab.ipynb`](notebooks/deploy_ocr_colab.ipynb). Hướng dẫn weights/Drive/Git bundle/tunnel, early smoke và cleanup ở [Colab deployment](docs/ocr_colab_deployment.md). Notebook mới chỉ gọi source, không copy OCR logic. Notebook `hunyuanocr_api_colab.ipynb` là lịch sử API, không là config mặc định.
 

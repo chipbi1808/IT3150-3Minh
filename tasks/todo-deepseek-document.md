@@ -1,9 +1,9 @@
 # Checklist: DeepSeek correction và document.md nhiều trang
 
 Kế hoạch: [plan-deepseek-document.md](plan-deepseek-document.md).
-Ngày: 13/12/2026. **Đang triển khai theo yêu cầu người dùng.**
-Các lệnh dưới đây là lệnh kiểm chứng dự kiến khi đã có code/tests, không phải
-kết quả test của phiên lập kế hoạch.
+Ngày: 13/12/2026. **D01–D06 hoàn thành; D07 offline đạt, smoke API/Colab thật pending.**
+Kết quả thực tế được ghi trong các đoạn Evidence và
+[deepseek_document_validation.md](../docs/deepseek_document_validation.md).
 
 ## D01 — Đọc một đề từ nhiều JSON notebook
 
@@ -180,21 +180,21 @@ manifest theo thứ tự người dùng chọn; mọi logic correction/render v�
 Cung cấp ví dụ manifest và hướng dẫn local, không nhúng API key DeepSeek.
 
 **Acceptance criteria:**
-- [ ] Hai notebook có đường đi tùy chọn cho nhiều ảnh cùng đề, lưu response JSON
+- [x] Hai notebook có đường đi tùy chọn cho nhiều ảnh cùng đề, lưu response JSON
   sau HTTP/schema checks và manifest có thứ tự rõ ràng, không đoán từ thứ tự
   dictionary upload/tên file; request thất bại không được bỏ qua như đề đã đủ.
-- [ ] Có hướng dẫn chọn thứ tự ảnh, tải JSON/manifest về cùng cấu trúc thư mục,
+- [x] Có hướng dẫn chọn thứ tự ảnh, tải JSON/manifest về cùng cấu trúc thư mục,
   gọi hai CLI, hiểu warnings/fallback/exit codes và giới hạn ảnh chồng lấn,
   bảng/hình, toán không delimiter, từ dính và API key/model/timeout.
-- [ ] Notebook chỉ điều phối I/O/request/module, không chép prompt/guard/render;
+- [x] Notebook chỉ điều phối I/O/request/module, không chép prompt/guard/render;
   không có secrets/output được commit, không thay baseline inference hiện có.
 
 **Verification:**
-- [ ] `.venv/bin/python -m pytest tests/test_ocr_deployment.py
+- [x] `.venv/bin/python -m pytest tests/test_ocr_deployment.py
   tests/test_correction_notebooks.py -q` (viết trên một dòng khi chạy).
-- [ ] Parse/compile cells theo convention notebook tests hiện có; kiểm outputs
+- [x] Parse/compile cells theo convention notebook tests hiện có; kiểm outputs
   rỗng, secrets không hardcode; ví dụ manifest validate được trên fixture tạm.
-- [ ] Chạy lại luồng download/relative paths offline bằng fixture; Colab thật
+- [x] Chạy lại luồng download/relative paths offline bằng fixture; Colab thật
   chưa có runtime thì ghi pending riêng, không nhận static checks là smoke thật.
 
 **Dependencies:** D05.
@@ -207,11 +207,13 @@ Notebook `deploy_ocr_colab.ipynb` đã có thay đổi người dùng trước p
 
 ### Checkpoint C — Luồng sử dụng đầy đủ
 
-- [ ] JSON notebook của ít nhất hai ảnh → manifest → corrected.json → một
+- [x] JSON notebook của ít nhất hai ảnh → manifest → corrected.json → một
   document.md; không cần artifact ảnh gốc còn tồn tại.
-- [ ] Toàn bộ focused tests D01–D06 đạt; tài liệu khớp CLI/schema thực tế.
-- [ ] Review ví dụ JSON/Markdown và cách khai báo thứ tự ảnh; không cần thay
+- [x] Toàn bộ focused tests D01–D06 đạt; tài liệu khớp CLI/schema thực tế.
+- [x] Review ví dụ JSON/Markdown và cách khai báo thứ tự ảnh; không cần thay
   API OCR một ảnh/request hoặc thêm scheduler/server mới.
+
+**Evidence D06 / C:** capture/deployment/export focused tests 35/35 pass. Chia thành commit ví dụ runnable (5 file) và capture/notebooks/docs (5 file); helper source mới tránh chép logic vào notebook. ZIP/manifest được chạy với fake Colab + HTTP, syntax/no-output đạt. Colab thật pending.
 
 ## D07 — Regression, review và evidence
 
@@ -219,18 +221,18 @@ Notebook `deploy_ocr_colab.ipynb` đã có thay đổi người dùng trước p
 phù hợp thì chạy smoke DeepSeek thật để đánh giá edits ngoài khả năng guard.
 
 **Acceptance criteria:**
-- [ ] Full tests, canonical contract, diff checks đạt; input/source originals
+- [x] Full tests, canonical contract, diff checks đạt; input/source originals
   không đổi, schema/test không bị làm yếu, không thêm weights/secrets, không
   đụng inference/GPU worker hoặc commit thay đổi ngoài scope.
 - [ ] Smoke thật nếu đủ điều kiện ghi model/config, lỗi và so từng sửa chữ,
   công thức/số cùng Markdown nhiều trang; không có key/runtime thì giữ mục
   tương ứng pending và không tuyên bố chất lượng correction đã xác minh.
-- [ ] Báo rõ files, lệnh/evidence, giới hạn và task còn pending; người dùng có
+- [x] Báo rõ files, lệnh/evidence, giới hạn và task còn pending; người dùng có
   thể review cặp JSON/Markdown; không push/merge hoặc tự xuất bản đề.
 
 **Verification:**
-- [ ] `OMP_NUM_THREADS=1 .venv/bin/python -m pytest tests/ -q`.
-- [ ] `.venv/bin/python -m src.contracts examples/pipeline_scenarios.json`;
+- [x] `OMP_NUM_THREADS=1 .venv/bin/python -m pytest tests/ -q`.
+- [x] `.venv/bin/python -m src.contracts examples/pipeline_scenarios.json`;
   `git diff --check`; review diff và JSON notebook output trước khi commit.
 - [ ] Luồng hai CLI trên fixture nhiều trang, sau đó smoke API thật riêng nếu
   đủ điều kiện; kiểm guards tự động và đọc mọi từ model thay đổi.
@@ -242,9 +244,11 @@ phù hợp thì chạy smoke DeepSeek thật để đánh giá edits ngoài kh�
 
 ### Checkpoint cuối
 
-- [ ] Mọi tiêu chí V1 có evidence; một đề nhiều ảnh chỉ xuất một document.md.
-- [ ] Các vùng công thức/số/ký hiệu được giữ nguyên bằng cơ chế code đã test.
-- [ ] Người dùng đã review kế hoạch chi tiết trước khi triển khai; việc chọn
+- [x] Mọi tiêu chí V1 có evidence; một đề nhiều ảnh chỉ xuất một document.md.
+- [x] Các vùng công thức/số/ký hiệu được giữ nguyên bằng cơ chế code đã test.
+- [x] Người dùng đã review kế hoạch chi tiết trước khi triển khai; việc chọn
   nơi lưu plan không tự đánh dấu mục này đã xong.
-- [ ] Chất lượng DeepSeek thật và Colab smoke có trạng thái riêng, không gộp
+- [x] Chất lượng DeepSeek thật và Colab smoke có trạng thái riêng, không gộp
   với test mock/offline; thiếu evidence thì vẫn ghi pending.
+
+**Evidence D07:** full suite **932 tests + 64 subtests pass (56.60s)**, 1 warning TestClient/httpx có sẵn. Canonical validator, compile/notebook checks, CLI demo và diff checks đạt. 3 mutation cuối đều bị bắt (formula label, finish_reason, renderer validation); hai mutation D02 cũng bị bắt. Hai CLI offline/exit 0/2/1 được kiểm bằng fake HTTP; DeepSeek thật chưa chạy vì không có key trong environment, Colab thật chưa có runtime. Chi tiết và các bước còn pending ở validation report.

@@ -49,17 +49,21 @@ def word_ranges(text):
 
 def letters_only(text):
     return (isinstance(text, str) and bool(text) and text[0].isalpha()
-            and all(c.isalpha() or unicodedata.category(c).startswith("M") for c in text))
+            and all((c.isalpha() and unicodedata.name(c, "").startswith("LATIN")
+                     and "SUBSCRIPT" not in unicodedata.name(c, "")
+                     and "SUPERSCRIPT" not in unicodedata.name(c, ""))
+                    or unicodedata.category(c).startswith("M") for c in text))
 
 
 def _editable_word(text, start, end):
     word = unicodedata.normalize("NFC", text[start:end])
+    base_letters = [c for c in word if c.isalpha()]
     # Unknown scripts, short variable names, units, Roman numerals and number
     # words are kept conservatively. This is not a general math recognizer.
-    if (word.casefold() in PROTECTED_WORDS or (word.isascii() and len(word) == 1)
+    if (not letters_only(word) or word.casefold() in PROTECTED_WORDS
+            or (len(base_letters) == 1 and base_letters[0].isascii())
             or (word.isupper() and len(word) <= 4)
-            or re.fullmatch(r"[ivxlcdmIVXLCDM]+", word)
-            or any(c.isalpha() and not unicodedata.name(c, "").startswith("LATIN") for c in word)):
+            or re.fullmatch(r"[ivxlcdmIVXLCDM]+", word)):
         return False
     return not ((start > 0 and (text[start - 1].isnumeric() or text[start - 1] == "_"))
                 or (end < len(text) and (text[end].isnumeric() or text[end] == "_")))
@@ -109,7 +113,8 @@ def validate_edits(edits, allowed_ids):
         if (not isinstance(edit, dict) or set(edit) != {"span_id", "replacement"}
                 or not isinstance(edit["span_id"], str)
                 or edit["span_id"] not in allowed_ids
-                or edit["span_id"] in seen or not letters_only(edit["replacement"])):
+                or edit["span_id"] in seen or not letters_only(edit["replacement"])
+                or not _editable_word(edit["replacement"], 0, len(edit["replacement"]))):
             raise ValueError("Invalid spelling edit")
         seen.add(edit["span_id"])
 

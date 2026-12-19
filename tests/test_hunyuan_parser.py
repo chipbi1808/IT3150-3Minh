@@ -14,7 +14,7 @@ def test_strict_preserves_correctly_encoded_content(text):
     assert result['repair_events']==[]
 
 
-@pytest.mark.parametrize('command', ['frac{a}{b}','beta','text{đúng}','nu','rho','alpha'])
+@pytest.mark.parametrize('command', ['frac{a}{b}','beta','text{đúng}','nu','rho','alpha','geqslant'])
 def test_single_backslash_math_never_silently_decodes_corrupt(command):
     raw='[{"box":[0,0,10,10],"text":"$'+chr(92)+command+'$"}]'
     with pytest.raises(OCRError):parse_model_output(raw)
@@ -22,6 +22,15 @@ def test_single_backslash_math_never_silently_decodes_corrupt(command):
     assert repaired['lines'][0]['text']=='$'+chr(92)+command+'$'
     assert repaired['raw_output']==raw and repaired['fixed_output']!=raw
     assert repaired['repair_events']
+
+
+@pytest.mark.parametrize('raw', [
+    r'[{"box":[0,0,10,10],"text":"ngoài \geqslant"}]',
+    r'[{"box":[0,0,10,10],"text":"$\geqslant"}]',
+])
+def test_recovery_requires_complete_math_boundaries(raw):
+    with pytest.raises(OCRError):
+        parse_model_output(raw, mode='guarded')
 
 
 def test_repair_leaves_other_text_and_valid_math_escapes_untouched():
@@ -32,7 +41,6 @@ def test_repair_leaves_other_text_and_valid_math_escapes_untouched():
 
 
 @pytest.mark.parametrize('raw', [
-    r'[{"box":[0,0,10,10],"text":"$\unknown$"}]',
     r'[{"box":[0,0,10,10],"text":"$\frac{a}{b}"}]',
     r'[{"box":[0,0,10,10],"text":"ngoài \alpha"}]',
     '[{"box":[0,0,10,10],"text":"$a$',
@@ -53,3 +61,8 @@ def test_clipping_keeps_original_and_order_and_truncation_is_error():
     assert [r['text'] for r in result['lines']]==['b','a']
     assert result['lines'][0]['original_box']==[-1,0,10,10]
     with pytest.raises(OCRError,match='truncated'):parse_model_output(raw,generation={'truncated':True})
+
+@pytest.mark.parametrize('command', ['geqslantExtra', 'unknown'])
+def test_new_macro_names_do_not_need_parser_changes(command):
+    raw = '[{"box":[0,0,10,10],"text":"$'+chr(92)+command+'$"}]'
+    assert parse_model_output(raw,mode='guarded')['lines'][0]['text'] == '$'+chr(92)+command+'$'

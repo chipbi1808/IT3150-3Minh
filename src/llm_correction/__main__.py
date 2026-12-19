@@ -1,9 +1,11 @@
-"""Local JSON-to-JSON spelling correction; API credentials come from the shell."""
+"""Local JSON-to-JSON spelling correction; credentials come from .env or the shell."""
 
 import argparse
 import json
 from pathlib import Path
 import sys
+
+from dotenv import load_dotenv
 
 from .client import DeepSeekClient
 from .pipeline import run_correction
@@ -22,6 +24,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     client = None
     try:
+        load_dotenv(Path.cwd() / ".env", override=False, interpolate=False)
         client = DeepSeekClient(model=args.model, timeout=(args.connect_timeout, args.read_timeout),
                                 max_tokens=args.max_tokens)
         document = run_correction(args.input, args.output, client=client,

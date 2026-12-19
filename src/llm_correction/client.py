@@ -75,7 +75,8 @@ class DeepSeekClient:
                 raise ValueError("Invalid choices")
             choice = envelope["choices"][0]
             if (not isinstance(choice, dict) or choice.get("finish_reason") != "stop"
-                    or not isinstance(choice.get("message"), dict)):
+                    or not isinstance(choice.get("message"), dict)
+                    or choice["message"].get("role") != "assistant"):
                 raise ValueError("Incomplete response")
             content = choice["message"].get("content")
             if not isinstance(content, str) or not content.strip():

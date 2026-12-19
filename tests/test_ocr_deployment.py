@@ -113,3 +113,31 @@ def test_isolated_gpu_notebook_keeps_base_off_and_gates_worker_smoke():
     assert smoke < server and 'SMOKES_PASSED' in sources[server]
     assert 'src.svtr.worker_benchmark' in ''.join(sources)
     assert 'src.svtr.worker_api_benchmark' in ''.join(sources)
+
+
+@pytest.mark.parametrize('command',['geqslant','futureMacroGeneratedForSmoke'])
+def test_gpu_notebook_config_smoke_preserves_arbitrary_math_commands(tmp_path, monkeypatch, command):
+    import os
+    import sys
+    from types import SimpleNamespace
+    notebook = json.loads(Path('notebooks/deploy_ocr_colab_svtr_gpu.ipynb').read_text())
+    source = next(''.join(c['source']) for c in notebook['cells']
+                  if "config['hunyuan']['latex_escape_repair']" in ''.join(c['source']))
+    monkeypatch.setitem(sys.modules, 'google.colab', SimpleNamespace(
+        userdata=SimpleNamespace(get=lambda name: 'offline-smoke-test')))
+    monkeypatch.setenv('OCR_API_KEY', 'offline-smoke-test')
+    monkeypatch.setenv('OCR_CONFIG', 'offline-config-test')
+    namespace = {'Path': lambda p: tmp_path / Path(p).name, 'REPO': Path.cwd(),
+                 'json': json, 'os': os, 'HUNYUAN_DIR': tmp_path / 'hunyuan',
+                 'SVTR_DIR': tmp_path / 'svtr', 'NATIVE_BF16': False, 'USE_SVTR': True,
+                 'SVTR_DEVICE': 'gpu:0', 'WORKER_PYTHON': str(tmp_path / 'bin/python')}
+    exec(compile(source, 'notebook_config', 'exec'), namespace)
+    raw = r'[{"box":[0,0,500,500],"text":"Tiếng Việt $\frac{x}{2} \geqslant 0$"}]'.replace('geqslant',command)
+    class Fake:
+        def describe(self): return {'device': 'cuda:0', 'precision': 'fp16'}
+        def generate(self, image): return raw, {'truncated': False}
+    report = smoke_report(namespace['config'], Image.new('RGB', (10, 10)), client=Fake())
+    assert 'parse_error' not in report
+    assert report['raw_output'] == raw
+    assert report['regions'][0]['text'] == r'Tiếng Việt $\frac{x}{2} \geqslant 0$'.replace('geqslant',command)
+    assert [event['command'] for event in report['repair_events']] == ['frac', command]

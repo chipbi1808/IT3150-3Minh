@@ -55,6 +55,22 @@ async function restored(page: Page, request: APIRequestContext, withRubric = fal
   return { exam: value, sub };
 }
 
+test("OCR text draft survives a refresh and switching submissions", async ({ page, request }) => {
+  const { exam: value } = await restored(page, request);
+  const other = await submission(request, value.id, "00456");
+  const editor = page.getByRole("textbox", { name: "Văn bản đã hiệu chỉnh" });
+  await editor.fill("Nội dung đã sửa và tự lưu");
+  await expect(page.getByText("Đã tự lưu văn bản", { exact: true })).toBeVisible();
+  page.once("dialog", dialog => dialog.accept());
+  await page.reload();
+  await expect(editor).toHaveValue("Nội dung đã sửa và tự lưu");
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("link", { name: /00456/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/submissions/${other.id}$`));
+  await page.getByRole("link", { name: /00123/ }).click();
+  await expect(editor).toHaveValue("Nội dung đã sửa và tự lưu");
+});
+
 test("create exam, upload materials/PDF, run OCR and LLM, approve unchanged text", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -63,10 +79,12 @@ test("create exam, upload materials/PDF, run OCR and LLM, approve unchanged text
   await page.getByLabel("Môn học", { exact: true }).fill("Giải tích");
   await page.getByRole("button", { name: "Tạo kỳ thi", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kỳ thi tạo từ UI");
+  await expect(page.getByLabel("Rubric chấm điểm")).toHaveCount(0);
   await page.getByLabel("Tài liệu tham chiếu cho RAG").setInputFiles({ name: "reference.md", mimeType: "text/markdown", buffer: Buffer.from("Tài liệu Toán") });
-  await expect(page.getByRole("listitem").filter({ hasText: "Tài liệu tham chiếu" }).getByText("reference.md", { exact: true })).toBeVisible();
-  await page.getByLabel("Rubric chấm điểm").setInputFiles({ name: "rubric.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ questions: [{ number: 1, prompt: "Câu 1", maxScore: 10, criteria: [{ id: "c1", description: "Đúng", maxScore: 10 }] }] })) });
-  await expect(page.getByRole("listitem").filter({ hasText: "Rubric đã kiểm tra" }).getByText("rubric.json", { exact: true })).toBeVisible();
+  const materialsSection = page.locator("section", { has: page.getByRole("heading", { name: "Tài liệu tham chiếu (Knowledge Base)", exact: true }) });
+  await expect(materialsSection.getByRole("heading", { name: "Trạng thái Knowledge Base", exact: true })).toBeVisible();
+  await expect(materialsSection.getByRole("button", { name: "Lập chỉ mục tài liệu", exact: true })).toBeVisible();
+  await expect(materialsSection.getByRole("listitem").filter({ hasText: "Chờ lập chỉ mục" }).getByText("reference.md", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Tải PDF bài thi" }).click();
   await page.getByLabel("Chọn các bài PDF").setInputFiles({ name: "00123.pdf", mimeType: "application/pdf", buffer: pdf() });
   await page.getByRole("button", { name: "Tạo 1 bài làm" }).click();
@@ -272,4 +290,60 @@ test("creating two exams from home still permits selecting older exams", async (
   await page.reload();
   await expect(selected).toHaveValue(older.id);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(older.title);
+});
+
+test("switching tabs keeps unsaved question mapping", async ({ page, request }) => {
+  await restored(page, request, true);
+  await page.getByRole("button", { name: "Duyệt văn bản", exact: true }).click();
+  await page.getByRole("button", { name: "Dùng toàn bộ văn bản", exact: true }).click();
+  await expect(page.getByText("Toàn bộ văn bản", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Chấm bài", exact: true }).click();
+  await page.getByRole("link", { name: "OCR và mapping", exact: true }).click();
+  await expect(page.getByText("Toàn bộ văn bản", { exact: true })).toBeVisible();
+});
+
+test("unsaved mapping warns before leaving the submission", async ({ page, request }) => {
+  const { sub } = await restored(page, request, true);
+  await page.getByRole("button", { name: "Duyệt văn bản", exact: true }).click();
+  await page.getByRole("button", { name: "Dùng toàn bộ văn bản", exact: true }).click();
+  page.once("dialog", dialog => dialog.dismiss());
+  await page.getByRole("link", { name: "Về kỳ thi", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/submissions/${sub.id}$`));
+  await expect(page.getByText("Toàn bộ văn bản", { exact: true })).toBeVisible();
+});
+
+test("mapping draft survives reload for the same approved snapshot", async ({ page, request }) => {
+  await restored(page, request, true);
+  await page.getByRole("button", { name: "Duyệt văn bản", exact: true }).click();
+  await page.getByRole("button", { name: "Dùng toàn bộ văn bản", exact: true }).click();
+  await expect(page.getByText("Đã tự lưu phân đoạn", { exact: true })).toBeVisible();
+  page.once("dialog", dialog => dialog.accept());
+  await page.reload();
+  await expect(page.getByText("Toàn bộ văn bản", { exact: true })).toBeVisible();
+});
+
+test("student sidebar can find a student beyond its first page", async ({ page, request }) => {
+  const { exam: value, sub } = await restored(page, request, true);
+  const rows = Array.from({ length: 105 }, (_, i) => ({ ...sub, id: `extra-${i}`, studentId: `SV${String(i).padStart(3, '0')}`, studentName: '' }));
+  await page.route(`**/api/v1/exams/${value.id}/submissions?*`, async route => {
+    const url = new URL(route.request().url());
+    const search = url.searchParams.get('search')?.toLowerCase() || '';
+    const filtered = rows.filter(row => row.studentId.toLowerCase().includes(search));
+    const number = Number(url.searchParams.get('page') || 1);
+    const size = Number(url.searchParams.get('pageSize') || 100);
+    await route.fulfill({ json: { data: filtered.slice((number - 1) * size, number * size), pagination: { totalItems: filtered.length, page: number, pageSize: size } } });
+  });
+  await page.reload();
+  await expect(page.getByText('105 bài trong kỳ thi')).toBeVisible();
+  await page.getByLabel('Tìm sinh viên trong kỳ thi').fill('SV104');
+  await expect(page.getByRole('link', { name: /SV104/ })).toBeVisible();
+});
+
+test("one action runs OCR and restoration without another click", async ({ page, request }) => {
+  const value = await exam(request, `Tự xử lý ${crypto.randomUUID()}`);
+  const sub = await submission(request, value.id, 'AUTO001');
+  await page.goto(`/exams/${value.id}/submissions/${sub.id}`);
+  await page.getByRole('button', { name: 'Nhận dạng và hiệu chỉnh', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Văn bản đã hiệu chỉnh' })).toHaveValue('Bài đã khôi phục $x=2$.');
+  await expect(page.getByRole('button', { name: 'Duyệt văn bản' })).toBeEnabled();
 });

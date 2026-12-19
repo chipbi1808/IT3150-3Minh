@@ -8,6 +8,7 @@ interface Props {
   submission: Submission;
   run: GradingRun;
   onDirtyChange?: (dirty: boolean) => void;
+  onFinalizedNavigateNext?: () => Promise<void> | void;
 }
 
 interface CriterionDraft { score: string; rationale: string }
@@ -50,7 +51,7 @@ function issuesFrom(run: GradingRun, review: GradeReview | null) {
   return draft;
 }
 
-export default function GradeReviewEditor({ exam, submission, run, onDirtyChange }: Props) {
+export default function GradeReviewEditor({ exam, submission, run, onDirtyChange, onFinalizedNavigateNext }: Props) {
   const [reviews, setReviews] = useState<GradeReview[]>([]);
   const [finalizations, setFinalizations] = useState<GradeFinalization[]>([]);
   const [draft, setDraft] = useState<Draft>({});
@@ -172,18 +173,29 @@ export default function GradeReviewEditor({ exam, submission, run, onDirtyChange
     finally { setBusy(false); }
   }
 
-  async function finalize() {
+  const finalizeIntentRef = useRef<{ payload: string; key: string } | null>(null);
+
+  async function finalize(openNext = false) {
     if (!latestReview || latestReview.status !== "ready" || latestReview.isStale || !readyToSave || dirty) return;
+    const payload = {
+      submissionRevision: submission.revision,
+      reviewId: latestReview.id,
+      reviewRevision: latestReview.revisionNumber,
+      runOutputFingerprint: run.resultFingerprint,
+    };
+    const serialized = JSON.stringify(payload);
+    if (!finalizeIntentRef.current || finalizeIntentRef.current.payload !== serialized) {
+      finalizeIntentRef.current = { payload: serialized, key: crypto.randomUUID() };
+    }
     setBusy(true); setError(""); setNotice("");
     try {
-      await api.finalizeGrade(submission.id, run.id, {
-        submissionRevision: submission.revision,
-        reviewId: latestReview.id,
-        reviewRevision: latestReview.revisionNumber,
-        runOutputFingerprint: run.resultFingerprint,
-      }, crypto.randomUUID());
+      await api.finalizeGrade(submission.id, run.id, payload, finalizeIntentRef.current.key);
+      finalizeIntentRef.current = null;
       await refreshReviews();
       setNotice("Đã chốt điểm; bản chốt được lưu vào lịch sử.");
+      if (openNext && onFinalizedNavigateNext) {
+        await onFinalizedNavigateNext();
+      }
     } catch (cause) { setError(failure(cause)); }
     finally { setBusy(false); }
   }
@@ -201,8 +213,14 @@ export default function GradeReviewEditor({ exam, submission, run, onDirtyChange
   return <section className="space-y-4 rounded-xl border border-blue-200 bg-blue-50/40 p-4" aria-labelledby="grade-review-title">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h3 id="grade-review-title" className="font-semibold">Duyệt và chốt điểm</h3><p className="muted text-sm">Điểm AI là đề xuất. Điểm chốt chỉ đổi sau khi lưu review hợp lệ và bấm chốt.</p></div>
-      <div className="flex gap-2"><button className="btn" disabled={!readyToSave || (!dirty && hasCurrentReview) || validation.errors.length > 0} onClick={() => void save()}>{busy ? "Đang lưu…" : "Lưu review"}</button>
-        <button className="btn-primary" disabled={!readyToSave || dirty || !latestReview || latestReview.status !== "ready" || latestReview.isStale || busy} onClick={() => void finalize()}>{busy ? "Đang xử lý…" : "Chốt điểm"}</button></div>
+      <div className="flex flex-wrap gap-2"><button className="btn" disabled={!readyToSave || (!dirty && hasCurrentReview) || validation.errors.length > 0} onClick={() => void save()}>{busy ? "Đang lưu…" : "Lưu review"}</button>
+        <button className="btn-primary" disabled={!readyToSave || dirty || !latestReview || latestReview.status !== "ready" || latestReview.isStale || busy} onClick={() => void finalize(false)}>{busy ? "Đang xử lý…" : "Chốt điểm"}</button>
+        {onFinalizedNavigateNext && (
+          <button className="btn-primary" disabled={!readyToSave || dirty || !latestReview || latestReview.status !== "ready" || latestReview.isStale || busy} onClick={() => void finalize(true)}>
+            {busy ? "Đang xử lý…" : "Chốt và mở bài tiếp theo"}
+          </button>
+        )}
+      </div>
     </div>
     {error && <div role="alert" className="rounded bg-red-50 p-2 text-sm text-red-800"><p>{error}</p><p>Đầu vào hoặc review có thể đã đổi ở cửa sổ khác. Tải lại để đối chiếu trước khi lưu tiếp.</p><button className="btn mt-2" disabled={busy} onClick={() => void reload()}>Tải review mới nhất</button></div>}
     {notice && <p role="status" className="rounded bg-emerald-50 p-2 text-sm text-emerald-900">{notice}</p>}

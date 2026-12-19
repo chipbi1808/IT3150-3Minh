@@ -4,6 +4,9 @@ import type {
   AnswerSetRevision,
   Exam,
   ExamMaterial,
+  GradingMode,
+  GenerationQuestion,
+  RubricGenerationRun,
   EvidenceDetail,
   GradeFinalizationList,
   GradeReviewInput,
@@ -63,17 +66,32 @@ function json(method: string, body: unknown, key?: string): RequestInit {
 export const api = {
   exams: () => request<{ data: Exam[] }>("/exams"),
   exam: (id = "exam-demo") => request<Exam>(`/exams/${id}`),
+  setGradingMode: (exam: Exam, gradingMode: GradingMode) => request<Exam>(
+    `/exams/${exam.id}/grading-mode`, json("PUT", { revisionNumber: exam.revisionNumber ?? 1, gradingMode }),
+  ),
+  generateRubric: (examId: string, questions: GenerationQuestion[], key: string, useReferences = false) => request<{ generationRunId: string; pollUrl: string }>(
+    `/exams/${examId}/rubric-generation-runs`, json("POST", { questions, useReferences }, key),
+  ),
+  rubricGenerations: (examId: string) => request<{ data: RubricGenerationRun[] }>(`/exams/${examId}/rubric-generation-runs`),
+  rubricGeneration: (examId: string, runId: string) => request<RubricGenerationRun>(`/exams/${examId}/rubric-generation-runs/${runId}`),
+  retryRubricGeneration: (examId: string, runId: string, key: string) => request<{ generationRunId: string; pollUrl: string }>(
+    `/exams/${examId}/rubric-generation-runs/${runId}/retries`, json("POST", {}, key),
+  ),
   rubricRevision: (examId: string, revisionId: string) => request<{
     id: string;
     questions: { id: string; number: number; prompt: string; maxScore: string; criteria: { id: string; description: string; maxScore: string }[] }[];
   }>(`/exams/${examId}/rubric-revisions/${revisionId}`),
   createExam: (value: { title: string; subject: string; maxScore: number; passingScore: number }, key: string) =>
     request<Exam>("/exams", json("POST", value, key)),
-  list: (examId = "exam-demo", page = 1, pageSize = 100) =>
+  deleteExam: (examId: string) =>
+    request<{ deleted: boolean; examId: string }>(`/exams/${examId}`, {
+      method: "DELETE",
+    }),
+  list: (examId = "exam-demo", page = 1, pageSize = 100, search = "", status = "") =>
     request<{
       data: Submission[];
       pagination: { totalItems: number; page: number; pageSize: number };
-    }>(`/exams/${examId}/submissions?page=${page}&pageSize=${pageSize}`),
+    }>(`/exams/${examId}/submissions?page=${page}&pageSize=${pageSize}${search ? `&search=${encodeURIComponent(search)}` : ""}${status ? `&status=${encodeURIComponent(status)}` : ""}`),
   materials: (examId: string) => request<{ data: ExamMaterial[] }>(`/exams/${examId}/materials`),
   knowledgeSnapshots: (examId: string, page = 1, pageSize = 100) =>
     request<KnowledgeSnapshotList>(`/exams/${examId}/knowledge-snapshots?page=${page}&pageSize=${pageSize}`),
@@ -89,9 +107,10 @@ export const api = {
       `/exams/${examId}/knowledge-snapshots/${snapshotId}/retries`,
       json("POST", {}, key),
     ),
-  uploadMaterial: (examId: string, kind: "reference" | "rubric", file: File, key: string) => {
+  uploadMaterial: (examId: string, kind: "reference" | "rubric", file: File, key: string, generationRunId?: string) => {
     const data = new FormData();
     data.set("file", file);
+    if (generationRunId) data.set("generationRunId", generationRunId);
     return request<ExamMaterial>(`/exams/${examId}/materials?kind=${kind}`, {
       method: "POST",
       body: data,
@@ -117,13 +136,13 @@ export const api = {
     });
   },
   run: (id: string) => request<Run>(`/ocr-runs/${id}`),
-  start: (sub: Submission) =>
+  start: (sub: Submission, autoRestore = false) =>
     request<{ runId: string }>(
       `/submissions/${sub.id}/ocr-runs`,
       json(
         "POST",
-        { revision: sub.revision },
-        `start:${sub.id}:${sub.revision}`,
+        { revision: sub.revision, ...(autoRestore ? { autoRestore: true } : {}) },
+        `start:${sub.id}:${sub.revision}${autoRestore ? ":auto" : ""}`,
       ),
     ),
   resume: (run: Run, retryFailed: boolean) =>
@@ -193,7 +212,7 @@ export const api = {
   startGrading: (
     sub: Submission,
     answerSetRevisionId: string | null,
-    knowledgeSnapshotId: string,
+    knowledgeSnapshotId: string | null,
     retrievals: { questionId: string; retrievalId: string }[],
     key: string,
   ) => request<{ gradingRunId: string; pollUrl: string }>(

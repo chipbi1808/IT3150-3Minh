@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/examApi";
+import { workflowApi } from "../api/workflows";
+import { describeGradingWorkflowState } from "../utils/workflowMessages";
 import { ErrorMessage, Status } from "./Feedback";
 import GradeReviewEditor from "./GradeReviewEditor";
 import type {
@@ -8,6 +10,7 @@ import type {
   EvidenceDetail,
   GradingQuestionRun,
   GradingRun,
+  GradingWorkflow,
   RetrievalRun,
   Snapshot,
   Submission,
@@ -20,6 +23,7 @@ interface Props {
   answerSets: AnswerSetList | null;
   approved: boolean;
   onDirtyChange?: (dirty: boolean) => void;
+  onFinalizedNavigateNext?: () => Promise<void> | void;
 }
 
 const TERMINAL_RETRIEVAL = new Set(["completed", "noAnswer", "noEvidence", "failed", "interrupted"]);
@@ -132,9 +136,10 @@ function QuestionResult({
   );
 }
 
-export default function GradingPanel({ exam, submission, snapshot, answerSets, approved, onDirtyChange }: Props) {
+export default function GradingPanel({ exam, submission, snapshot, answerSets, approved, onDirtyChange, onFinalizedNavigateNext }: Props) {
   const [run, setRun] = useState<GradingRun | null>(null);
   const [history, setHistory] = useState<GradingRun[]>([]);
+  const [gradingWorkflow, setGradingWorkflow] = useState<GradingWorkflow | null>(null);
   const [pinnedExam, setPinnedExam] = useState<Exam | null>(null);
   const [reviewDirty, setReviewDirty] = useState(false);
   const [retrievals, setRetrievals] = useState<Record<string, RetrievalRun>>({});
@@ -155,8 +160,9 @@ export default function GradingPanel({ exam, submission, snapshot, answerSets, a
     !answerSet && answerSets?.legacyWholeDocument && exam.questions.length === 1 &&
     answerSets.legacyWholeDocument.questionId === exam.questions[0]?.id,
   );
+  const noRag = exam.gradingMode === "rubric_only";
   const ready = approved && Boolean(snapshot?.id) && Boolean(exam.rubricRevision) && mappingReady &&
-    Boolean(exam.retrievalReady && exam.currentKnowledgeSnapshotId);
+    (noRag || Boolean(exam.retrievalReady && exam.currentKnowledgeSnapshotId));
   const mappingLoading = approved && Boolean(exam.rubricRevision && submission.currentDocumentSnapshotId) && !snapshot && !answerSets;
   const questionById = useMemo(() => new Map((pinnedExam ?? exam).questions.map((question) => [question.id, question])), [exam, pinnedExam]);
 
@@ -171,17 +177,54 @@ export default function GradingPanel({ exam, submission, snapshot, answerSets, a
     setRun(null);
     setRetrievals({});
     setError("");
-    api.gradingHistory(submission.id)
-      .then((history) => {
+    Promise.all([
+      api.gradingHistory(submission.id),
+      workflowApi.submissionGradingWorkflows(submission.id).catch(() => ({ data: [], latest: null })),
+    ])
+      .then(async ([historyRes, wfRes]) => {
         if (!active) return;
-        const latest = [...history.data].sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0] ?? null;
-        setHistory(history.data);
+        let runs = historyRes.data;
+        if (wfRes.latest?.gradingRunId && !runs.some((item) => item.id === wfRes.latest?.gradingRunId)) {
+          const refreshed = await api.gradingHistory(submission.id);
+          if (!active) return;
+          runs = refreshed.data;
+        }
+        const latest = [...runs].sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0] ?? null;
+        setHistory(runs);
         setRun(latest);
+        setGradingWorkflow(wfRes.latest);
       })
       .catch((cause: unknown) => { if (active) setError(errorCode(cause)); })
       .finally(() => { if (active) setHistoryLoading(false); });
     return () => { active = false; };
-  }, [submission.id]);
+  }, [submission.id, submission.revision]);
+
+  useEffect(() => {
+    if (!gradingWorkflow || (gradingWorkflow.status !== "queued" && gradingWorkflow.status !== "running")) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      workflowApi
+        .getGradingWorkflow(gradingWorkflow.id)
+        .then(async (updated) => {
+          if (!active) return;
+          if (updated.status !== "queued" && updated.status !== "running") {
+            const historyRes = await api.gradingHistory(submission.id);
+            if (!active) return;
+            const latest = [...historyRes.data].sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0] ?? null;
+            setHistory(historyRes.data);
+            setRun(latest);
+          }
+          setGradingWorkflow(updated);
+        })
+        .catch(() => {
+          /* retry next poll cycle */
+        });
+    }, 900);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [gradingWorkflow, submission.id]);
 
   useEffect(() => {
     let active = true;
@@ -199,6 +242,8 @@ export default function GradingPanel({ exam, submission, snapshot, answerSets, a
     exam.rubricRevisionHash,
     exam.currentKnowledgeSnapshotId,
     exam.currentKnowledgeManifestHash,
+    exam.gradingMode,
+    exam.gradingModeRevision,
   ]);
 
   useEffect(() => {
@@ -268,7 +313,7 @@ export default function GradingPanel({ exam, submission, snapshot, answerSets, a
     setRetrievals({});
     try {
       const completed: { questionId: string; retrievalId: string }[] = [];
-      for (let index = 0; index < exam.questions.length; index += 1) {
+      for (let index = 0; !noRag && index < exam.questions.length; index += 1) {
         const question = exam.questions[index];
         setProgress(`Đang tìm dẫn chứng · câu ${question.number} (${index + 1}/${exam.questions.length})`);
         const started = await api.startRetrieval(
@@ -284,11 +329,11 @@ export default function GradingPanel({ exam, submission, snapshot, answerSets, a
         }
         completed.push({ questionId: question.id, retrievalId: started.retrievalId });
       }
-      setProgress("Đã khóa retrieval. Đang tạo grading run…");
+      setProgress(noRag ? "Đang chấm theo rubric đã duyệt…" : "Đã khóa retrieval. Đang tạo grading run…");
       const started = await api.startGrading(
         submission,
         answerSet?.id ?? null,
-        exam.currentKnowledgeSnapshotId!,
+        noRag ? null : exam.currentKnowledgeSnapshotId!,
         completed,
         `grading-demo:${submission.id}:${submission.revision}:${crypto.randomUUID()}:grading`,
       );
@@ -331,12 +376,59 @@ export default function GradingPanel({ exam, submission, snapshot, answerSets, a
   return (
     <section className="panel space-y-4" aria-labelledby="grading-panel-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><p className="eyebrow">Grading demo</p><h2 id="grading-panel-title">Đề xuất chấm theo rubric</h2><p className="muted mt-1 text-sm">Mỗi điểm là đề xuất cần giảng viên duyệt. Citation khóa theo đúng phiên bản tài liệu đã lập chỉ mục.</p></div>
+        <div><p className="eyebrow">Grading demo</p><h2 id="grading-panel-title">Đề xuất chấm theo rubric</h2><p className="muted mt-1 text-sm">Mỗi điểm là đề xuất cần giảng viên duyệt. {noRag ? "Chấm trực tiếp theo rubric và đáp án đã duyệt, không cần tài liệu RAG." : "Citation khóa theo đúng phiên bản tài liệu đã lập chỉ mục."}</p></div>
         <button className="btn-primary" disabled={!ready || busy || run?.job.status === "running"} onClick={() => void startGrading()}>
           {busy ? "Đang xử lý…" : "Chạy grading"}
         </button>
       </div>
       <ErrorMessage message={error} />
+      {gradingWorkflow && (gradingWorkflow.status === "queued" || gradingWorkflow.status === "running") && (
+        <p role="status" className="rounded-lg bg-blue-50 p-3 text-sm text-blue-950">
+          Đang chấm bài trên server (retrieval và grading); đóng tab không làm mất tiến độ.
+        </p>
+      )}
+      {gradingWorkflow && gradingWorkflow.status === "stale" && (() => {
+        const msg = describeGradingWorkflowState("stale", gradingWorkflow.errorCode);
+        return (
+          <div role="alert" className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+            <p className="font-medium">{msg.summary}</p>
+            {msg.action && <p className="text-xs">{msg.action}</p>}
+            {msg.technicalDetails && (
+              <details className="text-xs">
+                <summary className="cursor-pointer underline">Chi tiết kỹ thuật</summary>
+                <code className="font-mono">{msg.technicalDetails}</code>
+              </details>
+            )}
+          </div>
+        );
+      })()}
+      {gradingWorkflow && (gradingWorkflow.status === "approved_grading_failed" || gradingWorkflow.status === "approved_grading_unknown") && (() => {
+        const msg = describeGradingWorkflowState(gradingWorkflow.status, gradingWorkflow.errorCode);
+        return (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+            <div className="space-y-1">
+              <p className="font-medium">{msg.summary}</p>
+              {msg.action && <p className="text-xs">{msg.action}</p>}
+              {msg.technicalDetails && (
+                <details className="text-xs">
+                  <summary className="cursor-pointer underline">Chi tiết kỹ thuật</summary>
+                  <code className="font-mono">{msg.technicalDetails}</code>
+                </details>
+              )}
+            </div>
+            <button
+              type="button"
+              className="btn text-xs"
+              disabled={busy}
+              onClick={() => {
+                void workflowApi.retryGradingWorkflow(gradingWorkflow.id, crypto.randomUUID()).then(setGradingWorkflow);
+              }}
+            >
+              Thử lại bước chấm
+            </button>
+          </div>
+        );
+      })()}
       {history.length > 1 && <label className="block text-sm">Lịch sử grading run<select className="mt-1 w-full rounded border p-2" aria-label="Lịch sử grading run" value={run?.id ?? ""} disabled={busy} onChange={(event) => {
         if (canDiscardReview()) setRun(history.find((item) => item.id === event.target.value) ?? null);
       }}>{[...history].sort((left, right) => right.createdAt.localeCompare(left.createdAt)).map((item) => <option key={item.id} value={item.id}>{new Date(item.createdAt).toLocaleString()} · {item.status} · {item.id.slice(0, 8)}</option>)}</select></label>}
@@ -345,8 +437,8 @@ export default function GradingPanel({ exam, submission, snapshot, answerSets, a
       {approved && !exam.rubricRevision && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">Kỳ thi chưa có rubric revision hợp lệ.</p>}
       {mappingLoading && <p role="status" className="muted">Đang tải approved snapshot và mapping…</p>}
       {approved && exam.rubricRevision && !mappingLoading && !mappingReady && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">Hãy lưu mapping AnswerSet cho tất cả câu hỏi trước khi chấm.</p>}
-      {approved && mappingReady && !exam.retrievalReady && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">Knowledge snapshot chưa sẵn sàng. Hãy lập chỉ mục tài liệu tham khảo ở trang kỳ thi.</p>}
-      {exam.currentKnowledgeSnapshotId && <p className="muted break-all text-xs">Knowledge snapshot: {exam.currentKnowledgeSnapshotId} · manifest {exam.currentKnowledgeManifestHash || "—"}</p>}
+      {!noRag && approved && mappingReady && !exam.retrievalReady && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">Knowledge snapshot chưa sẵn sàng. Hãy lập chỉ mục tài liệu tham khảo ở trang kỳ thi.</p>}
+      {!noRag && exam.currentKnowledgeSnapshotId && <p className="muted break-all text-xs">Knowledge snapshot: {exam.currentKnowledgeSnapshotId} · manifest {exam.currentKnowledgeManifestHash || "—"}</p>}
       {Object.values(retrievals).length > 0 && <div className="flex flex-wrap gap-2">{exam.questions.filter((question) => retrievals[question.id]).map((question) => <span key={question.id} className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-1 text-xs">Câu {question.number}: <Status value={retrievals[question.id].status} /></span>)}</div>}
       {historyLoading ? <p role="status" className="muted">Đang đọc lịch sử grading…</p> : !run ? <p className="muted text-sm">Chưa có grading run cho bài làm này.</p> : <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 p-3 text-sm">
@@ -361,7 +453,8 @@ export default function GradingPanel({ exam, submission, snapshot, answerSets, a
             <div><dt className="inline font-semibold">Approved document: </dt><dd className="inline">{run.documentSnapshotId} · SHA-256 {run.documentContentHash}</dd></div>
             <div><dt className="inline font-semibold">AnswerSet: </dt><dd className="inline">{run.answerSetRevisionId || "legacy whole-document mapping"}</dd></div>
             <div><dt className="inline font-semibold">Rubric: </dt><dd className="inline">{run.rubricRevisionId} · SHA-256 {run.rubricRevisionHash}</dd></div>
-            <div><dt className="inline font-semibold">Knowledge: </dt><dd className="inline">{run.knowledgeSnapshotId} · manifest {run.knowledgeManifestHash}</dd></div>
+            <div><dt className="inline font-semibold">Chế độ: </dt><dd className="inline">{run.gradingMode === "rubric_only" ? "Không RAG" : "Có RAG"}</dd></div>
+            {run.knowledgeSnapshotId && <div><dt className="inline font-semibold">Knowledge: </dt><dd className="inline">{run.knowledgeSnapshotId} · manifest {run.knowledgeManifestHash}</dd></div>}
           </dl>
         </details>
         {run.job.errorCode && <p role="alert" className="rounded bg-amber-50 p-2 text-sm text-amber-900">{run.job.errorCode}</p>}
@@ -373,7 +466,7 @@ export default function GradingPanel({ exam, submission, snapshot, answerSets, a
             {!run.isStale && run.job.status !== "running" && RETRYABLE_QUESTION.has(questionRun.status) && <button className="btn" disabled={busy} onClick={() => void retry(questionRun)}>Retry câu {question.number}</button>}
           </div>;
         })}
-        {run.job.status !== "running" && pinnedExam && <GradeReviewEditor key={`${run.id}:${run.resultFingerprint}`} exam={pinnedExam} submission={submission} run={run} onDirtyChange={dirtyChanged} />}
+        {run.job.status !== "running" && pinnedExam && <GradeReviewEditor key={`${run.id}:${run.resultFingerprint}`} exam={pinnedExam} submission={submission} run={run} onDirtyChange={dirtyChanged} onFinalizedNavigateNext={onFinalizedNavigateNext} />}
       </div>}
     </section>
   );

@@ -1,0 +1,246 @@
+# Checklist: DeepSeek correction và document.md nhiều trang
+
+Kế hoạch: [plan-deepseek-document.md](plan-deepseek-document.md).
+Ngày: 13/12/2026. **Đang triển khai theo yêu cầu người dùng.**
+Các lệnh dưới đây là lệnh kiểm chứng dự kiến khi đã có code/tests, không phải
+kết quả test của phiên lập kế hoạch.
+
+## D01 — Đọc một đề từ nhiều JSON notebook
+
+**Mô tả:** Tạo loader manifest và schema output correction theo kế hoạch, validate
+JSON Document Construct trước khi chuẩn hóa; sinh bản ghi chưa sửa từ đúng
+`construct.selected_content`. Hoàn thành một đường đi offline từ nhiều input
+đến dữ liệu chuẩn hóa, chưa gọi API.
+
+**Acceptance criteria:**
+- [x] Hai response có `page_index=1` và `line_id` giống nhau vẫn thành hai trang
+  đúng thứ tự manifest; response nhiều trang chọn được trang theo ID.
+- [x] Phát hiện thiếu/trùng trang, index không liên tiếp, đường dẫn thoát root,
+  upstream incomplete/failed, JSON/ID/order không hợp lệ trước mọi API call;
+  giữ warning upstream chưa verified và không sửa input.
+- [x] Schema tối giản kiểm các trường và enum trong kế hoạch, empty string/page
+  rỗng hợp lệ khi nguồn xác nhận; content/status có quy tắc nhất quán.
+
+**Verification:**
+- [x] `.venv/bin/python -m pytest tests/test_llm_correction_inputs.py -q`.
+- [x] `.venv/bin/python -m compileall -q src/llm_correction` và schema self-check
+  trong focused tests; tests dùng fixtures sinh từ contract notebook hiện có.
+- [x] Kiểm thủ công mapping hai JSON khác nhau, byte hash input giữ nguyên.
+
+**Dependencies:** Không.
+**Files likely touched (4):** `src/llm_correction/__init__.py`,
+`src/llm_correction/inputs.py`, `schemas/corrected_document.schema.json`,
+`tests/test_llm_correction_inputs.py`.
+**Estimated scope:** M.
+
+**Evidence D01:** 26 focused tests pass; compile và schema self-check đạt.
+
+## D02 — Chỉ cho phép thay các span chữ đã mở
+
+**Mô tả:** Xây scanner/ledger bảo vệ công thức, số và ký hiệu; tạo editable word
+spans và dựng kết quả bằng edits hợp lệ. Chứng minh cơ chế giữ dữ liệu độc lập
+DeepSeek trước khi tích hợp provider.
+
+**Acceptance criteria:**
+- [x] Inline/display math với cả bốn delimiter, công thức nhiều dòng, số nguyên,
+  thập phân, phân số, mũ, mã/biến/đơn vị mơ hồ được giữ nguyên; formula-only không
+  mở span chữ, delimiter lỗi giữ nguyên trang và cảnh báo.
+- [x] Chỉ chấp nhận replacement là chữ/combining marks, không rỗng; giữ chính
+  xác mọi span bất biến theo thứ tự/liên kết, dấu câu, whitespace và xuống dòng;
+  ID lạ/trùng, xóa từ, chèn số/công thức/control chars khiến rollback batch.
+- [x] Unicode NFC/NFD trong phần bất biến không bị normalize; input không mutate;
+  không chấp nhận hoán đổi số/công thức dù tập hợp số vẫn giống nhau.
+
+**Verification:**
+- [x] `.venv/bin/python -m pytest tests/test_llm_correction_protection.py -q`;
+  viết test guard thất bại trước implementation.
+- [x] `.venv/bin/python -m compileall -q src/llm_correction`.
+- [x] Mutation có mục tiêu trên bản sao tạm: bỏ check ID hoặc mở số cho sửa phải
+  bị test phát hiện; xem một mixed line trước/sau ở mức chuỗi Unicode.
+
+**Dependencies:** D01.
+**Files likely touched (2):** `src/llm_correction/protection.py`,
+`tests/test_llm_correction_protection.py`.
+**Estimated scope:** S.
+
+### Checkpoint A — Contract và bảo vệ dữ liệu
+
+- [x] D01–D02 đạt focused tests; mỗi trang/dòng input có mapping duy nhất.
+- [x] Guard bảo vệ vùng bất biến bằng reconstruction, không chỉ prompt/so số.
+- [x] Review contract, giới hạn từ đơn, toán không delimiter và cách nhóm đề với
+  người dùng trước khi chốt thiết kế triển khai; chưa cần API key để kiểm chứng.
+
+**Evidence D02 / A:** 68 tests D01–D02 pass; hai mutation mở protected words/cho ID trùng đều bị test bắt. Người dùng đã yêu cầu thực hiện kế hoạch.
+
+## D03 — Sửa một batch qua DeepSeek API
+
+**Mô tả:** Client HTTP nhỏ với transport injection và prompt chỉ sửa chính tả;
+nhận dữ liệu đã bảo vệ, trả edits đã qua validation để dựng nội dung.
+
+**Acceptance criteria:**
+- [x] Request dùng env key/model, HTTPS endpoint cố định, JSON mode, prompt có ví
+  dụ edits, connect/read timeout và giới hạn tokens; không gửi ảnh, nhận lệnh
+  từ nội dung OCR, tự chọn provider/model khác hoặc log secrets/nội dung đề.
+- [x] Fake transport chứng minh nhận correction hợp lệ; từ chối response sai
+  envelope, blank, cắt dở/non-stop, duplicate JSON keys, extra fields, ID sai và
+  replacement phá guard; JSON mode không được coi là schema validation.
+- [x] Phân loại 401/403, 429, 5xx, timeout/network lỗi; không retry ngầm. Prompt
+  cấm đổi nghĩa, ngữ pháp, số viết bằng chữ, giải đề hoặc viết lại câu.
+
+**Verification:**
+- [x] `.venv/bin/python -m pytest tests/test_deepseek_correction_client.py -q`;
+  fake transport kiểm cả request body lẫn cách xử lý response/lỗi.
+- [x] `.venv/bin/python -m compileall -q src/llm_correction`.
+- [x] Đối chiếu request/finish_reason với tài liệu DeepSeek dẫn trong plan;
+  test chặn network thật và bắt log để xác nhận không lộ key/đề.
+
+**Dependencies:** D02.
+**Files likely touched (4):** `src/llm_correction/client.py`,
+`src/llm_correction/prompts.py`, `tests/test_deepseek_correction_client.py`,
+`.env.example` (chỉ thêm placeholders DeepSeek, không đọc/commit `.env`).
+**Estimated scope:** M.
+
+**Evidence D03:** 101 focused tests D01–D03 pass; fake HTTP kiểm JSON mode/headers/timeouts, blank/truncated/malformed responses, auth/rate/network errors và giới hạn response.
+
+## D04 — Chạy cả đề và xuất corrected.json
+
+**Mô tả:** Ghép loader, ledger và client thành Python API/CLI; batch theo giới
+hạn, rollback an toàn và ghi JSON đầy đủ cho toàn đề.
+
+**Acceptance criteria:**
+- [ ] `.venv/bin/python -m src.llm_correction --input exam-input.json --output
+  outputs/de-001/corrected.json` xử lý đúng nhiều ảnh và mixed lines, giữ source
+  refs/IDs/order; formula-only/empty không gọi API; không cắt giữa từ/công thức.
+- [ ] Batch sai hoặc API lỗi giữ originals và warning; batch tốt còn được giữ.
+  401/403 ngăn request tiếp; thiếu key/config lỗi được phát hiện trước chạy.
+  Mọi dòng vẫn có đúng một record, status/root warning nhất quán.
+- [ ] Ghi UTF-8 atomic không ghi đè mặc định; input/config/I/O lỗi không để file
+  đích nửa chừng; exit 0/2/1 đúng plan và caller nhận được report rõ ràng.
+
+**Verification:**
+- [ ] `.venv/bin/python -m pytest tests/test_llm_correction_pipeline.py -q`;
+  dùng fake client, có lỗi một batch và 401 sau batch đầu.
+- [ ] `.venv/bin/python -m src.llm_correction --help` và
+  `.venv/bin/python -m compileall -q src/llm_correction`.
+- [ ] CLI subprocess với fake HTTP transport qua test harness: kiểm JSON output,
+  exit code, giới hạn batch, input hashes, no-overwrite và lỗi ghi file.
+
+**Dependencies:** D03.
+**Files likely touched (4):** `src/llm_correction/pipeline.py`,
+`src/llm_correction/__main__.py`, `src/llm_correction/__init__.py`,
+`tests/test_llm_correction_pipeline.py`.
+**Estimated scope:** M.
+
+### Checkpoint B — JSON correction dùng được
+
+- [ ] D03–D04 và D01–D02 focused tests cùng đạt, không phụ thuộc API/GPU thật.
+- [ ] Hai ảnh một đề tạo một JSON; mọi công thức/số đối chiếu với originals;
+  lỗi API/edits sai không làm mất dòng hoặc biến fallback thành corrected.
+- [ ] Review output mẫu và warnings; phân biệt correction thành công với OCR
+  verified, không tuyên bố mock chứng minh chất lượng sửa chữ.
+
+## D05 — Xuất một document.md cho cả đề
+
+**Mô tả:** Tạo renderer offline đọc correction schema, validate và ghép nội dung
+các trang thành Markdown. Tách renderer khỏi contract Construct legacy.
+
+**Acceptance criteria:**
+- [ ] Python API/CLI xuất đúng một `document.md` cho đề hai hoặc nhiều trang,
+  sort theo page_index/reading_order; một newline giữa dòng, hai giữa trang;
+  không lặp số câu hoặc tự viết lại câu nối qua ranh giới trang.
+- [ ] Công thức, số, Unicode, newline nội tại, nội dung lặp có chủ ý và fallback
+  giữ nguyên; không rò mask IDs/warnings/metadata, không gọi API/import model
+  hoặc mở crop. Input thiếu/trùng thứ tự và status/content sai bị từ chối.
+- [ ] Ghi atomic/no-overwrite; JSON input không thay đổi; exit 0/2/1 theo plan,
+  content source lấy từ `content` đã validate, không tự sửa JSON nguồn.
+
+**Verification:**
+- [ ] `.venv/bin/python -m pytest tests/test_document_export.py -q`;
+  golden bytes cho hai trang có câu nối, formula và dòng fallback.
+- [ ] `.venv/bin/python -m src.document_export --help` và
+  `.venv/bin/python -m compileall -q src/document_export`.
+- [ ] Chạy subprocess chặn network/model imports; đọc Markdown và so chuỗi
+  LaTeX/số với originals, xác nhận chỉ có một file Markdown cho cả manifest.
+
+**Dependencies:** D04.
+**Files likely touched (5):** `src/document_export/__init__.py`,
+`src/document_export/renderer.py`, `src/document_export/__main__.py`,
+`src/llm_correction/inputs.py` (expose validator output dùng chung),
+`tests/test_document_export.py`.
+**Estimated scope:** M.
+
+## D06 — Lưu JSON nhiều ảnh từ notebook và hướng dẫn sử dụng
+
+**Mô tả:** Bổ sung cell tùy chọn điều phối lưu nguyên response từng ảnh, tạo
+manifest theo thứ tự người dùng chọn; mọi logic correction/render vẫn ở source.
+Cung cấp ví dụ manifest và hướng dẫn local, không nhúng API key DeepSeek.
+
+**Acceptance criteria:**
+- [ ] Hai notebook có đường đi tùy chọn cho nhiều ảnh cùng đề, lưu response JSON
+  sau HTTP/schema checks và manifest có thứ tự rõ ràng, không đoán từ thứ tự
+  dictionary upload/tên file; request thất bại không được bỏ qua như đề đã đủ.
+- [ ] Có hướng dẫn chọn thứ tự ảnh, tải JSON/manifest về cùng cấu trúc thư mục,
+  gọi hai CLI, hiểu warnings/fallback/exit codes và giới hạn ảnh chồng lấn,
+  bảng/hình, toán không delimiter, từ dính và API key/model/timeout.
+- [ ] Notebook chỉ điều phối I/O/request/module, không chép prompt/guard/render;
+  không có secrets/output được commit, không thay baseline inference hiện có.
+
+**Verification:**
+- [ ] `.venv/bin/python -m pytest tests/test_ocr_deployment.py
+  tests/test_correction_notebooks.py -q` (viết trên một dòng khi chạy).
+- [ ] Parse/compile cells theo convention notebook tests hiện có; kiểm outputs
+  rỗng, secrets không hardcode; ví dụ manifest validate được trên fixture tạm.
+- [ ] Chạy lại luồng download/relative paths offline bằng fixture; Colab thật
+  chưa có runtime thì ghi pending riêng, không nhận static checks là smoke thật.
+
+**Dependencies:** D05.
+**Files likely touched (5):** `notebooks/deploy_ocr_colab.ipynb`,
+`notebooks/deploy_ocr_colab_svtr_gpu.ipynb`, `examples/exam_correction_input.json`,
+`docs/deepseek_document.md`, `tests/test_correction_notebooks.py`.
+Notebook `deploy_ocr_colab.ipynb` đã có thay đổi người dùng trước phiên này;
+đọc diff trước khi sửa, bảo toàn thay đổi đó và chỉ commit phần được giao.
+**Estimated scope:** M.
+
+### Checkpoint C — Luồng sử dụng đầy đủ
+
+- [ ] JSON notebook của ít nhất hai ảnh → manifest → corrected.json → một
+  document.md; không cần artifact ảnh gốc còn tồn tại.
+- [ ] Toàn bộ focused tests D01–D06 đạt; tài liệu khớp CLI/schema thực tế.
+- [ ] Review ví dụ JSON/Markdown và cách khai báo thứ tự ảnh; không cần thay
+  API OCR một ảnh/request hoặc thêm scheduler/server mới.
+
+## D07 — Regression, review và evidence
+
+**Mô tả:** Chạy checks cuối, đối chiếu phạm vi và ghi evidence; khi có key và mẫu
+phù hợp thì chạy smoke DeepSeek thật để đánh giá edits ngoài khả năng guard.
+
+**Acceptance criteria:**
+- [ ] Full tests, canonical contract, diff checks đạt; input/source originals
+  không đổi, schema/test không bị làm yếu, không thêm weights/secrets, không
+  đụng inference/GPU worker hoặc commit thay đổi ngoài scope.
+- [ ] Smoke thật nếu đủ điều kiện ghi model/config, lỗi và so từng sửa chữ,
+  công thức/số cùng Markdown nhiều trang; không có key/runtime thì giữ mục
+  tương ứng pending và không tuyên bố chất lượng correction đã xác minh.
+- [ ] Báo rõ files, lệnh/evidence, giới hạn và task còn pending; người dùng có
+  thể review cặp JSON/Markdown; không push/merge hoặc tự xuất bản đề.
+
+**Verification:**
+- [ ] `OMP_NUM_THREADS=1 .venv/bin/python -m pytest tests/ -q`.
+- [ ] `.venv/bin/python -m src.contracts examples/pipeline_scenarios.json`;
+  `git diff --check`; review diff và JSON notebook output trước khi commit.
+- [ ] Luồng hai CLI trên fixture nhiều trang, sau đó smoke API thật riêng nếu
+  đủ điều kiện; kiểm guards tự động và đọc mọi từ model thay đổi.
+
+**Dependencies:** D06.
+**Files likely touched (3 + checklist):** `docs/deepseek_document_validation.md`,
+`README.md`, `docs/architecture.md`, file checklist này (chỉ cập nhật evidence).
+**Estimated scope:** M.
+
+### Checkpoint cuối
+
+- [ ] Mọi tiêu chí V1 có evidence; một đề nhiều ảnh chỉ xuất một document.md.
+- [ ] Các vùng công thức/số/ký hiệu được giữ nguyên bằng cơ chế code đã test.
+- [ ] Người dùng đã review kế hoạch chi tiết trước khi triển khai; việc chọn
+  nơi lưu plan không tự đánh dấu mục này đã xong.
+- [ ] Chất lượng DeepSeek thật và Colab smoke có trạng thái riêng, không gộp
+  với test mock/offline; thiếu evidence thì vẫn ghi pending.

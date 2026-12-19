@@ -170,6 +170,41 @@ phục. Thống kê/bảng điểm tổng hợp chưa thuộc bản tích hợp 
 xác điểm chưa thực hiện vì chưa có bộ điểm giảng viên; người dùng đã chọn hoàn
 thiện demo kỹ thuật trước. Không dùng kết quả test provider để kết luận chất lượng.
 
+## Chấm không cần RAG
+
+Trong trang kỳ thi, chọn **Chế độ chấm → Không RAG — dùng rubric và đáp án**.
+Chế độ áp dụng cho toàn kỳ thi và lưu qua restart. Kỳ thi/dữ liệu cũ mặc định có RAG.
+Đổi chế độ, kể cả đổi rồi đổi lại, cần tạo lượt chấm mới trước khi chốt điểm; lịch sử cũ vẫn đọc được.
+
+Có hai cách chuẩn bị rubric:
+
+1. **Có sẵn rubric:** upload JSON như luồng hiện tại.
+2. **Chỉ có đề:** ở **Tạo rubric từ đề bằng LLM**, nhập nội dung từng câu bằng văn bản/LaTeX,
+   điểm và đáp án tùy chọn. Tổng điểm câu phải khớp thang điểm kỳ thi.
+   Nếu kỳ thi đã có tài liệu tham chiếu được lập chỉ mục, có thể giữ chọn **Dùng tài liệu tham chiếu đã lập chỉ mục**
+   (chỉ gửi các đoạn đạt ngưỡng tương đồng để tham khảo; nếu tài liệu mâu thuẫn đề bài, LLM ưu tiên tính đúng của đề và ghi chú).
+   Bấm **Tạo bản nháp bằng LLM**; kiểm tra đáp án, căn cứ tài liệu (nếu có) và cách chia điểm trực tiếp trên form hoặc JSON.
+   Bản nháp lệch điểm vẫn được giữ lại kèm cảnh báo để sửa trước khi bấm **Duyệt và dùng rubric**.
+   Bản nháp chưa duyệt không thay rubric đang dùng. Rubric mới làm mapping/kết quả cũ cần được cập nhật.
+   Lưu ý phương pháp đánh giá: khi so sánh hai nhánh chấm có RAG và không RAG, dùng **một `RubricRevision` đã duyệt chung** để tránh làm lệch thí nghiệm.
+
+Sau đó upload/OCR/duyệt văn bản và lưu mapping như bình thường. Trong tab **Chấm bài**,
+bấm **Chạy grading** → kiểm tra → **Lưu review** → **Chốt điểm**.
+Không cần upload tài liệu, lập chỉ mục, Chroma generation hoặc tải embedding; trích dẫn bài làm vẫn được kiểm tra.
+Thêm tài liệu tham khảo không làm cũ kết quả không RAG. Chế độ có RAG vẫn bắt buộc index/retrieval,
+không tự đổi sang không RAG khi lỗi.
+
+Web/grading cần `requirements-web.txt` và `requirements-rag.txt`; chỉ chế độ RAG mới cần cài thêm
+`requirements-rag-local-embedding-cpu.txt`. Sinh rubric và chấm thật dùng `DEEPSEEK_API_KEY`/model/config hiện có,
+chỉ gọi khi bấm nút. Một lượt sinh xử lý cả đề trong giới hạn context/token; đề quá lớn báo lỗi, không cắt âm thầm.
+Nếu hiện `unknown_outcome`, kiểm tra rồi chủ động **Thử lại lượt sinh rubric**; tải lại trang hoặc restart
+không tự gửi lại request. Bản nháp gần nhất được tải lại từ lịch sử; chỉnh sửa JSON chưa duyệt chỉ nằm trên trang,
+vì vậy nên tải JSON trước khi rời trang. Nếu `RUBRIC_DRAFT_STALE`, đã có rubric khác được lưu: tạo nháp mới
+hoặc tải JSON, đối chiếu với bản hiện hành rồi upload thủ công.
+
+Không có bộ kiểm chứng đại số/ký hiệu trong bản này. Giảng viên chịu trách nhiệm kiểm tra lời giải và rubric
+LLM đề xuất trước khi duyệt; kiểm kỹ thuật không chứng minh độ chính xác chấm toán.
+
 ## Cấu hình RAG và provider chấm
 
 Cài `requirements-rag-local-embedding-cpu.txt` vào venv của web. File này bao gồm
@@ -280,8 +315,55 @@ và chạy API fixture với dữ liệu tạm tại cổng 8765; cần Chrome, 
 backend. Có thể đặt `WEB_CHROME`/`WEB_PYTHON` để đổi executable. Không dùng
 thư mục dữ liệu hoặc profile Chrome đang sử dụng để chạy bộ kiểm thử này.
 
+### Thử prompt LLM trên OCR đã lưu
+
+Prompt production hiện giữ nguyên sau lần A/B tại
+[ocr_prompt_evaluation.md](ocr_prompt_evaluation.md). Runner đọc manifest và raw
+OCR đã lưu; không gửi ảnh, không chạy OCR và không cần Colab. Chỉnh một bản sao
+cấu hình trong `runtime-web/experiments/config/` với các manifest OCR mong muốn,
+prompt candidate, model và số lần lặp (tối đa 12 request). Tên `experiment_id`
+mới sẽ tạo output bất biến trong `runtime-web/experiments/ocr-prompt/`; không
+dùng lại tên đã tồn tại.
+
+```bash
+WEB_PYTHON=../IT3150-3Minh-vlm-pipeline/.venv/bin/python
+"$WEB_PYTHON" scripts/evaluate_ocr_prompts.py \
+  --config runtime-web/experiments/config/<experiment>.json --dry-run
+# Chỉ lệnh dưới đây gọi API DeepSeek; cần DEEPSEEK_API_KEY trong .env.
+"$WEB_PYTHON" scripts/evaluate_ocr_prompts.py \
+  --config runtime-web/experiments/config/<experiment>.json
+# Phân tích lại các response đã lưu, không gọi API:
+"$WEB_PYTHON" scripts/analyze_ocr_prompt_run.py \
+  --config runtime-web/experiments/config/<experiment>.json
+```
+
+Request chạy tuần tự, mỗi trial được lưu trước khi gọi và không tự retry lỗi
+timeout/provider; lần live có thể phát sinh phí. Review output/ảnh tham chiếu bằng
+mắt trước khi quyết định đổi `FULL_DOCUMENT_PROMPT`. Hai lần OCR của cùng bài
+không phải hai bài độc lập. Thử nghiệm đã lưu và văn bản bài thi ở `runtime-web/`
+được gitignore; không commit dữ liệu đó.
+
 Tài liệu chính thức đã đối chiếu: [FastAPI multipart](https://fastapi.tiangolo.com/tutorial/request-forms-and-files/),
 [Vite proxy](https://vite.dev/config/server-options#server-proxy),
 [Vite migration](https://vite.dev/guide/migration),
 [Vitest migration](https://vitest.dev/guide/migration/),
 [react-markdown security](https://github.com/remarkjs/react-markdown#security).
+
+## Rollout workflow giảm thao tác và xử lý sự cố (U01–U30)
+
+- **Endpoint cấu hình:** `GET /api/v1/workflow-config` trả trạng thái các cờ bật/tắt và giới hạn hàng đợi/tài liệu (không chứa secrets).
+- **Cờ kiểm soát phía server (env vars):**
+  - `WORKFLOW_AUTOMATION_ENABLED` (`0` mặc định ở server production; `1` trong `demo_server.py` và khi bật hàng đợi processing/batch/review-and-grade).
+  - `WORKFLOW_DRAFTS_ENABLED` (`1` mặc định): lưu nháp đề và nháp văn bản/phân đoạn có revision & TTL dọn dẹp 7 ngày ở trình duyệt.
+  - `WORKFLOW_BATCH_ENABLED` (`1` mặc định, yêu cầu `WORKFLOW_AUTOMATION_ENABLED=1`): xử lý tuần tự cả kỳ thi.
+  - `WORKFLOW_MAPPING_PROPOSAL_ENABLED` (`1` mặc định): đề xuất gán câu có kiểm tra hash nguồn & rubric.
+  - `WORKFLOW_DOCUMENT_IMPORT_ENABLED` (`1` mặc định): nhập tài liệu đề/đáp án `.pdf` (có text), `.docx`, `.txt`, `.md` (tối đa `30 MiB`, `100` trang, `200.000` ký tự; không tải ảnh ngoài hoặc chạy macro).
+  - `WORKFLOW_DISPATCH_PAUSED` (`0` mặc định): tạm giữ dispatch queue mới trong khi restart/bảo trì.
+- **Tắt an toàn khi rollout:** khi đặt cờ về `0`, API chặn các thao tác **tạo mới** (`503 WORKFLOW_DISABLED` / `FEATURE_DISABLED`), trong khi các bài đang nằm trong hàng đợi đã nhận, bảng điểm, lịch sử và nháp đã lưu vẫn đọc được bình thường.
+- **Giới hạn tài nguyên:** tối đa `200` processing workflow ở trạng thái `queued`/`running`/`paused` (`409 WORKFLOW_QUEUE_FULL`), single-executor chung với manual jobs (`409 JOB_BUSY`).
+- **Xử lý trạng thái ngoại lệ:**
+  - `unknown_outcome` / `approved_grading_unknown`: không tự phát lại yêu cầu có chi phí; dùng nút thử lại chủ động (`POST /workflows/{id}/retry` với `retryUnknown: true` hoặc nút trên giao diện).
+  - `stale` / `GRADING_INPUT_STALE` / `KNOWLEDGE_SNAPSHOT_STALE`: xảy ra khi đổi văn bản duyệt, rubric, hoặc tài liệu tham chiếu (lưu ý chế độ `rubric_only` không bị stale khi đổi tài liệu tham chiếu RAG). Lượt chấm và bản chốt cũ được giữ nguyên trong lịch sử nhưng không dùng làm điểm chính thức; cập nhật Gán câu và tạo Lượt chấm mới.
+  - Xung đột nháp 2 tab: banner xung đột giữ nguyên nháp cục bộ trong trình duyệt cho tới khi giảng viên chọn giữ bản cục bộ hoặc tải bản máy chủ.
+  - Tạm dừng / Hủy batch hoặc workflow: chỉ dừng các mục `queued` chưa chạy; bài đang chạy hoặc đã xong không bị xóa.
+  - Khi sao lưu/phục hồi: dừng API rồi copy đồng thời thư mục `runtime-web/` (SQLite `store.db` + `runs/` + `submissions/` + `exams/` + `chroma/`), đảm bảo workflow đã `cancelled` không tự chạy lại sau khi khởi động trên bản phục hồi.

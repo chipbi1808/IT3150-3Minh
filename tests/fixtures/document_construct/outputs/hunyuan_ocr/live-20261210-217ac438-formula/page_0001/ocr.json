@@ -1,0 +1,484 @@
+{
+  "artifact_format_version": 1,
+  "module_version": "1.0.0",
+  "run_id": "live-20261210-217ac438-formula",
+  "page_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa",
+  "page_index": 1,
+  "created_at": "2026-12-10T10:26:59.768311+00:00",
+  "status": "review_required",
+  "content_status": "detected",
+  "transport": {
+    "mode": "remote",
+    "api_url": "https://trifocals-bristle-operator.ngrok-free.dev/ocr",
+    "timeout_seconds": 600.0,
+    "file_field": "image",
+    "method": "POST"
+  },
+  "preprocessing": {
+    "sidecar_path": "outputs/preprocessing/live-20261210-217ac438-formula/page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa/preprocessing.json",
+    "sidecar_sha256": "8b779b2037b4e037c6e5bf80769f7831ce970e1e8fc522ee3e6278bac6a26d74",
+    "status": "review_required",
+    "issues": [
+      {
+        "code": "ORIENTATION_UNCONFIRMED",
+        "stage": "preprocessing",
+        "severity": "error",
+        "message": "Page orientation has not been confirmed",
+        "refs": [
+          {
+            "type": "page",
+            "id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa"
+          }
+        ]
+      }
+    ]
+  },
+  "coordinate_system": {
+    "frame": "preprocessed_image",
+    "format": "xyxy",
+    "units": "pixel_edges",
+    "normalized_scale": 1000,
+    "rounding": "floor_min_ceil_max"
+  },
+  "input_image": {
+    "image_id": "18ce7836-fe50-507a-99af-63ae6a81c684",
+    "revision_id": "a80d55ec-010e-5fad-b2ec-59de7f221b4f",
+    "page_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa",
+    "role": "normalized",
+    "status": "ready",
+    "source_image_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa-original",
+    "path": "outputs/preprocessing/live-20261210-217ac438-formula/page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa/normalized.png",
+    "size": {
+      "width": 1182,
+      "height": 1141
+    },
+    "sha256": "6e168d3410c3b95916f7572b9f3efed5ad1f10ed867ee4d811b35a9519b67ae9",
+    "transform": [
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        1
+      ]
+    ]
+  },
+  "original_to_normalized": [
+    [
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "normalized_to_source": [
+    [
+      1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.0,
+      0.0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "raw_response": {
+    "path": "outputs/hunyuan_ocr/live-20261210-217ac438-formula/page_0001/raw_response.bin",
+    "sha256": "5e31cbcd87908336b4a0acdfadce73d111e7da1bd1b4bead74cf45ef1879750b",
+    "http_status": 200
+  },
+  "raw_output": "[{\"box\": [30, 33, 973, 80], \"text\": \"Câu 34: Cho 2 điểm A, B và hai số thực a, b sao cho\"}, {\"box\": [35, 98, 506, 146], \"text\": \"$ a+b\\\\neq 0 $. Xét các mệnh đề:\"}, {\"box\": [31, 186, 971, 238], \"text\": \"(I) Tồn tại duy nhất một điểm M thỏa mãn\"}, {\"box\": [36, 258, 324, 307], \"text\": \"$ a\\\\overrightarrow{MA}+b\\\\overrightarrow{MB}=\\\\overrightarrow{0} $.\"}, {\"box\": [31, 361, 389, 458], \"text\": \"(II) $ \\\\overrightarrow{MA}=-\\\\frac{b}{a+b}\\\\overrightarrow{AB} $\"}, {\"box\": [31, 502, 740, 553], \"text\": \"(III) M là điểm nằm trên đường thẳng AB.\"}, {\"box\": [31, 589, 499, 639], \"text\": \"Trong các mệnh đề trên thì:\"}, {\"box\": [44, 682, 596, 728], \"text\": \"A. (I) và (III) tương đương nhau\"}, {\"box\": [45, 770, 608, 816], \"text\": \"B. (II) và (III) tương đương nhau\"}, {\"box\": [46, 858, 581, 903], \"text\": \"C. (I) và (II) tương đương nhau\"}, {\"box\": [45, 946, 632, 992], \"text\": \"D. (I), (II), (III) tương đương nhau\"}]",
+  "overlay": {
+    "path": "outputs/hunyuan_ocr/live-20261210-217ac438-formula/page_0001/overlay.png",
+    "sha256": "2b66cebfa9f7db68d954526a657c0bd45daefdb5cb09ffc9de6891d513133672"
+  },
+  "lines": [
+    {
+      "page_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa",
+      "line_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa_l0001",
+      "reading_order": 1,
+      "bbox": [
+        35,
+        37,
+        1151,
+        92
+      ],
+      "bbox_normalized": [
+        30,
+        33,
+        973,
+        80
+      ],
+      "api_box": [
+        30,
+        33,
+        973,
+        80
+      ],
+      "original_box": [
+        30,
+        33,
+        973,
+        80
+      ],
+      "warnings": [],
+      "hunyuan_content": "Câu 34: Cho 2 điểm A, B và hai số thực a, b sao cho",
+      "crop_path": "outputs/hunyuan_ocr/live-20261210-217ac438-formula/page_0001/crops/line_0001.png",
+      "crop_sha256": "9562e39fb36b3eb8a59f00afe47dbca2aa31a10580648fc784d492b9a47e2b75"
+    },
+    {
+      "page_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa",
+      "line_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa_l0002",
+      "reading_order": 2,
+      "bbox": [
+        41,
+        111,
+        599,
+        167
+      ],
+      "bbox_normalized": [
+        35,
+        98,
+        506,
+        146
+      ],
+      "api_box": [
+        35,
+        98,
+        506,
+        146
+      ],
+      "original_box": [
+        35,
+        98,
+        506,
+        146
+      ],
+      "warnings": [],
+      "hunyuan_content": "$ a+b\\neq 0 $. Xét các mệnh đề:",
+      "crop_path": "outputs/hunyuan_ocr/live-20261210-217ac438-formula/page_0001/crops/line_0002.png",
+      "crop_sha256": "7d67b0f54021442d515bc2e50d05c0ff82338e2cb282dc0e714962730cd887c8"
+    },
+    {
+      "page_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa",
+      "line_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa_l0003",
+      "reading_order": 3,
+      "bbox": [
+        36,
+        212,
+        1148,
+        272
+      ],
+      "bbox_normalized": [
+        31,
+        186,
+        971,
+        238
+      ],
+      "api_box": [
+        31,
+        186,
+        971,
+        238
+      ],
+      "original_box": [
+        31,
+        186,
+        971,
+        238
+      ],
+      "warnings": [],
+      "hunyuan_content": "(I) Tồn tại duy nhất một điểm M thỏa mãn",
+      "crop_path": "outputs/hunyuan_ocr/live-20261210-217ac438-formula/page_0001/crops/line_0003.png",
+      "crop_sha256": "794353c5471e9308683cd837fe1039a290daac0c25443b245e9ff3d571ad4375"
+    },
+    {
+      "page_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa",
+      "line_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa_l0004",
+      "reading_order": 4,
+      "bbox": [
+        42,
+        294,
+        383,
+        351
+      ],
+      "bbox_normalized": [
+        36,
+        258,
+        324,
+        307
+      ],
+      "api_box": [
+        36,
+        258,
+        324,
+        307
+      ],
+      "original_box": [
+        36,
+        258,
+        324,
+        307
+      ],
+      "warnings": [],
+      "hunyuan_content": "$ a\\overrightarrow{MA}+b\\overrightarrow{MB}=\\overrightarrow{0} $.",
+      "crop_path": "outputs/hunyuan_ocr/live-20261210-217ac438-formula/page_0001/crops/line_0004.png",
+      "crop_sha256": "a2e7a8b2812d64502edaa4957d61b027d2007f6874eaa9c9db05dd5a3bd4ff90"
+    },
+    {
+      "page_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa",
+      "line_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa_l0005",
+      "reading_order": 5,
+      "bbox": [
+        36,
+        411,
+        460,
+        523
+      ],
+      "bbox_normalized": [
+        31,
+        361,
+        389,
+        458
+      ],
+      "api_box": [
+        31,
+        361,
+        389,
+        458
+      ],
+      "original_box": [
+        31,
+        361,
+        389,
+        458
+      ],
+      "warnings": [],
+      "hunyuan_content": "(II) $ \\overrightarrow{MA}=-\\frac{b}{a+b}\\overrightarrow{AB} $",
+      "crop_path": "outputs/hunyuan_ocr/live-20261210-217ac438-formula/page_0001/crops/line_0005.png",
+      "crop_sha256": "356e3fda87eadfd206fbf6e9c397896e3aad102417b3a3e70e3359fa0a943fdf"
+    },
+    {
+      "page_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa",
+      "line_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa_l0006",
+      "reading_order": 6,
+      "bbox": [
+        36,
+        572,
+        875,
+        631
+      ],
+      "bbox_normalized": [
+        31,
+        502,
+        740,
+        553
+      ],
+      "api_box": [
+        31,
+        502,
+        740,
+        553
+      ],
+      "original_box": [
+        31,
+        502,
+        740,
+        553
+      ],
+      "warnings": [],
+      "hunyuan_content": "(III) M là điểm nằm trên đường thẳng AB.",
+      "crop_path": "outputs/hunyuan_ocr/live-20261210-217ac438-formula/page_0001/crops/line_0006.png",
+      "crop_sha256": "f93a7df4d010b7df2eab907300cad50dcb82a022dc350f0849445e8d970c0b95"
+    },
+    {
+      "page_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa",
+      "line_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa_l0007",
+      "reading_order": 7,
+      "bbox": [
+        36,
+        672,
+        590,
+        730
+      ],
+      "bbox_normalized": [
+        31,
+        589,
+        499,
+        639
+      ],
+      "api_box": [
+        31,
+        589,
+        499,
+        639
+      ],
+      "original_box": [
+        31,
+        589,
+        499,
+        639
+      ],
+      "warnings": [],
+      "hunyuan_content": "Trong các mệnh đề trên thì:",
+      "crop_path": "outputs/hunyuan_ocr/live-20261210-217ac438-formula/page_0001/crops/line_0007.png",
+      "crop_sha256": "75c46f8d1e365e0596210847932ef3e3e72aa0000181dd2b4ba83fe0c7dc6af2"
+    },
+    {
+      "page_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa",
+      "line_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa_l0008",
+      "reading_order": 8,
+      "bbox": [
+        52,
+        778,
+        705,
+        831
+      ],
+      "bbox_normalized": [
+        44,
+        682,
+        596,
+        728
+      ],
+      "api_box": [
+        44,
+        682,
+        596,
+        728
+      ],
+      "original_box": [
+        44,
+        682,
+        596,
+        728
+      ],
+      "warnings": [],
+      "hunyuan_content": "A. (I) và (III) tương đương nhau",
+      "crop_path": "outputs/hunyuan_ocr/live-20261210-217ac438-formula/page_0001/crops/line_0008.png",
+      "crop_sha256": "d8fafaf1497c3381c8a57884098869b22142a28eb14606c5c21753fe8c72e507"
+    },
+    {
+      "page_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa",
+      "line_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa_l0009",
+      "reading_order": 9,
+      "bbox": [
+        53,
+        878,
+        719,
+        932
+      ],
+      "bbox_normalized": [
+        45,
+        770,
+        608,
+        816
+      ],
+      "api_box": [
+        45,
+        770,
+        608,
+        816
+      ],
+      "original_box": [
+        45,
+        770,
+        608,
+        816
+      ],
+      "warnings": [],
+      "hunyuan_content": "B. (II) và (III) tương đương nhau",
+      "crop_path": "outputs/hunyuan_ocr/live-20261210-217ac438-formula/page_0001/crops/line_0009.png",
+      "crop_sha256": "3ccfc7759eeeb495f03220712b43951e21a9553e29b32ddc1a453253f5f24871"
+    },
+    {
+      "page_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa",
+      "line_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa_l0010",
+      "reading_order": 10,
+      "bbox": [
+        54,
+        978,
+        687,
+        1031
+      ],
+      "bbox_normalized": [
+        46,
+        858,
+        581,
+        903
+      ],
+      "api_box": [
+        46,
+        858,
+        581,
+        903
+      ],
+      "original_box": [
+        46,
+        858,
+        581,
+        903
+      ],
+      "warnings": [],
+      "hunyuan_content": "C. (I) và (II) tương đương nhau",
+      "crop_path": "outputs/hunyuan_ocr/live-20261210-217ac438-formula/page_0001/crops/line_0010.png",
+      "crop_sha256": "37b5b96fd326b54c9244c102ac46ccb4c2ad10b3e8355f26bba2b02133ee4890"
+    },
+    {
+      "page_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa",
+      "line_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa_l0011",
+      "reading_order": 11,
+      "bbox": [
+        53,
+        1079,
+        748,
+        1132
+      ],
+      "bbox_normalized": [
+        45,
+        946,
+        632,
+        992
+      ],
+      "api_box": [
+        45,
+        946,
+        632,
+        992
+      ],
+      "original_box": [
+        45,
+        946,
+        632,
+        992
+      ],
+      "warnings": [],
+      "hunyuan_content": "D. (I), (II), (III) tương đương nhau",
+      "crop_path": "outputs/hunyuan_ocr/live-20261210-217ac438-formula/page_0001/crops/line_0011.png",
+      "crop_sha256": "945ee50d6d11af3bf067d29183f3e248cff6e3595421b366ded67860e66120e8"
+    }
+  ],
+  "issues": []
+}

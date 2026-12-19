@@ -1,0 +1,36 @@
+{
+  "artifact_format_version": 1,
+  "module_version": "1.1.0",
+  "rules_version": "2",
+  "run_id": "classification-rules-v2-a31937ac",
+  "stage": "line_classification",
+  "created_at": "2026-12-10T10:54:37.339149+00:00",
+  "status": "review_required",
+  "source_ocr": {
+    "run_id": "live-20261210-217ac438-formula",
+    "manifest_path": "outputs/hunyuan_ocr/live-20261210-217ac438-formula/manifest.json",
+    "manifest_sha256": "c928a784fc8e57dff0e1d5a15752cd2aaa75de77f7fd6d0a64a4d3ce32dc5d17",
+    "snapshot_path": "outputs/line_classification/classification-rules-v2-a31937ac/ocr_manifest.json"
+  },
+  "label_counts": {
+    "text": 8,
+    "formula": 1,
+    "mixed": 2
+  },
+  "pages": [
+    {
+      "page_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa",
+      "page_index": 1,
+      "status": "review_required",
+      "content_status": "detected",
+      "label_counts": {
+        "text": 8,
+        "formula": 1,
+        "mixed": 2
+      },
+      "line_count": 11,
+      "sidecar_path": "outputs/line_classification/classification-rules-v2-a31937ac/page_0001/classification.json",
+      "sidecar_sha256": "37f2f2f770b990627b5164d3f9ecb57397d102be3a88d021f228f4451592c66b"
+    }
+  ]
+}

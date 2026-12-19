@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Local input images and immutable preprocessing outputs.
+/data/
+/outputs/
+/models/inference/
+/models/mfr/
+/models/svtr_viethtr_bundle/*.pdparams
+
+# Remote API credentials (keep the documented example).
+.env
+.env.*
+!.env.example

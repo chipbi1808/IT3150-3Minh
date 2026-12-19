@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://it3150.invalid/schemas/preprocessing_manifest.schema.json",
+  "$ref": "definitions.schema.json#/$defs/preprocessing_record",
+  "$defs": {
+    "config": {
+      "$ref": "definitions.schema.json#/$defs/preprocessing_config"
+    },
+    "matrix": {
+      "$ref": "definitions.schema.json#/$defs/matrix"
+    }
+  }
+}

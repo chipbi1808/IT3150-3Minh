@@ -1,0 +1,36 @@
+{
+  "artifact_format_version": 1,
+  "module_version": "1.1.0",
+  "rules_version": "2",
+  "run_id": "anh-1-offline-20261210T112223Z-adfca9b6",
+  "stage": "line_classification",
+  "created_at": "2026-12-10T11:22:24.163335+00:00",
+  "status": "review_required",
+  "source_ocr": {
+    "run_id": "anh-1-offline-20261210T112223Z-adfca9b6",
+    "manifest_path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/manifest.json",
+    "manifest_sha256": "17d00f7f62f24f52b8fce21aed638eb8f875449e8c4d7e78b5205e5f935491fc",
+    "snapshot_path": "outputs/line_classification/anh-1-offline-20261210T112223Z-adfca9b6/ocr_manifest.json"
+  },
+  "label_counts": {
+    "text": 19,
+    "formula": 0,
+    "mixed": 0
+  },
+  "pages": [
+    {
+      "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+      "page_index": 1,
+      "status": "review_required",
+      "content_status": "detected",
+      "label_counts": {
+        "text": 19,
+        "formula": 0,
+        "mixed": 0
+      },
+      "line_count": 19,
+      "sidecar_path": "outputs/line_classification/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/classification.json",
+      "sidecar_sha256": "8fe11dd5900b4386b4c3fa6220081a681f12ca6dc1ffb53ec8b9506009aee894"
+    }
+  ]
+}

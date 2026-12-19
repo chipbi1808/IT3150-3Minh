@@ -1,0 +1,48 @@
+{
+  "artifact_format_version": 1,
+  "module_version": "1.0.0",
+  "run_id": "replay-20261210-217ac438-bai-001",
+  "stage": "hunyuan_ocr",
+  "created_at": "2026-12-10T10:29:08.874149+00:00",
+  "status": "review_required",
+  "transport": {
+    "mode": "mock_recording",
+    "recording_sha256": "5ddbe3f6fc1bd880260378b103630944e5599adcea52d2a07c07fd558fc9affe",
+    "matching": "normalized_png_sha256",
+    "response_count": 8
+  },
+  "preprocessing_run_id": "replay-20261210-217ac438-bai-001",
+  "preprocessing_manifest_path": "outputs/hunyuan_ocr/replay-20261210-217ac438-bai-001/preprocessing_manifest.json",
+  "preprocessing_manifest_sha256": "adafe5220749d70c13413fecb2f7e7af0f6be69d4754a421b08e5b52ec631bbd",
+  "preprocessing_bundle_path": "outputs/preprocessing/replay-20261210-217ac438-bai-001/bundle.json",
+  "preprocessing_bundle_sha256": "28f97dd07622f93b3e1654a23637430bb5d2290a5d5776407c2f4f11002ac034",
+  "pages": [
+    {
+      "page_id": "page-29b7a3d4-14ce-5462-98a2-c04088384d2a",
+      "page_index": 1,
+      "status": "review_required",
+      "content_status": "detected",
+      "line_count": 27,
+      "sidecar_path": "outputs/hunyuan_ocr/replay-20261210-217ac438-bai-001/page_0001/ocr.json",
+      "sidecar_sha256": "47af49907c565bd814ba4490771e8e6581007c3a005b5fd18d3288cbdd8308c2"
+    },
+    {
+      "page_id": "page-a105727b-5f66-5481-a460-891e5d3f1f94",
+      "page_index": 2,
+      "status": "review_required",
+      "content_status": "detected",
+      "line_count": 13,
+      "sidecar_path": "outputs/hunyuan_ocr/replay-20261210-217ac438-bai-001/page_0002/ocr.json",
+      "sidecar_sha256": "bf8562c3cb1b5e37e5c25497cf0ed91c329833ad0da2e0dad08f0ee1f5c1a122"
+    },
+    {
+      "page_id": "page-2dd88f7c-1c95-50ac-9c34-deaa9bf458bb",
+      "page_index": 3,
+      "status": "review_required",
+      "content_status": "detected",
+      "line_count": 32,
+      "sidecar_path": "outputs/hunyuan_ocr/replay-20261210-217ac438-bai-001/page_0003/ocr.json",
+      "sidecar_sha256": "cbc34fb9021d583a48c487934564cae3060ad0fe072193f263e8446ba01e69b5"
+    }
+  ]
+}

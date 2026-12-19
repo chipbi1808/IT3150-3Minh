@@ -1,0 +1,31 @@
+{
+  "artifact_format_version": 1,
+  "module_version": "1.0.0",
+  "run_id": "live-20261210-217ac438-formula",
+  "stage": "hunyuan_ocr",
+  "created_at": "2026-12-10T10:27:26.337036+00:00",
+  "status": "review_required",
+  "transport": {
+    "mode": "remote",
+    "api_url": "https://trifocals-bristle-operator.ngrok-free.dev/ocr",
+    "timeout_seconds": 600.0,
+    "file_field": "image",
+    "method": "POST"
+  },
+  "preprocessing_run_id": "live-20261210-217ac438-formula",
+  "preprocessing_manifest_path": "outputs/hunyuan_ocr/live-20261210-217ac438-formula/preprocessing_manifest.json",
+  "preprocessing_manifest_sha256": "f4e9f36c96de1350d39fe15bfc613033f6b2e64a084b31cf55abb5e7e2d5d3f1",
+  "preprocessing_bundle_path": "outputs/preprocessing/live-20261210-217ac438-formula/bundle.json",
+  "preprocessing_bundle_sha256": "000b681f26fcf22c1e2a190fa401c1b063ef52e8016505e8de9fb3e9e2ae1303",
+  "pages": [
+    {
+      "page_id": "page-32cc6b50-44b3-54c2-9f9c-b4de74e099aa",
+      "page_index": 1,
+      "status": "review_required",
+      "content_status": "detected",
+      "line_count": 11,
+      "sidecar_path": "outputs/hunyuan_ocr/live-20261210-217ac438-formula/page_0001/ocr.json",
+      "sidecar_sha256": "83a17a509ae3a3f53ab3bdeb4c9342410920a92fcce94231ca74f8e58328e92c"
+    }
+  ]
+}

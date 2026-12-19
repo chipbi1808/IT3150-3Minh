@@ -1,0 +1,23 @@
+{
+  "artifact_format_version": 1,
+  "module_version": "1.0.0",
+  "run_id": "anh-1-offline-20261210T112223Z-adfca9b6",
+  "status": "review_required",
+  "bundle_path": "outputs/preprocessing/anh-1-offline-20261210T112223Z-adfca9b6/bundle.json",
+  "bundle_sha256": "82007952343cb6d61cf864b23c22ee4178313e71440c0f229f6d014dbafb5d00",
+  "config_sha256": "451f3f35d951558fa9d613c28207b831083d523fc18be96ba4ff740778d54e84",
+  "input_snapshot_sha256": "0fed554074da480c1ee8342962c15b6017f44bdbbea540c492b914a3c210bc29",
+  "pages": [
+    {
+      "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+      "page_index": 1,
+      "status": "review_required",
+      "sidecar_path": "outputs/preprocessing/anh-1-offline-20261210T112223Z-adfca9b6/page-109997f4-6a5c-5b65-a36f-fb231fe7a466/preprocessing.json",
+      "sidecar_sha256": "2c16d7a0f4329c363e308afc9ea7a31d18a110d0a6e27c5a08680c3641d9d814",
+      "observed_source_sha256": "b141065cf3580c2f970c3f1542b56895f729d2ff74c835cb8b498d6751992bc5"
+    }
+  ],
+  "created_at": "2026-12-10T11:22:23.756870+00:00",
+  "scan_path": "outputs/preprocessing/anh-1-offline-20261210T112223Z-adfca9b6/scan.json",
+  "scan_sha256": "b65370f4ccf4f6ce43f7e47eaa8e497a3eeffb0c47ab4236b32bdc047ad0e00b"
+}

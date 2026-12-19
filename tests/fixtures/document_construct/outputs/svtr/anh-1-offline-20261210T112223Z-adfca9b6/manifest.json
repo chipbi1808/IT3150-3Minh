@@ -1,0 +1,70 @@
+{
+  "artifact_format_version": 1,
+  "module_version": "1.0.0",
+  "stage": "svtr",
+  "run_id": "anh-1-offline-20261210T112223Z-adfca9b6",
+  "created_at": "2026-12-10T11:23:11.159927+00:00",
+  "status": "review_required",
+  "source_classification": {
+    "run_id": "anh-1-offline-20261210T112223Z-adfca9b6",
+    "manifest_path": "outputs/line_classification/anh-1-offline-20261210T112223Z-adfca9b6/manifest.json",
+    "manifest_sha256": "4ce75fd0e2343a04564c3126d733a58f6163be94255e118337cf3ec1b9ffd073",
+    "snapshot_path": "outputs/svtr/anh-1-offline-20261210T112223Z-adfca9b6/classification_manifest.json"
+  },
+  "model": {
+    "model": "svtr_viethtr_2stage_v1",
+    "export_manifest_sha256": "ad18fee09008fe36df95eb6f4bff1cd0d173d597d72e7122558569c7e5eeb804",
+    "files": {
+      "architecture.yml": "821fa405242d53f43947c026f638c0b325bf745beceefea31d647e980bdca06a",
+      "dictionary.txt": "fd1689e7ff2d0ecebca77153cb01b692282d610f268c1bb6111e206c94b21d1a",
+      "dynamic_outputs.npz": "c9a78bf9c16a5a50dd4fdd21cac15437d8c2758e035c3d0ca169dc1dbd5a71de",
+      "inference.json": "de53cba9e02adf417a9d81618fdb93303b526d89d5f2576dda39b82af551733e",
+      "inference.pdiparams": "8e83d89352e186e857489477739a3fda986f4cf677501bc46d3a60b7a9c246a9",
+      "validation_inputs.npz": "babb17a2bc4893acef19ac12929de999605312d2cc66cf446183346d186f32d4"
+    },
+    "paddle": "3.0.0",
+    "device": "cpu",
+    "batch_size": 1,
+    "threads": 1,
+    "mkldnn": false,
+    "ir_optim": false,
+    "preprocessing": {
+      "policy": "vertical_white_padding",
+      "version": 1,
+      "color": "BGR",
+      "shape": [
+        3,
+        48,
+        800
+      ],
+      "interpolation": "opencv_linear",
+      "vertical_padding_pixel_value": 255,
+      "right_padding_normalized_value": 0,
+      "normalization": "(x/255 - 0.5)/0.5",
+      "max_pixels": 40000000
+    }
+  },
+  "counts": {
+    "recognized": 19,
+    "empty": 0,
+    "skipped": 0,
+    "failed": 0
+  },
+  "pages": [
+    {
+      "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+      "page_index": 1,
+      "status": "review_required",
+      "content_status": "detected",
+      "counts": {
+        "recognized": 19,
+        "empty": 0,
+        "skipped": 0,
+        "failed": 0
+      },
+      "line_count": 19,
+      "sidecar_path": "outputs/svtr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/recognition.json",
+      "sidecar_sha256": "131d3e158c3a96209d5682faec8f4f643667f33a967f0558f015384bf1135fe1"
+    }
+  ]
+}

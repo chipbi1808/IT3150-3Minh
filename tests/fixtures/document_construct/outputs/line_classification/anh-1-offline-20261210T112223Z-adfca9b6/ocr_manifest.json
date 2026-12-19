@@ -1,0 +1,30 @@
+{
+  "artifact_format_version": 1,
+  "module_version": "1.0.0",
+  "run_id": "anh-1-offline-20261210T112223Z-adfca9b6",
+  "stage": "hunyuan_ocr",
+  "created_at": "2026-12-10T11:22:24.152946+00:00",
+  "status": "review_required",
+  "transport": {
+    "mode": "mock_recording",
+    "recording_sha256": "5ddbe3f6fc1bd880260378b103630944e5599adcea52d2a07c07fd558fc9affe",
+    "matching": "normalized_png_sha256",
+    "response_count": 8
+  },
+  "preprocessing_run_id": "anh-1-offline-20261210T112223Z-adfca9b6",
+  "preprocessing_manifest_path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/preprocessing_manifest.json",
+  "preprocessing_manifest_sha256": "87e94437a490f5de604082d0392416c6ba45209890a88aa5942ae6cf33172acf",
+  "preprocessing_bundle_path": "outputs/preprocessing/anh-1-offline-20261210T112223Z-adfca9b6/bundle.json",
+  "preprocessing_bundle_sha256": "82007952343cb6d61cf864b23c22ee4178313e71440c0f229f6d014dbafb5d00",
+  "pages": [
+    {
+      "page_id": "page-109997f4-6a5c-5b65-a36f-fb231fe7a466",
+      "page_index": 1,
+      "status": "review_required",
+      "content_status": "detected",
+      "line_count": 19,
+      "sidecar_path": "outputs/hunyuan_ocr/anh-1-offline-20261210T112223Z-adfca9b6/page_0001/ocr.json",
+      "sidecar_sha256": "3a11c501185bfd64620fd31431a795990c79c26c4012d96d4ee3d1832b6e2d92"
+    }
+  ]
+}

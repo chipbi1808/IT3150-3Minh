@@ -50,8 +50,14 @@ class OCRPipeline:
             if self.config['ocr']['use_svtr']:
                 if svtr_recognizer is None:
                     if svtr_factory is None:
-                        from src.svtr.model import SVTRRecognizer
-                        svtr_factory = SVTRRecognizer
+                        if self.config['svtr']['python_executable'] is not None:
+                            from src.svtr.worker_proxy import WorkerRecognizer
+                            from functools import partial
+                            svtr_factory = partial(WorkerRecognizer,
+                                python_executable=self.config['svtr']['python_executable'])
+                        else:
+                            from src.svtr.model import SVTRRecognizer
+                            svtr_factory = SVTRRecognizer
                     svtr_recognizer = svtr_factory(self.config['svtr']['model_path'], device=self.config['svtr']['device'])
                 self.svtr = svtr_recognizer
         except Exception:

@@ -1,6 +1,6 @@
 # OCR Pipeline — HunyuanOCR Base + SVTR, Colab demo
 
-Branch `feature/ocr-pipeline-colab` có unified runner, CLI và FastAPI. HunyuanOCR Base nhận dạng/layout/reading order; SVTR CPU chỉ nhận diện đối chứng text. Construct giữ cả hai prediction, dùng Hunyuan làm nội dung provisional; formula/mixed giữ nguyên LaTeX, không chạy SVTR. Lỗi SVTR riêng region có text null/diagnostic, không làm mất tài liệu. LLM Correction, RAG, grading và frontend ở ngoài branch.
+Branch `feature/ocr-pipeline-colab` có unified runner, CLI và FastAPI. HunyuanOCR Base nhận dạng/layout/reading order; SVTR nhận diện đối chứng toàn bộ crop dòng text/mixed, gồm dòng có chữ cái ngoài công thức. Dòng formula không chạy SVTR; số và dấu câu ngoài công thức chưa đủ để chọn dòng. Construct giữ cả hai prediction, dùng Hunyuan làm nội dung provisional và giữ nguyên LaTeX. Lỗi SVTR riêng region có text null/diagnostic, không làm mất tài liệu. LLM Correction, RAG, grading và frontend ở ngoài branch.
 
 Cấu hình chuẩn trích từ [`Hunyoan.ipynb`](notebooks/Hunyoan.ipynb), luồng cuối `INLINE_PROMPT_V2`: Transformers **5.13.0**, processor **backend="pil"**, attention mặc định, 1048576 pixels/1600 cạnh dài, 4096 tokens, sampling tắt, penalty 1.08, cache bật. BF16 chỉ dùng khi GPU hỗ trợ native; `precision="fp16"` có thể đặt rõ cho T4. Không tự load LoRA hoặc quay lại prompt line-level cũ.
 
@@ -251,7 +251,7 @@ OCR nguồn, text, bbox, crop và thứ tự dòng được giữ nguyên. Xem
   --source-bundle ../IT3150-3Minh/models/inference/paddle-20261205-02/svtr
 OMP_NUM_THREADS=1 .venv/bin/python -m src.svtr.verify
 
-# Chỉ chạy recognition cho label=text, giữ nguyên artifact nguồn.
+# Chạy recognition cho label=text/mixed, giữ nguyên artifact nguồn.
 OMP_NUM_THREADS=1 .venv/bin/python -m src.svtr \
   --classification-manifest outputs/line_classification/<run-id>/manifest.json
 

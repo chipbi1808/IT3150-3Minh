@@ -1,7 +1,15 @@
 # SVTR CPU inference
 
 Stage `src/svtr/` nhận crop độc lập hoặc một classification run đã hoàn tất.
-Chỉ dòng `text` được nhận dạng; `formula`/`mixed` ghi `skipped` và không đọc ảnh.
+Dòng `text` và `mixed` được nhận dạng; `formula` ghi `skipped` với
+`skip_reason="FORMULA_ONLY"` và không đọc ảnh. Với delimiter hợp lệ, có chữ cái
+Unicode ngoài công thức là `mixed`, kể cả chữ tiếng Việt hoặc nhãn `(II)`;
+chỉ số, khoảng trắng, dấu câu và ký hiệu ngoài công thức vẫn là `formula`.
+Ví dụ `Ta có $$x=1$$` chạy SVTR, còn `1. $$x=1$$.` được bỏ qua.
+Giữ các delimiter `$...$`, `$$...$$`, `\(...\)` và `\[...\]` của classifier.
+Delimiter lỗi cũng là `mixed`: chạy SVTR và giữ cảnh báo nguồn. Dòng `text`
+rỗng hoặc chỉ có số vẫn chạy như trước. SVTR nhận toàn bộ crop dòng, chưa tách
+riêng phần chữ ngoài công thức; Hunyuan content/LaTeX được giữ nguyên.
 Không gọi API, đọc `.env`, truyền Hunyuan content vào recognizer hoặc ghi đè
 artifact upstream. Chưa thực hiện comparison, verification với Hunyuan hoặc sửa chữ.
 
@@ -126,7 +134,7 @@ Sau recognition, stage tự tạo thêm `page_XXXX/ocr.json` bằng cách mở b
 Hunyuan nguồn đã kiểm hash và bổ sung metadata. Giữ nguyên tất cả trường gốc,
 bao gồm `run_id`, `status`, `issues`, text, bbox, transforms và thứ tự dòng.
 Mỗi dòng thêm `label`, `classification` và khối `svtr` chứa `text`, `confidence`,
-`status`, `issues`, timing, preprocessing và model input. Formula/mixed giữ
+`status`, `issues`, timing, preprocessing và model input. Formula giữ
 `svtr.status="skipped"`, text/confidence là null. Không chọn kết quả cuối hoặc
 suy agreement giữa hai model.
 
@@ -145,7 +153,7 @@ Confidence là mean probability token được giữ, chưa calibration. Text kh
 ký tự hiển thị ghi `empty_prediction`, confidence `null`.
 
 Manifest/sidecar được kiểm stage/version, hash, identity, reading order, nhãn,
-inventory/counts và crop reference. Nhãn không được tính lại. Chỉ crop text được
+inventory/counts và crop reference. Nhãn không được tính lại. Crop text/mixed được
 kiểm bytes/hash và kích thước so với bbox; cả text có Hunyuan content rỗng vẫn chạy.
 
 - Sai manifest: từ chối trước khi tạo run.
@@ -153,7 +161,7 @@ kiểm bytes/hash và kích thước so với bbox; cả text có Hunyuan conten
 - Crop thiếu/hỏng/sai hash/sai kích thước, quá budget hoặc inference lỗi: dòng
   failed; tiếp tục dòng sau. Trang có lỗi recognition là failed.
 - Prediction rỗng: trang review_required; padding warning tự nó không nâng status.
-- Giữ upstream failed/review_required và issues. Trang không có text không load
+- Giữ upstream failed/review_required và issues. Trang không có text/mixed không load
   model; trường `model` là `null` nếu cả run không dùng recognizer.
 - Không ghi đè run; lỗi model initialization hoặc ghi artifact không publish
   completion manifest. Không retry/fallback sang model khác.

@@ -1,6 +1,6 @@
-"""Independent CPU recognition of classified text-line crops."""
+"""Independent recognition of classified text and mixed line crops."""
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 from .model import SVTRRecognizer
 

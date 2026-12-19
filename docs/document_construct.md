@@ -1,6 +1,6 @@
 # Construct trong unified OCR pipeline mới
 
-`OCRPipeline` gọi `construct_document(..., selection_policy="preserve_predictions")`. Text/formula/mixed đều giữ `hunyuan_content` nguyên trạng làm `construct.selected_content` provisional; SVTR đối chứng ở `svtr.text` riêng, không tự chọn thắng/final/verified. Formula/mixed/disabled có SVTR text null và skip reason; lỗi model đối chứng có diagnostic/null và không làm mất tài liệu. LaTeX/ID/order/bbox/transforms/provenance không bị ghi đè.
+`OCRPipeline` gọi `construct_document(..., selection_policy="preserve_predictions")`. Text/formula/mixed đều giữ `hunyuan_content` nguyên trạng làm `construct.selected_content` provisional; SVTR đối chứng toàn bộ crop text/mixed ở `svtr.text` riêng, không tự chọn thắng/final/verified. Formula/disabled có SVTR text null và skip reason; lỗi model đối chứng có diagnostic/null và không làm mất tài liệu. LaTeX/ID/order/bbox/transforms/provenance không bị ghi đè.
 
 Contract V1 `pages[].lines[]` được giữ, chỉ thêm optional `policy.selection_policy` và metadata `pipeline` ở root. `pipeline` chứa models, config_sha256, timings (số không âm), artifacts `{ephemeral, root}`. `ephemeral=true` nghĩa ảnh/crop đã dọn khi run trả về; crop paths/provenance là reference, không phải URL còn tải được. JSON giữ raw/fixed output, generation/truncation và repair metadata tại page nếu backend local có cung cấp. Không trả image bytes/base64.
 

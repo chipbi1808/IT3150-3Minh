@@ -32,7 +32,10 @@ def test_enriched_document_preserves_hunyuan_and_adds_both_predictions(tmp_path)
     assert combined["lines"][0]["svtr"]["text"] == "Tiếng Việt"
     assert combined["lines"][1]["svtr"]["status"] == "skipped"
     assert combined["lines"][1]["svtr"]["text"] is None
-    assert combined["lines"][2]["svtr"]["skip_reason"] == "LABEL_NOT_TEXT"
+    assert combined["lines"][1]["svtr"]["skip_reason"] == "FORMULA_ONLY"
+    assert combined["lines"][2]["svtr"]["status"] == "ok"
+    assert combined["lines"][2]["svtr"]["text"] == "Tiếng Việt"
+    assert "skip_reason" not in combined["lines"][2]["svtr"]
     assert combined["svtr"]["run_id"] == result["run_id"]
     assert combined["svtr"]["model"] == result["model"]
     assert combined["svtr"]["recognition"]["sha256"] == entry["sidecar_sha256"]

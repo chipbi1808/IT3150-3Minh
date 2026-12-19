@@ -204,3 +204,13 @@ T01–T12, T15, T16, T18/T19 đã được kiểm và commit; full suite 704 tes
 ## Sửa dependencies Colab sau lần chạy thực tế
 
 Giữ nguyên requirements local. Colab dùng requirements-colab.txt độc lập và constraints sinh từ thư viện nền; dry-run và kiểm kế hoạch trước cài đặt. Không đổi Torch/Torchvision/NumPy/Requests/Pillow/OpenCV, không dùng --no-deps. Paddle CPU/GPU chọn riêng, kiểm Python/NumPy/CUDA thay vì mặc định tương thích 3.0.0. Adapter SVTR chỉ mở thiết bị/phiên bản runtime, giữ export/CTC/preprocessing/contract và chạy tensor parity trước server. T17/model thật giữ pending đến khi có evidence GPU.
+
+## SVTR GPU worker V1 — spec đã duyệt 11/12/2026
+
+Thực hiện theo `tasks/spec-svtr-gpu-worker.md` và bảy bổ sung của người dùng.
+Dependency: G01 IPC/lifecycle → G02 adapter/config → G03 isolated installer và
+library/kernel smoke → G04 benchmark → G05 notebook riêng/docs → G06 regression.
+G01–G03 là checkpoint isolation; G04–G06 là checkpoint integration/evidence.
+Giữ notebook cũ ở trạng thái trước lượt implementation; không đổi foundation,
+Hunyuan hoặc contract. Worker chỉ nhận bytes đã kiểm, dùng socket local riêng,
+JSON framing bounded, deadline và cleanup. Smoke/benchmark cần GPU thật sẽ pending.

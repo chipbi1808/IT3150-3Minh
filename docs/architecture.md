@@ -3,8 +3,8 @@
 ```text
 Image → Preprocessing → resize Hunyuan riêng → HunyuanOCR Base
       → strict/guarded JSON parser → classification/crop
-          text: SVTR CPU tùy chọn
-          formula/mixed: Hunyuan nguyên trạng, SVTR null
+          text/mixed: SVTR tùy chọn trên toàn bộ crop dòng
+          formula: Hunyuan nguyên trạng, SVTR null
       → Document Construct V1 preserve_predictions → JSON
 ```
 

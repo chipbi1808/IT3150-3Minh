@@ -129,96 +129,114 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); đã được c
 **Mô tả:** Cung cấp `OCRPipeline(config).run(image)` dùng workspace riêng mỗi lần và các runner/manifest đã có; model instances tạo ở init và dùng lại.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Ảnh → preprocessing → local Hunyuan → classification → SVTR tùy chọn → Construct policy mới → document JSON hoạt động với fake model.
-- [ ] Hai lần run dùng cùng model instance; lỗi từng stage có code/raw/issues và timing, không gọi remote API, MFR hoặc LLM ngầm.
-- [ ] ID/order/provenance/mapping giữ ổn định xuyên stage; pipeline không import Colab hoặc cần Drive path.
+- [x] Ảnh → preprocessing → local Hunyuan → classification → SVTR tùy chọn → Construct policy mới → document JSON hoạt động với fake model.
+- [x] Hai lần run dùng cùng model instance; lỗi từng stage có code/raw/issues và timing, không gọi remote API, MFR hoặc LLM ngầm.
+- [x] ID/order/provenance/mapping giữ ổn định xuyên stage; pipeline không import Colab hoặc cần Drive path.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_ocr_pipeline.py tests/test_ocr_lifecycle.py -q`; kiểm counts loader/inference, text/formula/mixed, SVTR off, failure và no-content.
 **Phụ thuộc:** T06, T07. **File dự kiến:** `src/ocr_pipeline/__init__.py`, `src/ocr_pipeline/pipeline.py`, `src/ocr_pipeline/errors.py`, `tests/test_ocr_pipeline.py`, `tests/test_ocr_lifecycle.py` (mới). **Cỡ:** M.
+
+**Evidence:** T08a schema optional metadata: 87 Construct tests pass. T08b: 7 integration/lifecycle tests pass, dùng stage thật với fake models; Base/Base+SVTR giữ LaTeX/order/geometry, SVTR failure không mất document, raw Hunyuan error giữ diagnostic. Startup lỗi propagate.
 
 ## T09 — CLI và vòng đời artifacts
 
 **Mô tả:** Thêm CLI cho runner, tùy chọn giữ artifacts local và cleanup mặc định phục vụ server.
 
 **Tiêu chí nghiệm thu:**
-- [ ] `python -m src.ocr_pipeline --config ... --input ... --output ...` dùng cùng `OCRPipeline`, có help và exit code tài liệu hóa.
-- [ ] Tạm files/crops/ảnh/raw được dọn khi thành công/lỗi; chế độ giữ diagnostic/artifact là opt-in, không ghi đè run cũ.
-- [ ] JSON còn prediction/raw/error/mapping cần local; crop references ghi rõ ephemeral nếu đã dọn, không chứa ảnh/base64; logs chỉ stage/timing/status mặc định.
+- [x] `python -m src.ocr_pipeline --config ... --input ... --output ...` dùng cùng `OCRPipeline`, có help và exit code tài liệu hóa.
+- [x] Tạm files/crops/ảnh/raw được dọn khi thành công/lỗi; chế độ giữ diagnostic/artifact là opt-in, không ghi đè run cũ.
+- [x] JSON còn prediction/raw/error/mapping cần local; crop references ghi rõ ephemeral nếu đã dọn, không chứa ảnh/base64; logs chỉ stage/timing/status mặc định.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_ocr_cli.py tests/test_ocr_lifecycle.py -q`; chạy `--help`, fake-model CLI và kiểm workspace/logs sau lỗi.
 **Phụ thuộc:** T08. **File dự kiến:** `src/ocr_pipeline/__main__.py`, `src/ocr_pipeline/pipeline.py`, `tests/test_ocr_cli.py` (mới), `tests/test_ocr_lifecycle.py`. **Cỡ:** M.
 
+**Evidence:** CLI/lifecycle 5 tests pass; full checkpoint D: 682 tests + 63 subtests (23.78s). CLI offline replay cùng runner, exit 0/2/1; workspace lỗi/success dọn và opt-in giữ document/artifacts.
+
 ### Checkpoint D — Pipeline dùng được qua Python/CLI
 
-- [ ] Full test suite local pass hoặc có lỗi được điều tra/ghi rõ, không bỏ test để đạt xanh.
-- [ ] Hai request giả lập dùng lại model; Base/Base+SVTR routing và LaTeX đúng, workspace được dọn.
+- [x] Full test suite local pass hoặc có lỗi được điều tra/ghi rõ, không bỏ test để đạt xanh.
+- [x] Hai request giả lập dùng lại model; Base/Base+SVTR routing và LaTeX đúng, workspace được dọn.
 
 ## T10 — FastAPI startup và health
+
+**Chia nhỏ:** T10a dependencies API/test tách runtime model (3 file); T10b app/lifespan/health/tests (3 file).
 
 **Mô tả:** Tạo app factory/lifespan, load một pipeline duy nhất, inject factory cho tests và công bố readiness/device thật.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Startup tạo model một lần; thiếu API key/config/model thì không báo ready giả; shutdown giải phóng tài nguyên.
-- [ ] `/health` có server status, readiness Hunyuan/SVTR và device; SVTR disabled được biểu diễn rõ.
-- [ ] Server source độc lập notebook, endpoint không chứa inference logic; document lifecycle dùng đúng một worker cho GPU.
+- [x] Startup tạo model một lần; thiếu API key/config/model thì không báo ready giả; shutdown giải phóng tài nguyên.
+- [x] `/health` có server status, readiness Hunyuan/SVTR và device; SVTR disabled được biểu diễn rõ.
+- [x] Server source độc lập notebook, endpoint không chứa inference logic; document lifecycle dùng đúng một worker cho GPU.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_ocr_api_health.py -q` qua lifespan/TestClient với fake pipeline, gồm startup failure và shutdown.
 **Phụ thuộc:** T08. **File dự kiến:** `src/ocr_server/__init__.py`, `src/ocr_server/app.py`, `tests/test_ocr_api_health.py` (mới); thêm dependency test HTTP vào `requirements-dev.txt` nếu cần. **Cỡ:** M.
+
+**Evidence:** 3 health/lifespan tests pass; model factory chạy đúng một lần, missing key/weights fail startup, chưa startup trả 503, shutdown close. FastAPI 0.167.0/uvicorn 0.56.0/multipart 0.0.34 đã cài kiểm pip check; warning TestClient httpx deprecated còn ghi nhận.
 
 ## T11 — Endpoint upload trả Document JSON
 
 **Mô tả:** Wrapper `/ocr` nhận ảnh, xác thực Bearer key environment, validate input và gọi pipeline dùng chung.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Multipart `image` hợp lệ trả JSON Construct giữ predictions/mapping, không trả ảnh/crop và không dùng envelope Hunyuan cũ.
-- [ ] Test thiếu/sai key, rỗng, giả MIME, ảnh lỗi/truncated, format ngoài allowlist, bytes/pixels vượt giới hạn; response theo mã lỗi trong plan.
-- [ ] Không ghi secret/ảnh/nội dung bài thi vào log hoặc disk bền mặc định; upload handle được đóng khi xong/lỗi.
+- [x] Multipart `image` hợp lệ trả JSON Construct giữ predictions/mapping, không trả ảnh/crop và không dùng envelope Hunyuan cũ.
+- [x] Test thiếu/sai key, rỗng, giả MIME, ảnh lỗi/truncated, format ngoài allowlist, bytes/pixels vượt giới hạn; response theo mã lỗi trong plan.
+- [x] Không ghi secret/ảnh/nội dung bài thi vào log hoặc disk bền mặc định; upload handle được đóng khi xong/lỗi.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_ocr_api_upload.py tests/test_ocr_api_health.py -q`; kiểm schema response, log capture và cleanup.
 **Phụ thuộc:** T09, T10. **File dự kiến:** `src/ocr_server/app.py`, `src/ocr_server/uploads.py`, `tests/test_ocr_api_upload.py` (hai file sau mới). **Cỡ:** M.
+
+**Evidence:** 10 API upload/health tests pass: auth, body cap trước multipart spool, format/MIME/bytes/pixels/truncated, JSON Construct, không log nội dung/key và cleanup. Wrapper chỉ gọi pipeline.
 
 ## T12 — Xử lý inference tuần tự cho demo
 
 **Mô tả:** Một lock dùng chung trong một server worker, giữ model load-once; xử lý lỗi/busy rõ ràng. Không thêm executor/scheduler, queue hữu hạn, queue deadline, execution timeout hoặc degraded state machine.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Blocking fake model chứng minh chỉ một inference dùng model tại một thời điểm; request khác có thể bị từ chối busy 429 ngay, không có hàng chờ riêng.
-- [ ] Lock và workspace được nhả/dọn trong finally sau khi inference thực sự kết thúc, kể cả caller ngắt/chạm timeout; không mở GPU slot sớm.
-- [ ] Lỗi model có response rõ và không retry ngầm; docs nêu one worker, client timeout và restart runtime khi OOM/treo. Health chỉ readiness/device theo T10, không thêm quản lý trạng thái nâng cao.
+- [x] Blocking fake model chứng minh chỉ một inference dùng model tại một thời điểm; request khác có thể bị từ chối busy 429 ngay, không có hàng chờ riêng.
+- [x] Lock và workspace được nhả/dọn trong finally sau khi inference thực sự kết thúc, kể cả caller ngắt/chạm timeout; không mở GPU slot sớm.
+- [x] Lỗi model có response rõ và không retry ngầm; docs nêu one worker, client timeout và restart runtime khi OOM/treo. Health chỉ readiness/device theo T10, không thêm quản lý trạng thái nâng cao.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_ocr_api_serialization.py tests/test_ocr_lifecycle.py -q`; dùng synchronization events, test busy/failure rồi request kế tiếp và slot còn giữ khi job vẫn chạy. Không sleep dài hoặc xây deadline scheduler để phục vụ test.
 **Phụ thuộc:** T11. **File dự kiến:** `src/ocr_server/app.py`, `tests/test_ocr_api_serialization.py` (mới), `tests/test_ocr_lifecycle.py`. **Cỡ:** M.
 
+**Evidence:** 15 API/lifecycle tests pass, full checkpoint E: 694 tests + 63 subtests (26.09s). Busy trả 429, lock giữ trong worker sau caller timeout và chỉ nhả khi inference xong; error recovery pass. Không queue/deadline scheduler. Còn một warning deprecation TestClient/httpx.
+
 ### Checkpoint E — API local
 
-- [ ] Health/upload/auth/limits/serialization/lifecycle pass với mock; API demo không lặp logic OCR.
-- [ ] Lock/finally giữ slot theo công việc đến lúc model dừng; không log nội dung/secret, không xây timeout scheduler.
+- [x] Health/upload/auth/limits/serialization/lifecycle pass với mock; API demo không lặp logic OCR.
+- [x] Lock/finally giữ slot theo công việc đến lúc model dừng; không log nội dung/secret, không xây timeout scheduler.
 
 ## T15 — Hai preset Base và Base + SVTR
 
 **Mô tả:** Chuẩn bị `base` và `base_svtr` để ablation OCR; không correction/mock LLM/E4 hoặc adapter VLM thứ hai. Không tái dùng nhãn E2 cũ cho nghĩa khác.
 
 **Tiêu chí nghiệm thu:**
-- [ ] `base` chỉ HunyuanOCR Base, `base_svtr` thêm SVTR đối chứng; đổi preset không đổi prompt/resize/precision/generation của Hunyuan.
-- [ ] Giữ originals, timing từng stage, IDs/geometry, raw/fixed/repair/errors, model/weights/prompt/config revision; LoRA nhãn riêng, không default.
-- [ ] Có input/trace cần đánh giá CER/WER/Formula CER, bỏ sót region, latency về sau; không sinh metric chất lượng từ mock hoặc yêu cầu correction interface.
+- [x] `base` chỉ HunyuanOCR Base, `base_svtr` thêm SVTR đối chứng; đổi preset không đổi prompt/resize/precision/generation của Hunyuan.
+- [x] Giữ originals, timing từng stage, IDs/geometry, raw/fixed/repair/errors, model/weights/prompt/config revision; LoRA nhãn riêng, không default.
+- [x] Có input/trace cần đánh giá CER/WER/Formula CER, bỏ sót region, latency về sau; không sinh metric chất lượng từ mock hoặc yêu cầu correction interface.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_ocr_presets.py -q`; cùng fixture qua hai preset, so Hunyuan input/config/output và kiểm SVTR call count 0 hoặc đúng số text regions.
 **Phụ thuộc:** T09. **File dự kiến:** `examples/ocr_benchmark_presets.json`, `src/ocr_pipeline/presets.py`, `tests/test_ocr_presets.py` (mới). **Cỡ:** M.
+
+**Evidence:** 3 preset/CLI tests pass. base/base_svtr chỉ đổi SVTR, cùng Hunyuan config/prompt, giữ originals/timings/hash và call counts. Không tạo LLM hoặc strong-VLM adapter/metric giả.
 
 ## T16 — Notebook triển khai chỉ điều phối runtime
 
 **Mô tả:** Tạo `deploy_ocr_colab.ipynb` dùng source repo; tái dùng Drive archive/cache, bổ sung SVTR weights, secrets và tunnel demo.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Có đủ bước GPU → Drive → clone/checkout → dependencies → weights → env → server → tunnel → health → upload/check JSON; không có class/parser/inference/API logic chép vào notebook.
-- [ ] In HEAD/branch để kiểm source; hỗ trợ branch remote hoặc clone rồi fetch Git bundle local khi chưa push; không tự push hoặc tải weights vào Git.
-- [ ] Paths/tokens cấu hình lúc chạy, không ghi secret vào output được commit; có stop server/tunnel và cleanup artifacts; weights/cache checksum được kiểm.
+- [x] Có đủ bước GPU → Drive → clone/checkout → dependencies → weights → env → server → tunnel → health → upload/check JSON; không có class/parser/inference/API logic chép vào notebook.
+- [x] In HEAD/branch để kiểm source; hỗ trợ branch remote hoặc clone rồi fetch Git bundle local khi chưa push; không tự push hoặc tải weights vào Git.
+- [x] Paths/tokens cấu hình lúc chạy, không ghi secret vào output được commit; có stop server/tunnel và cleanup artifacts; weights/cache checksum được kiểm.
 
 **Kiểm chứng:** Đọc lại notebook JSON, compile code cells sau khi xử lý notebook magics; kiểm không chứa secret/output/model logic. Chạy thứ tự từ runtime sạch trong T17; notebook validation không thay smoke test thật.
-**Phụ thuộc:** T02, T12. **File dự kiến:** `notebooks/deploy_ocr_colab.ipynb`, `scripts/prepare_ocr_colab_weights.py` (chỉ nếu cần tách thao tác cache dùng lại) (mới). **Cỡ:** S.
+**Phụ thuộc:** T02, T12. **File thực tế:** `notebooks/deploy_ocr_colab.ipynb`, `scripts/prepare_ocr_colab_weights.py`, `src/hunyuan_ocr/smoke.py`, `tests/test_ocr_deployment.py`. **Cỡ:** M (4 file code/test, không tính cập nhật tiến độ).
+
+**Evidence:** 6 deployment/preset tests pass: ZIP cache checksums Hunyuan/SVTR, traversal refusal, source smoke report raw/precision/VRAM, notebook 14 cells syntax/no outputs/no copied OCR logic. Chưa chạy notebook trên Colab.
 
 ## T17 — Smoke test model thật trên Colab
+
+**Pending:** chưa có runtime Colab GPU kết nối. Source smoke CLI và notebook đã sẵn sàng, không đánh dấu model thật/VRAM/formula separation đã kiểm. Tiếp tục T18/T19 local như plan cho phép.
 
 **Mô tả:** Chạy notebook triển khai từ runtime sạch trên baseline Hunyoan đã chốt, xác minh model và HTTP bằng ảnh mẫu được phép sử dụng. Ghi evidence thực; không tự đổi prompt/config cũ để vượt lỗi.
 
@@ -233,37 +251,43 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); đã được c
 ### Checkpoint F — Presets và Colab
 
 - [ ] Hai preset không phụ thuộc LLM; runtime mới chạy source Git/Bundle, không cần OCR logic trong notebook triển khai.
-- [ ] Model thật có evidence hoặc được ghi rõ chưa xác minh; mục chưa chạy vẫn unchecked.
+- [x] Model thật được ghi rõ chưa xác minh; T17/A-GPU giữ pending, không nhận mock thay evidence.
+
+**Partial:** presets/source syntax/HTTP local đã kiểm; clone/start/tunnel/model Hunyuan trên Colab chưa có runtime để chạy.
 
 ## T18 — Hướng dẫn và kiến trúc cuối
 
 **Mô tả:** Cập nhật tài liệu theo behavior cuối, phân biệt default pipeline mới và lệnh legacy benchmark. LLM thuộc branch sau, không là điều kiện hoàn thành OCR.
 
 **Tiêu chí nghiệm thu:**
-- [ ] README có Python/CLI/FastAPI, config/env, server dependencies riêng, one-worker/load-once/xử lý tuần tự, error codes và Colab/Bundle; ghi rõ baseline Hunyoan thay notebook API cũ.
-- [ ] Architecture/Construct docs phản ánh policy mới/legacy, contract/geometry/raw/fixed/repair/ephemeral refs; MFR không default, guarded repair chỉ bật sau kiểm chứng.
-- [ ] Chỉ tài liệu hóa hai preset OCR; LLM và API nâng cao là backlog, không thêm module/schema/tests LLM hoặc hướng dẫn như đã triển khai.
+- [x] README có Python/CLI/FastAPI, config/env, server dependencies riêng, one-worker/load-once/xử lý tuần tự, error codes và Colab/Bundle; ghi rõ baseline Hunyoan thay notebook API cũ.
+- [x] Architecture/Construct docs phản ánh policy mới/legacy, contract/geometry/raw/fixed/repair/ephemeral refs; MFR không default, guarded repair chỉ bật sau kiểm chứng.
+- [x] Chỉ tài liệu hóa hai preset OCR; LLM và API nâng cao là backlog, không thêm module/schema/tests LLM hoặc hướng dẫn như đã triển khai.
 
 **Kiểm chứng:** Chạy lệnh help/schema/import trong docs; đối chiếu ví dụ JSON/config/loader/prompt với source và notebook chuẩn. Không chạy lại model tốn kém khi chỉ sửa chữ không ảnh hưởng runtime.
 **Phụ thuộc:** T15, T17 (hoặc ghi rõ evidence Colab pending). **File dự kiến:** `README.md`, `docs/architecture.md`, `docs/document_construct.md`, `docs/ocr_colab_deployment.md` (file cuối mới). **Cỡ:** M.
+
+**Evidence:** README/architecture/Construct/Colab deployment đã cập nhật theo behavior thật; CLI/smoke/cache help và canonical validator pass; git diff --check pass. T17 và early GPU smoke pending được nêu rõ, không có LLM scope.
 
 ## T19 — Regression, review diff và bàn giao
 
 **Mô tả:** Chạy checks cuối, rà phạm vi/secret/weights và lập báo cáo 10 mục theo yêu cầu. Chỉ commit phần liên quan sau khi checks có kết quả, giữ nguyên thay đổi ngoài scope.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Full suite, canonical contract validator, CLI/API smoke có kết quả thực; test mới mock không cần GPU/download, regression legacy còn nguyên.
-- [ ] Báo đủ branch, trước/sau, files, contract, quyết định, test, CLI/API/Colab, hạn chế; task chưa kiểm thực tế không đánh dấu xong.
-- [ ] Diff không có secrets/weights/notebook outputs nhạy cảm hoặc thay đổi ngoài scope; commit chọn lọc, không push/merge/xóa branch.
+- [x] Full suite, canonical contract validator, CLI/API smoke có kết quả thực; test mới mock không cần GPU/download, regression legacy còn nguyên.
+- [x] Báo đủ branch, trước/sau, files, contract, quyết định, test, CLI/API/Colab, hạn chế; task chưa kiểm thực tế không đánh dấu xong.
+- [x] Diff không có secrets/weights/notebook outputs nhạy cảm hoặc thay đổi ngoài scope; commit chọn lọc, không push/merge/xóa branch.
 
 **Kiểm chứng:** `OMP_NUM_THREADS=1 .venv/bin/python -m pytest tests/ -q`; `.venv/bin/python -m src.contracts examples/pipeline_scenarios.json`; `git diff --check`; xem `git diff` và `git diff --cached`, notebook source/output trước commit. Tổng hợp evidence T17, không giả lập lại số đo.
 **Phụ thuộc:** T18. **File dự kiến:** `docs/ocr_refactor_validation.md` và cập nhật trạng thái `tasks/todo.md`. **Cỡ:** S.
 
+**Evidence:** Final full suite: 704 tests + 63 subtests pass (29.38s), 1 TestClient/httpx warning. Canonical validator, pip check, source/notebook compile, scoped Ruff F/E9 pass. Uvicorn TCP + CLI replay pass; native BF16 mutation caught; real SVTR CPU 3/3 tensor parity pass. T17/A-GPU pending rõ ràng. Report đủ 10 mục và file inventory; không push/merge.
+
 ### Checkpoint cuối
 
-- [ ] Tất cả yêu cầu trong plan/spec được đối chiếu với evidence; gap được nêu cụ thể.
+- [x] Tất cả yêu cầu trong plan/spec được đối chiếu với evidence; gap được nêu cụ thể.
 - [x] Người dùng đã chấp thuận kiến trúc/phạm vi và yêu cầu bắt đầu triển khai.
-- [ ] Không có task vượt 5 file mà chưa tách; không skip/xóa test hoặc giảm schema checks để vượt checkpoint.
+- [x] Không có task vượt 5 file mà chưa tách; không skip/xóa test hoặc giảm schema checks để vượt checkpoint.
 
 ## Backlog ngoài branch OCR
 

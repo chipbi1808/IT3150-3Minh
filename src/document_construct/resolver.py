@@ -24,7 +24,8 @@ def resolve_content(line, *, svtr_review_threshold=DEFAULT_REVIEW_THRESHOLD, sel
     if selection_policy not in ("legacy", "preserve_predictions"):
         raise ValueError("Unknown selection policy")
     if selection_policy == "preserve_predictions":
-        if line.get("svtr", {}).get("status") == "failed":
+        prediction = line.get("svtr")
+        if isinstance(prediction, dict) and prediction.get("status") == "failed":
             issues.append(issue("SVTR_UNAVAILABLE", "Countercheck failed; Hunyuan retained"))
         delimiter = classify_content(line["hunyuan_content"])["classification"]
         if delimiter["delimiter_status"] == "invalid":

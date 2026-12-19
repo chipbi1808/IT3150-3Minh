@@ -255,3 +255,8 @@ def test_pipeline_metadata_is_optional_but_stage_timings_are_nonnegative():
     validate_document(document)
     document['pipeline']['timings']['hunyuan']=-1
     with pytest.raises(ValueError):validate_document(document)
+
+
+def test_preserve_policy_tolerates_absent_countercheck_object():
+    result=resolve_content(line('source',svtr=None),selection_policy='preserve_predictions')
+    assert result['selected_content']=='source' and result['is_provisional']

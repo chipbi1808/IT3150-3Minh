@@ -1,0 +1,59 @@
+import json
+from pathlib import Path
+import zipfile
+from PIL import Image
+import pytest
+from scripts.prepare_ocr_colab_weights import prepare_weights
+from src.hunyuan_ocr.smoke import smoke_report
+from tests import test_svtr_bundle
+
+bundles = test_svtr_bundle.bundles  # Reuse the tiny checksum-valid export fixture.
+
+
+def test_weights_cache_is_verified_and_never_overwrites_other_content(tmp_path):
+    archive=tmp_path/'weights.zip'
+    with zipfile.ZipFile(archive,'w') as z:
+        z.writestr('config.json','{}');z.writestr('model.safetensors',b'placeholder')
+    dest=tmp_path/'runtime-model'
+    report=prepare_weights(archive,dest,'hunyuan')
+    assert report['archive_sha256'] and (dest/'config.json').is_file()
+    assert prepare_weights(archive,dest,'hunyuan')==report
+    (dest/'model.safetensors').unlink()
+    with pytest.raises(ValueError):prepare_weights(archive,dest,'hunyuan')
+
+
+def test_archive_path_traversal_is_refused(tmp_path):
+    archive=tmp_path/'evil.zip'
+    with zipfile.ZipFile(archive,'w') as z:z.writestr('../escape',b'data')
+    with pytest.raises(ValueError):prepare_weights(archive,tmp_path/'model','hunyuan')
+    assert not (tmp_path/'escape').exists() and not (tmp_path/'model').exists()
+
+
+def test_gpu_smoke_report_keeps_raw_precision_and_vram_but_needs_human_review():
+    class Fake:
+        def describe(self):return {'device':'cuda:0','precision':'fp16','bf16_native':False,'bf16_emulation_only':True}
+        def generate(self,image):
+            return '[{"box":[0,0,500,500],"text":"$a$"}]',{'truncated':False,'peak_vram_bytes':123}
+    report=smoke_report({},Image.new('RGB',(10,10)),client=Fake())
+    assert report['models']['precision']=='fp16' and report['generation']['peak_vram_bytes']==123
+    assert report['raw_output'] and report['formula_separation']=='requires_human_review'
+    assert report['regions'][0]['text']=='$a$'
+
+
+def test_svtr_cache_reuses_existing_export_checksum_contract(tmp_path,bundles):
+    source,_=bundles
+    archive=tmp_path/'svtr.zip'
+    with zipfile.ZipFile(archive,'w') as z:
+        for path in source.iterdir():z.write(path,path.name)
+    result=prepare_weights(archive,tmp_path/'svtr','svtr')
+    assert result['kind']=='svtr' and 'export_manifest.json' in result['files']
+
+
+def test_deployment_notebook_only_orchestrates_repository_code():
+    notebook=json.loads(Path('notebooks/deploy_ocr_colab.ipynb').read_text())
+    for index,cell in enumerate(notebook['cells']):
+        if cell['cell_type']=='code':
+            source=''.join(cell['source']);compile(source,f'cell{index}','exec')
+            assert not cell['outputs']
+            for forbidden in ['def infer(', 'def parse(', 'model.generate(', 'FastAPI(', 'repair_latex_json(']:
+                assert forbidden not in source

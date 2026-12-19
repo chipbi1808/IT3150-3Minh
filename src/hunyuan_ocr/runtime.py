@@ -89,6 +89,8 @@ class LocalHunyuanOCRClient:
         return raw, {'generated_tokens': count, 'truncated': count >= h['max_new_tokens'] and not terminated,
                      'elapsed_seconds': monotonic() - started, 'original_size': list(original_size),
                      'inference_size': list(image.size),
+                     'preprocessed_to_inference': [[image.width/original_size[0],0,0],[0,image.height/original_size[1],0],[0,0,1]],
+                     'inference_to_preprocessed': [[original_size[0]/image.width,0,0],[0,original_size[1]/image.height,0],[0,0,1]],
                      'peak_vram_bytes': self.torch.cuda.max_memory_allocated(self.model.device) if cuda else None}
 
     def recognize(self, png):

@@ -9,7 +9,7 @@ Tạo `feature/ocr-pipeline-colab` từ HEAD mới nhất của `vlm-pipeline`. 
 
 Branch OCR chỉ xuất JSON giữ prediction/metadata cho local dùng về sau. **T13/T14 về LLM được chuyển toàn bộ sang branch riêng**, đề xuất `feature/llm-correction-local`; không tạo interface, schema, prompt, provider, validation hoặc tests LLM trong branch này. Benchmark hiện tại chỉ gồm HunyuanOCR Base và Base + SVTR. API ưu tiên demo một người: API key, giới hạn ảnh, load model một lần, xử lý tuần tự, lỗi rõ ràng; chưa làm scheduler, queue hữu hạn, execution timeout hoặc degraded-health.
 
-Không thêm MFR/MFD/DB++/VLM thứ hai vào default inference. Giữ code/test legacy cho benchmark. Không fine-tune, xây multi-agent, frontend, RAG hoặc grading. Lượt cập nhật kế hoạch này bảo toàn code và sửa tài liệu trên `vlm-pipeline`; chưa chuyển branch hay triển khai refactor. Không tự push/merge/xóa branch.
+Không thêm MFR/MFD/DB++/VLM thứ hai vào default inference. Giữ code/test legacy cho benchmark. Không fine-tune, xây multi-agent, frontend, RAG hoặc grading. Người dùng đã chấp thuận kiến trúc/phạm vi và yêu cầu triển khai. Branch `feature/ocr-pipeline-colab` đã được tạo; tiến độ/evidence thực tế ở `todo.md` và `docs/ocr_refactor_validation.md`. Không tự push/merge/xóa branch.
 
 ## Hiện trạng và commit bảo toàn
 
@@ -193,6 +193,10 @@ Full suite: `OMP_NUM_THREADS=1 .venv/bin/python -m pytest tests/ -q`. Contract: 
 
 Done OCR: unified runner, Base/SVTR đúng vai trò, LaTeX/IDs/order giữ nguyên, default không MFR, Construct tương thích, CLI/FastAPI hoạt động, notebook triển khai mỏng, source không Colab dependency, hai benchmark presets, tests/docs/evidence. **Không phụ thuộc LLM hoặc cơ chế API nâng cao.** T19 báo đủ branch, kiến trúc trước/sau, files, contract, quyết định, test thật, CLI/API/Colab và hạn chế; chỉ commit file liên quan, không push/merge/xóa branch.
 
-## Kết quả local của lượt cập nhật kế hoạch
+## Baseline trước triển khai
 
-Đã chạy lại suite trên nền hiện có: **625 tests passed, 63 subtests passed, 45.51 giây**. Bản xuất riêng bằng `git archive` từ commit nền `fa720fb` cũng đạt **625 tests, 63 subtests, 34.86 giây**, không dựa vào source/fixtures untracked hoặc weights local. Canonical contract validator pass. Một mutation điều kiện bbox trong bản sao tạm bị suite adapter bắt (9 failed, 34 passed); source thật không bị sửa. Đã rà danh sách commit để loại secret/weights và dọn output notebook OCR; source notebook giữ nguyên, code cells kiểm syntax, chưa thực thi GPU. Đã kiểm 17 task có ba tiêu chí mỗi task, dependency đúng thứ tự, liên kết nội bộ và prompt khớp notebook. Đây là baseline trước refactor, không phải bằng chứng pipeline/server theo kế hoạch đã có. Chưa chạy lại model thật hoặc deploy Colab trong lượt này.
+Đã chạy lại suite trên nền hiện có: **625 tests passed, 63 subtests passed, 45.51 giây**. Bản xuất riêng bằng `git archive` từ commit nền `fa720fb` cũng đạt **625 tests, 63 subtests, 34.86 giây**, không dựa vào source/fixtures untracked hoặc weights local. Canonical contract validator pass. Một mutation điều kiện bbox trong bản sao tạm bị suite adapter bắt (9 failed, 34 passed); source thật không bị sửa. Đã rà danh sách commit để loại secret/weights và dọn output notebook OCR; source notebook giữ nguyên, code cells kiểm syntax, chưa thực thi GPU. Đã kiểm 17 task có ba tiêu chí mỗi task, dependency đúng thứ tự, liên kết nội bộ và prompt khớp notebook. Đây là baseline trước refactor, không phải bằng chứng pipeline/server theo kế hoạch đã có. Chưa chạy HunyuanOCR model thật/GPU hoặc deploy Colab trong lượt này; SVTR CPU tensor parity đã được kiểm ở giai đoạn triển khai, xem evidence.
+
+## Tiến độ triển khai cuối local
+
+T01–T12, T15, T16, T18/T19 đã được kiểm và commit; full suite 704 tests + 63 subtests pass. Checkpoint A-GPU và T17 vẫn pending vì chưa có runtime Colab. Báo cáo cuối: [ocr_refactor_validation.md](../docs/ocr_refactor_validation.md). Không push/merge; LLM/RAG/grading/frontend không được triển khai.

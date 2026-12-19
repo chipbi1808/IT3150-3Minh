@@ -18,9 +18,20 @@ def issue(code, message, severity="warning", **refs):
     return {"code": code, "message": message, "severity": severity, **refs}
 
 
-def resolve_content(line, *, svtr_review_threshold=DEFAULT_REVIEW_THRESHOLD):
+def resolve_content(line, *, svtr_review_threshold=DEFAULT_REVIEW_THRESHOLD, selection_policy="legacy"):
     check_threshold(svtr_review_threshold)
     issues = []
+    if selection_policy not in ("legacy", "preserve_predictions"):
+        raise ValueError("Unknown selection policy")
+    if selection_policy == "preserve_predictions":
+        if line.get("svtr", {}).get("status") == "failed":
+            issues.append(issue("SVTR_UNAVAILABLE", "Countercheck failed; Hunyuan retained"))
+        delimiter = classify_content(line["hunyuan_content"])["classification"]
+        if delimiter["delimiter_status"] == "invalid":
+            issues.append(issue("MALFORMED_LATEX_DELIMITERS", "Malformed source math delimiters retained"))
+        return {"selected_content": line["hunyuan_content"], "selected_source": "hunyuan",
+                "verification_status": "unverified", "is_provisional": True,
+                "reason": "PRESERVE_PREDICTIONS", "issues": issues}
     finals = [line[key] for key in ("final_text", "final_content") if key in line]
     invalid_final = any(value is not None and not isinstance(value, str) for value in finals)
     strings = [value for value in finals if isinstance(value, str)]

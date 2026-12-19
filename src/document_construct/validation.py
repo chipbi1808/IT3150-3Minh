@@ -45,7 +45,8 @@ def validate_document(document):
             if line_error(original, page) or line["line_id"] in seen:
                 raise ValueError("Invalid or duplicated document line")
             seen.add(line["line_id"])
-            selection = resolve_content(original, svtr_review_threshold=document["policy"]["svtr_review_threshold"])
+            selection = resolve_content(original, svtr_review_threshold=document["policy"]["svtr_review_threshold"],
+                                        selection_policy=document["policy"].get("selection_policy", "legacy"))
             if any(line["construct"][key] != value for key, value in selection.items()):
                 raise ValueError("Document selection differs from content/review policy")
     expected = deepcopy(document)

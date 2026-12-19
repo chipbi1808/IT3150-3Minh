@@ -175,3 +175,26 @@ def test_cli_reports_bad_model_without_completion(tmp_path, capsys):
     code = main(["--crop", str(crop), "--artifact-root", str(tmp_path), "--model-dir", str(tmp_path / "absent"), "--run-id", "cli"])
     assert code == 1 and "failed" in capsys.readouterr().err
     assert not (tmp_path / "outputs/svtr/cli/manifest.json").exists()
+
+
+def test_countercheck_inference_failure_is_warning_with_null_and_originals(tmp_path):
+    manifest,_=classified(tmp_path,['first','second','$x$'])
+    class OneFailure(FakeRecognizer):
+        def recognize_bytes(self,data,**kwargs):
+            if not self.calls:
+                self.calls.append(data)
+                raise RuntimeError('model failed')
+            return super().recognize_bytes(data,**kwargs)
+    result=pipeline.run_svtr(manifest,tmp_path,'svtr',recognizer=OneFailure(),tolerate_region_errors=True)
+    enriched=read_json(tmp_path/result['pages'][0]['ocr_path'])
+    a,b,c=enriched['lines']
+    assert result['status']=='review_required'
+    assert a['hunyuan_content']=='first' and a['svtr']['text'] is None
+    assert a['svtr']['confidence'] is None and a['svtr']['issues']
+    assert b['svtr']['status']=='ok' and c['svtr']['status']=='skipped'
+
+
+def test_unsupported_device_is_configuration_failure_before_weights():
+    from src.svtr.model import SVTRRecognizer
+    with pytest.raises(ValueError,match='cpu'):
+        SVTRRecognizer('missing',device='cuda')

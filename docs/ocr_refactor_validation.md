@@ -1,0 +1,37 @@
+# OCR refactor — evidence
+
+Ngày: 11/12/2026. Branch: `feature/ocr-pipeline-colab`, nền `c3ac6e6`.
+
+## T01
+
+Đã tạo branch từ HEAD có đủ 5 commit source và notebook chuẩn. Baseline đã kiểm: 625 tests + 63 subtests pass; Git archive nền cũng pass.
+
+Thay đổi ngoài scope giữ nguyên: xóa `ke_hoach.pdf`, `.codex/`, hai notebook tạo dữ liệu untracked. Không đưa chúng vào commit. `.env`, weights, data và runtime outputs bị ignore. Không push/merge.
+
+## Checkpoint A-GPU / T17
+
+Pending: local Torch 2.7.1+cpu, Transformers 4.52.3 phục vụ legacy MFR; chưa có runtime Colab kết nối. Không thay môi trường legacy bằng Transformers 5.13.0. OCR server dùng dependencies/môi trường riêng. Chưa chạy load/generate/precision/VRAM hoặc formula separation trên GPU trong lượt này.
+
+## T02
+
+RED trước implementation; 12 focused tests pass, full checkpoint A: 637 tests + 63 subtests pass (46.47s). Kiểm BF16 native loại emulation, FP16 tường minh và exact config/prompt. Checkpoint A-GPU pending: chưa có runtime Colab.
+
+## T03
+
+89 focused tests pass; strict bắt single-backslash JSON escapes hợp lệ nhưng sai LaTeX, guarded chỉ whitelist trong dollar math. Đã tái hiện/sửa ca thiếu delimiter bị JSON decode thành control character. Không parser LaTeX tổng quát.
+
+## T04
+
+84 focused tests pass; full checkpoint B 666 tests + 63 subtests pass (23.56s). Source polygon/bbox ánh xạ mọi góc, crop giữ ảnh chất lượng cao; raw/fixed/generation/repair lưu trong OCR page.
+
+## T05
+
+RED import guard xác nhận MFR bị import mặc định; chuyển import vào nhánh mfr_manifest. 20 tests optional/MFR legacy pass.
+
+## T06
+
+148 tests Construct/pipeline/MFR/optional pass tại checkpoint C. Policy mới preserve_predictions giữ originals, legacy/schema/semantic validation vẫn pass.
+
+## T07
+
+47 SVTR tests pass. Lỗi inference riêng region được giữ diagnostic/text null; runner có tolerate_region_errors, legacy mặc định không đổi. Device khác CPU fail trước đọc weights.

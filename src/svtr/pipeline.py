@@ -65,7 +65,16 @@ def recognize_line(root, directory, line, get_recognizer):
     inputs = directory / "recognition_inputs"
     inputs.mkdir(exist_ok=True)
     path = inputs / f"line_{line['reading_order']:04d}.png"
-    result = get_recognizer().recognize_bytes(data, input_path=path)
+    active = get_recognizer()  # Initialization/configuration failures must propagate.
+    try:
+        result = active.recognize_bytes(data, input_path=path)
+    except (RuntimeError, ValueError) as error:
+        record.update(status="failed", issues=[{"code": "SVTR_REGION_INFERENCE_FAILED",
+                      "message": f"Countercheck failed ({type(error).__name__}); Hunyuan retained"}])
+        return record
+    if result.get("status") == "failed":
+        result = {**result, "text": None, "confidence": None}
+
     record.update(result)
     if record["model_input"] is not None:
         record["model_input"]["path"] = Path(record["model_input"]["path"]).relative_to(root).as_posix()
@@ -74,18 +83,19 @@ def recognize_line(root, directory, line, get_recognizer):
     return record
 
 
-def process_page(root, directory, source, get_recognizer):
+def process_page(root, directory, source, get_recognizer, *, tolerate_region_errors=False):
     lines = [recognize_line(root, directory, line, get_recognizer) for line in source["lines"]]
     summary = counts(lines)
     status = source["status"]
     if summary["failed"]:
-        status = "failed"
+        status = ("review_required" if tolerate_region_errors and status != "failed" else "failed")
     elif summary["empty"] and status != "failed":
         status = "review_required"
     return lines, summary, status
 
 
-def run_svtr(classification_manifest, artifact_root, run_id, model_dir=DEFAULT_MODEL, *, recognizer=None):
+def run_svtr(classification_manifest, artifact_root, run_id, model_dir=DEFAULT_MODEL, *, recognizer=None,
+             tolerate_region_errors=False):
     root = Path(artifact_root).resolve(strict=True)
     manifest, manifest_bytes, source_path = load_manifest(root, classification_manifest)
     run = reserve_run(root, run_id)
@@ -120,7 +130,7 @@ def run_svtr(classification_manifest, artifact_root, run_id, model_dir=DEFAULT_M
             else:
                 result["issues"] = deepcopy(source["issues"])
                 result["lines"], result["counts"], result["status"] = process_page(
-                    root, directory, source, get_recognizer
+                    root, directory, source, get_recognizer, tolerate_region_errors=tolerate_region_errors
                 )
                 try:
                     enriched = enrich_ocr(root, source, result, active.describe() if active is not None else None)

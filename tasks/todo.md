@@ -1,16 +1,16 @@
 # Checklist: OCR Pipeline và Colab
 
 Ngày lập: 11/12/2026. Thiết kế và phạm vi: [plan.md](plan.md).
-Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); refactor chưa triển khai. T13/T14 chuyển sang branch LLM riêng, không nằm trong checklist OCR. Nền hiện có đã được commit theo plan. Đường dẫn mới là đề xuất, đường dẫn cũ đã đối chiếu source. S = 1–2 file, M = 3–5 file; nếu phát sinh hơn 5 file thì tách task. Các lệnh dùng `.venv/bin/python` local; trên Colab thay bằng Python của runtime. Không cần chạy GPU cho unit tests.
+Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); đã được chấp thuận, đang triển khai tuần tự. T13/T14 chuyển sang branch LLM riêng, không nằm trong checklist OCR. Nền hiện có đã được commit theo plan. Đường dẫn mới là đề xuất, đường dẫn cũ đã đối chiếu source. S = 1–2 file, M = 3–5 file; nếu phát sinh hơn 5 file thì tách task. Các lệnh dùng `.venv/bin/python` local; trên Colab thay bằng Python của runtime. Không cần chạy GPU cho unit tests.
 
 ## T01 — Tạo branch từ nền đã commit
 
 **Mô tả:** Nền OCR đã được bảo toàn bằng 5 commit trên `vlm-pipeline` (xem plan). Khi bắt đầu refactor, kiểm lại Git và tạo `feature/ocr-pipeline-colab` từ HEAD mới nhất có cả notebook chuẩn/kế hoạch. Không commit lại toàn bộ working tree hoặc đưa thay đổi ngoài scope vào branch.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Branch feature xuất phát từ HEAD đã chứa đủ preprocessing/Hunyuan/classification/SVTR/Construct và notebook `Hunyoan.ipynb`; không quay về `4edea95`.
-- [ ] Ghi HEAD nền và inventory thay đổi còn lại; `.env`, weights, data/outputs và notebook outputs nhạy cảm không vào index.
-- [ ] Code nền không đổi hành vi, snapshot/commit khôi phục được; không push/merge/xóa branch hoặc làm mất thay đổi ngoài scope.
+- [x] Branch feature xuất phát từ HEAD đã chứa đủ preprocessing/Hunyuan/classification/SVTR/Construct và notebook `Hunyoan.ipynb`; không quay về `4edea95`.
+- [x] Ghi HEAD nền và inventory thay đổi còn lại; `.env`, weights, data/outputs và notebook outputs nhạy cảm không vào index.
+- [x] Code nền không đổi hành vi, snapshot/commit khôi phục được; không push/merge/xóa branch hoặc làm mất thay đổi ngoài scope.
 
 **Kiểm chứng:** `git status --short --branch`, `git log`, `git diff --check`; đối chiếu 5 commit bảo toàn và commit notebook/plan. Baseline local đã chạy: 625 tests + 63 subtests pass; chỉ chạy lại suite nếu source/nền thay đổi.
 **Phụ thuộc:** Không. **File dự kiến:** `docs/ocr_refactor_validation.md` (mới, ghi branch/revision/evidence). **Cỡ:** S.
@@ -20,89 +20,111 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); refactor chưa 
 **Mô tả:** Trích luồng cuối `INLINE_PROMPT_V2` và loader/infer/resize cần thiết từ `notebooks/Hunyoan.ipynb` vào backend `OCRClient` in-process. Tập trung config và tách dependencies server; không dùng notebook API cũ làm baseline.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Pin `transformers==5.13.0`, processor `backend="pil"`, default attention không ép SDPA, Base không LoRA; giữ nguyên `INLINE_PROMPT_V2` và hash/revision.
-- [ ] MAX_PIXELS=1048576, MAX_SIDE=1600, MAX_NEW_TOKENS=4096, sampling tắt, penalty 1.08, cache bật; precision theo capability, model path/device độc lập và SVTR toggle. Không có correction config.
-- [ ] Loader injection/generation metadata/describe có test, init không tải prompt động; runtime lỗi không tự đổi baseline. Ghi matrix packages/GPU đã kiểm hoặc chưa kiểm.
+- [x] Pin `transformers==5.13.0`, processor `backend="pil"`, default attention không ép SDPA, Base không LoRA; giữ nguyên `INLINE_PROMPT_V2` và hash/revision.
+- [x] MAX_PIXELS=1048576, MAX_SIDE=1600, MAX_NEW_TOKENS=4096, sampling tắt, penalty 1.08, cache bật; precision chỉ BF16 native (loại emulation), cho phép FP16 tường minh/T4, model path/device độc lập và SVTR toggle. Không có correction config.
+- [x] Loader injection/generation metadata/describe có test, init không tải prompt động; runtime lỗi không tự đổi baseline. Ghi matrix packages/GPU đã kiểm hoặc chưa kiểm.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_hunyuan_runtime.py -q`; so prompt/config với cell 0/3/7/20/21 của Hunyoan (0-based), test exact loader kwargs và không ép attention. Nếu có GPU, smoke một generation, ghi dtype/device/VRAM; mock không thay evidence thật.
 **Phụ thuộc:** T01. **File dự kiến:** `src/hunyuan_ocr/runtime.py`, `src/ocr_pipeline/config.py`, `examples/ocr_server_config.json`, `requirements-ocr-server.txt`, `tests/test_hunyuan_runtime.py` (mới). **Cỡ:** M.
 
+**Evidence:** RED trước implementation; 12 focused tests pass, full checkpoint A: 637 tests + 63 subtests pass (46.47s). Kiểm BF16 native loại emulation, FP16 tường minh và exact config/prompt. Checkpoint A-GPU pending: chưa có runtime Colab.
+
 ### Checkpoint A — Nền an toàn
 
-- [ ] Branch/snapshot/source clone được xác định; không mất thay đổi cũ.
-- [ ] Config/loader khớp Hunyoan chuẩn, có test; tương thích GPU là evidence thực hoặc ghi pending rõ ràng.
+- [x] Branch/snapshot/source clone được xác định; không mất thay đổi cũ.
+- [x] Config/loader khớp Hunyoan chuẩn, có test; tương thích GPU là evidence thực hoặc ghi pending rõ ràng.
+
+### Checkpoint A-GPU — Ngay sau T02
+
+**Pending:** local chỉ có Torch CPU, chưa có runtime Colab kết nối.
+
+- [ ] Load model thật và xác nhận prompt chuẩn/hash.
+- [ ] Kiểm raw output, tách formula/text, native BF16 so với emulation/FP16 và peak VRAM.
+- [ ] Lưu evidence thật hoặc tiếp tục giữ pending; không tự thay baseline thiếu đối chiếu.
 
 ## T03 — Parser strict và guarded LaTeX repair
 
-**Mô tả:** Tách parser raw JSON array khỏi envelope adapter. Lấy `repair_latex_json` notebook chuẩn làm candidate để kiểm thử có giới hạn; strict là mặc định, guarded opt-in.
+**Mô tả:** Tách parser raw JSON array khỏi envelope adapter. Lấy `repair_latex_json` notebook chuẩn làm candidate để kiểm thử có giới hạn; strict là mặc định, guarded opt-in. Ưu tiên lỗi thực tế HunyuanOCR, không xây parser LaTeX tổng quát.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Code fences/JSON/schema/bbox/order được kiểm nghiêm; kiểm raw math và decoded để bắt cả `\frac`/`\beta`/`\text` bị JSON decode thành ký tự điều khiển. Không bỏ row lỗi/renumber hoặc tự nhận output cắt token là thành công.
-- [ ] Guarded chỉ sửa escaping trong trường text/math `$…$`/`$$…$$` chắc chắn, giữ phần ngoài math và escape đúng; revalidate sau sửa, lưu raw/fixed/repair events riêng. Ca mơ hồ/không khôi phục chắc chắn phải lỗi.
-- [ ] Golden expected độc lập bao phủ escape JSON hợp lệ nhưng đổi LaTeX, escape không hợp lệ, nhiều span, linebreak/backslash/quote, Unicode, delimiter hỏng/truncation; strict mặc định không âm thầm sửa và guarded chưa pass thì không bật deploy.
+- [x] Code fences/JSON/schema/bbox/order được kiểm nghiêm; kiểm raw math và decoded để bắt cả `\frac`/`\beta`/`\text` bị JSON decode thành ký tự điều khiển. Không bỏ row lỗi/renumber hoặc tự nhận output cắt token là thành công.
+- [x] Guarded chỉ sửa escaping trong trường text/math `$…$`/`$$…$$` chắc chắn, giữ phần ngoài math và escape đúng; revalidate sau sửa, lưu raw/fixed/repair events riêng. Ca mơ hồ/không khôi phục chắc chắn phải lỗi.
+- [x] Golden expected độc lập bao phủ escape JSON hợp lệ nhưng đổi LaTeX, escape không hợp lệ, nhiều span, linebreak/backslash/quote, Unicode, delimiter hỏng/truncation; strict mặc định không âm thầm sửa và guarded chưa pass thì không bật deploy.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_hunyuan_parser.py tests/test_hunyuan_adapter.py tests/test_hunyuan_recording.py -q`; test input raw và expected literal độc lập với helper, gồm ca strict parse thành công nhưng phải từ chối công thức hỏng.
 **Phụ thuộc:** T02. **File dự kiến:** `src/hunyuan_ocr/parser.py` (mới), `src/hunyuan_ocr/runtime.py`, `tests/test_hunyuan_parser.py` (mới). **Cỡ:** M.
+
+**Evidence:** 89 focused tests pass; strict bắt single-backslash JSON escapes hợp lệ nhưng sai LaTeX, guarded chỉ whitelist trong dollar math. Đã tái hiện/sửa ca thiếu delimiter bị JSON decode thành control character. Không parser LaTeX tổng quát.
 
 ## T04 — Tách ảnh inference khỏi ảnh crop
 
 **Mô tả:** Dùng preprocessing hiện có, resize riêng cho Hunyuan và ghi mapping đầy đủ; crop SVTR trên ảnh preprocessing chất lượng cao.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Resize giữ tỷ lệ, tuân cả max pixels/max side sau rounding, không giảm ảnh nguồn dùng crop.
-- [ ] Giữ bbox normalized, bbox pixel, raw box và transforms giữa ba frame; crop không vượt ảnh và không mất dấu do đổi nhầm frame.
-- [ ] EXIF/deskew/resize và ảnh cực dài có geometry test; ảnh xoay dùng polygon/enclosing bbox đúng nghĩa.
+- [x] Resize giữ tỷ lệ, tuân cả max pixels/max side sau rounding, không giảm ảnh nguồn dùng crop.
+- [x] Giữ bbox normalized, bbox pixel, raw box và transforms giữa ba frame; crop không vượt ảnh và không mất dấu do đổi nhầm frame.
+- [x] EXIF/deskew/resize và ảnh cực dài có geometry test; ảnh xoay dùng polygon/enclosing bbox đúng nghĩa.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_ocr_geometry.py tests/test_preprocessing_geometry.py tests/test_preprocessing_quality.py tests/test_hunyuan_integration.py -q` với ảnh tổng hợp có dấu/mốc góc và tọa độ kỳ vọng.
 **Phụ thuộc:** T03. **File dự kiến:** `src/hunyuan_ocr/images.py` (mới), `src/hunyuan_ocr/runtime.py`, `src/hunyuan_ocr/adapter.py`, `src/hunyuan_ocr/artifacts.py`, `tests/test_ocr_geometry.py` (mới). **Cỡ:** M.
 
+**Evidence:** 84 focused tests pass; full checkpoint B 666 tests + 63 subtests pass (23.56s). Source polygon/bbox ánh xạ mọi góc, crop giữ ảnh chất lượng cao; raw/fixed/generation/repair lưu trong OCR page.
+
 ### Checkpoint B — Hunyuan và geometry
 
-- [ ] Raw fixture → strict/guarded parser → bbox/crop giữ text/LaTeX/order; ca escape mơ hồ bị từ chối.
-- [ ] Regression remote client/recording/preprocessing không đổi; lỗi parser có diagnostic rõ.
+- [x] Raw fixture → strict/guarded parser → bbox/crop giữ text/LaTeX/order; ca escape mơ hồ bị từ chối.
+- [x] Regression remote client/recording/preprocessing không đổi; lỗi parser có diagnostic rõ.
 
 ## T05 — Cô lập nhánh MFR legacy
 
 **Mô tả:** Chỉ import/chạy helper MFR khi caller legacy truyền `mfr_manifest`; giữ nguyên implementation, CLI và test benchmark cũ.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Import và chạy Construct không MFR thành công khi runtime MFR không có; default path không gọi hoặc import nhánh MFR.
-- [ ] Caller legacy với manifest MFR vẫn ghép đúng provenance và prediction.
-- [ ] Không xóa MFR/MFD/DB++ code/schema để làm test pass.
+- [x] Import và chạy Construct không MFR thành công khi runtime MFR không có; default path không gọi hoặc import nhánh MFR.
+- [x] Caller legacy với manifest MFR vẫn ghép đúng provenance và prediction.
+- [x] Không xóa MFR/MFD/DB++ code/schema để làm test pass.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_document_construct_mfr.py tests/test_document_construct_optional.py -q`; import guard trong subprocess kiểm nhánh mặc định.
 **Phụ thuộc:** T01. **File dự kiến:** `src/document_construct/pipeline.py`, `tests/test_document_construct_optional.py` (mới). **Cỡ:** S.
+
+**Evidence:** RED import guard xác nhận MFR bị import mặc định; chuyển import vào nhánh mfr_manifest. 20 tests optional/MFR legacy pass.
 
 ## T06 — Construct giữ hai prediction theo policy mới
 
 **Mô tả:** Thêm `selection_policy="preserve_predictions"` cho `construct_document` để runner mới gọi tường minh; giữ default legacy cho API/CLI Construct cũ. Thread policy qua assembly/resolver/validator, mở rộng schema có kiểm soát.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Policy mới không tự chọn SVTR thắng, không tạo final/verified; giữ Hunyuan/SVTR/LaTeX/IDs/order/transforms/inventory.
-- [ ] Schema và semantic validator kiểm đúng policy tạo artifact, artifact legacy vẫn xác thực và tái dựng được.
-- [ ] Formula/mixed không bị SVTR thay toàn dòng; Construct không gọi LLM hoặc model.
+- [x] Policy mới không tự chọn SVTR thắng, không tạo final/verified; giữ Hunyuan/SVTR/LaTeX/IDs/order/transforms/inventory.
+- [x] Schema và semantic validator kiểm đúng policy tạo artifact, artifact legacy vẫn xác thực và tái dựng được.
+- [x] Formula/mixed không bị SVTR thay toàn dòng; Construct không gọi LLM hoặc model.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_document_construct.py tests/test_document_construct_pipeline.py tests/test_document_construct_mfr.py -q`; thêm ca policy mới và giữ assertion legacy có ý nghĩa.
 **Phụ thuộc:** T05. **File dự kiến:** `src/document_construct/resolver.py`, `src/document_construct/assembly.py`, `src/document_construct/validation.py`, `schemas/document.schema.json`, `tests/test_document_construct.py`. **Cỡ:** M.
 
+**Evidence:** 148 tests Construct/pipeline/MFR/optional pass tại checkpoint C. Policy mới preserve_predictions giữ originals, legacy/schema/semantic validation vẫn pass.
+
 ### Checkpoint C — Contract tương thích
 
-- [ ] Artifact legacy và policy mới cùng có test; không hạ mức xác thực schema.
-- [ ] MFR độc lập với luồng mặc định; không có prediction nào bị ghi đè.
+- [x] Artifact legacy và policy mới cùng có test; không hạ mức xác thực schema.
+- [x] MFR độc lập với luồng mặc định; không có prediction nào bị ghi đè.
 
 ## T07 — SVTR routing và cấu hình device
 
 **Mô tả:** Tái sử dụng recognizer/weights/padding, cho phép runner truyền instance dùng lại và device cấu hình riêng; không thay model recognition.
 
 **Tiêu chí nghiệm thu:**
-- [ ] Text có crop hợp lệ chạy SVTR; formula/mixed bypass, text prediction null kèm skip reason; không đoán crop text trong mixed từ character offsets.
-- [ ] `use_svtr=false` không import/load Paddle/weights; bật mặc định dùng CPU, device không được hỗ trợ báo rõ trước nhận request.
-- [ ] Giữ bundle checksum, preprocessing chống méo dòng dài và cả prediction Hunyuan/SVTR; không có voting/fusion.
+- [x] Text có crop hợp lệ chạy SVTR; formula/mixed bypass, text prediction null kèm skip reason; không đoán crop text trong mixed từ character offsets.
+- [x] `use_svtr=false` không import/load Paddle/weights; bật mặc định dùng CPU, device không được hỗ trợ báo rõ trước nhận request.
+- [x] Giữ bundle checksum/padding và cả prediction; region SVTR lỗi thì text/confidence null, diagnostic riêng, giữ Hunyuan và tiếp tục document với warning. Startup/config/weights lỗi vẫn fail rõ; không voting/fusion.
 
 **Kiểm chứng:** `.venv/bin/python -m pytest tests/test_svtr_pipeline.py tests/test_svtr_preprocessing.py tests/test_svtr_bundle.py tests/test_svtr_enrichment.py -q`, dùng fake recognizer đếm call/device.
 **Phụ thuộc:** T04. **File dự kiến:** `src/svtr/model.py`, `src/svtr/pipeline.py`, `tests/test_svtr_pipeline.py`, `tests/test_svtr_bundle.py`. **Cỡ:** M.
 
+**Evidence:** 47 SVTR tests pass. Lỗi inference riêng region được giữ diagnostic/text null; runner có tolerate_region_errors, legacy mặc định không đổi. Device khác CPU fail trước đọc weights.
+
 ## T08 — Unified OCRPipeline dùng lại các stage
+
+**Chia nhỏ trước implementation:** T08a mở rộng metadata schema + test (2 file); T08b runner/errors/public API + integration/lifecycle tests (5 file). Giữ tối đa 5 file code mỗi slice.
 
 **Mô tả:** Cung cấp `OCRPipeline(config).run(image)` dùng workspace riêng mỗi lần và các runner/manifest đã có; model instances tạo ở init và dùng lại.
 
@@ -240,7 +262,7 @@ Có **17 task OCR đang hoạt động** (T01–T12, T15–T19); refactor chưa 
 ### Checkpoint cuối
 
 - [ ] Tất cả yêu cầu trong plan/spec được đối chiếu với evidence; gap được nêu cụ thể.
-- [ ] Plan được người dùng xem trước khi bắt đầu implementation; lượt lập kế hoạch chưa phải phê duyệt triển khai.
+- [x] Người dùng đã chấp thuận kiến trúc/phạm vi và yêu cầu bắt đầu triển khai.
 - [ ] Không có task vượt 5 file mà chưa tách; không skip/xóa test hoặc giảm schema checks để vượt checkpoint.
 
 ## Backlog ngoài branch OCR

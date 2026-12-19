@@ -229,3 +229,29 @@ def test_validation_detects_content_summary_and_range_tampering(change):
     change(doc)
     with pytest.raises(ValueError):
         validate_document(doc)
+
+
+def test_new_policy_preserves_both_models_without_choosing_svtr():
+    original=page([line('Hunyuan',svtr=svtr('SVTR',.99))])
+    before=deepcopy(original)
+    result=construct_document([original],selection_policy='preserve_predictions')
+    selected=result['pages'][0]['lines'][0]
+    assert selected['construct']['selected_content']=='Hunyuan'
+    assert selected['svtr']['text']=='SVTR' and selected['hunyuan_content']=='Hunyuan'
+    assert selected['construct']['verification_status']=='unverified'
+    assert result['policy']['selection_policy']=='preserve_predictions'
+    assert validate_document(result)==b'Hunyuan' and original==before
+    result['policy']['selection_policy']='legacy'
+    with pytest.raises(ValueError):validate_document(result)
+
+
+def test_new_policy_refuses_unknown_policy():
+    with pytest.raises(ValueError):construct_document([page()],selection_policy='voting')
+
+
+def test_pipeline_metadata_is_optional_but_stage_timings_are_nonnegative():
+    document=construct_document([page()])
+    document['pipeline']={'timings':{'hunyuan':.2},'models':{},'artifacts':{'ephemeral':True}}
+    validate_document(document)
+    document['pipeline']['timings']['hunyuan']=-1
+    with pytest.raises(ValueError):validate_document(document)

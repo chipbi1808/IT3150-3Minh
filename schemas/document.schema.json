@@ -10,11 +10,22 @@
     "run_id": {"$ref": "definitions.schema.json#/$defs/id"},
     "module_version": {"type": "string"},
     "created_at": {"type": "string"},
+    "pipeline": {
+      "type": "object",
+      "properties": {
+        "timings": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0}},
+        "models": {"type": "object"},
+        "config_sha256": {"$ref": "definitions.schema.json#/$defs/hash"},
+        "artifacts": {"type": "object", "required": ["ephemeral"], "properties": {"ephemeral": {"type": "boolean"}, "root": {"type": ["string", "null"]}}}
+      },
+      "required": ["timings", "models", "artifacts"], "additionalProperties": false
+    },
     "source_manifests": {"type": "array", "items": {"type": "object"}},
     "policy": {
       "type": "object",
       "required": ["svtr_review_threshold", "comparison", "image_bytes_checked"],
       "properties": {
+        "selection_policy": {"enum": ["legacy", "preserve_predictions"]},
         "svtr_review_threshold": {"type": "number", "minimum": 0, "maximum": 1},
         "comparison": {"const": "unicode_nfc_exact"},
         "image_bytes_checked": {"const": false}

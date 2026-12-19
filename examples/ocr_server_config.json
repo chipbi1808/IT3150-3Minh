@@ -1,0 +1,35 @@
+{
+  "hunyuan": {
+    "model_id": "tencent/HunyuanOCR",
+    "model_path": null,
+    "revision": null,
+    "transformers_version": "5.13.0",
+    "backend": "pil",
+    "device": "cuda",
+    "precision": "auto",
+    "max_pixels": 1048576,
+    "max_side": 1600,
+    "max_new_tokens": 4096,
+    "do_sample": false,
+    "repetition_penalty": 1.08,
+    "use_cache": true,
+    "prompt": "\n检测并识别图中的文字和数学公式。\n文字和公式必须分别输出坐标。\n行内公式也必须使用独立的边界框。\n不要将公式和文字合并到同一个边界框。\n\n按照阅读顺序输出JSON数组：\n[\n    {\"box\": [x1, y1, x2, y2], \"text\": \"文字\"},\n    {\"box\": [x1, y1, x2, y2], \"text\": \"$数学公式$\"}\n]\n\n坐标归一化到 [0, 1000]。\n",
+    "latex_escape_repair": "strict"
+  },
+  "svtr": {
+    "model_path": "models/inference/svtr_viethtr",
+    "device": "cpu"
+  },
+  "ocr": {
+    "use_svtr": true
+  },
+  "preprocessing": {},
+  "server": {
+    "max_bytes": 15728640,
+    "max_pixels": 20000000
+  },
+  "artifacts": {
+    "keep": false,
+    "directory": "outputs/ocr_pipeline"
+  }
+}

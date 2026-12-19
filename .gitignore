@@ -16,3 +16,6 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# Local web demo uploads, SQLite state and reviewed documents.
+/runtime-web/

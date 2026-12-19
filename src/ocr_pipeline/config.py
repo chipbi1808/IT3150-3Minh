@@ -58,8 +58,10 @@ def load_config(value=None):
             raise ValueError(f"Invalid {k}")
     if type(h["repetition_penalty"]) not in (int, float) or not math.isfinite(h["repetition_penalty"]) or h["repetition_penalty"] <= 0:
         raise ValueError("Invalid repetition penalty")
-    if config["svtr"]["device"] != "cpu":
-        raise ValueError("SVTR export supports device=cpu only")
+    svtr_device = config["svtr"]["device"]
+    if not isinstance(svtr_device, str) or not (svtr_device in {"cpu", "gpu"}
+            or (svtr_device.startswith("gpu:") and svtr_device[4:].isdigit())):
+        raise ValueError("SVTR device must be cpu, gpu or gpu:<index>")
     for section, key in [(config["svtr"],"model_path"),(config["artifacts"],"directory")]:
         if not isinstance(section[key], str) or not section[key].strip():
             raise ValueError(f"Invalid {key}")

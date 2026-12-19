@@ -251,3 +251,17 @@ RED tái hiện multipart malformed dùng envelope FastAPI mặc định khác e
 ## T19
 
 Final full suite: 704 tests + 63 subtests pass (29.38s), 1 TestClient/httpx warning. Canonical validator, pip check, source/notebook compile, scoped Ruff F/E9 pass. Uvicorn TCP + CLI replay pass; native BF16 mutation caught; real SVTR CPU 3/3 tensor parity pass. T17/A-GPU pending rõ ràng. Report đủ 10 mục và file inventory; không push/merge.
+
+## Follow-up: dependencies Colab sau lỗi cài đặt thực tế
+
+Requirements local (`requirements.txt`, `requirements-svtr-cpu.txt`, `requirements-ocr-server.txt`) được giữ nguyên. Overlay Colab độc lập pin Transformers 5.13.0 và bảo vệ foundation bằng snapshot/constraints; dry-run/report + kiểm consumers trước mutation, khóa resolution, kiểm before/after và pip check. Không --no-deps, không cài thêm OpenCV provider hoặc trộn Paddle CPU/GPU. Notebook kiểm imports/CUDA/Paddle kernels trong process mới và gate server bằng inference Hunyuan + SVTR parity. Runtime adapter SVTR chỉ thêm lựa chọn CPU/GPU và báo version thực; export provenance, preprocessing, CTC và data contract giữ nguyên.
+
+| Kiểm chứng | Kết quả | Giới hạn |
+| --- | --- | --- |
+| Regression local | 723 tests + 63 subtests, 46.92s; 1 warning TestClient/httpx có sẵn | Không thay GPU smoke |
+| Canonical validator/notebook syntax | Pass, notebook không outputs | Chưa chạy notebook end-to-end Colab |
+| SVTR baseline CPU/Paddle 3.0.0 | Parity 3/3, max_abs=0 | Tensor fixtures, không đo OCR accuracy |
+| Venv tạm Python 3.13.1/NumPy 2.5.5/Paddle CPU 3.3.0 | Dry-run, install, pip check, import, matmul và SVTR parity 3/3, max_abs=0 | OpenCV 5.1.0.95, Requests 2.34.2, Pillow 13.0.0; không phải Colab full environment |
+| Hunyuan GPU/Paddle GPU/Colab foundation | Pending | Cần runtime thật và weights; không suy từ CPU hoặc mocks |
+
+Môi trường probe nằm ngoài repo ở `/tmp/ocr-colab-compat-20261211/`, kết quả `parity.json`; không thay `.venv` hay requirements local. Chưa push/merge. Nếu installer cũ đã downgrade packages, phải xóa/tạo runtime Colab mới trước khi dùng notebook cập nhật. Xem README để chọn SVTR/Paddle mode và đọc evidence dependency.

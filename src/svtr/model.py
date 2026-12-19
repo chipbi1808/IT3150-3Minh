@@ -90,23 +90,35 @@ def decode_probabilities(probabilities, vocabulary):
 
 class SVTRRecognizer:
     def __init__(self, model_dir=DEFAULT_MODEL, *, max_pixels=MAX_PIXELS, device="cpu"):
-        if device != "cpu":
-            raise ValueError("SVTR export supports cpu only")
+        if not isinstance(device, str) or not (device in {"cpu", "gpu"}
+                or (device.startswith("gpu:") and device[4:].isdigit())):
+            raise ValueError("SVTR device must be cpu, gpu or gpu:<index>")
+        device = "gpu:0" if device == "gpu" else device
         if type(max_pixels) is not int or max_pixels < 1:
             raise ValueError("max_pixels must be a positive integer")
         self.directory = Path(model_dir).resolve(strict=True)
         self.manifest, self.vocabulary = inspect_bundle(self.directory)
         import paddle
 
-        if paddle.__version__ != "3.0.0":
-            raise ValueError("SVTR requires paddlepaddle==3.0.0")
+        # The export provenance stays 3.0.0. New 3.x runtimes must pass tensor
+        # parity on the selected device before the Colab server is started.
+        if paddle.__version__.split(".")[0] != "3":
+            raise ValueError("SVTR requires a Paddle 3.x export runtime")
+        self.runtime_version = paddle.__version__
+        self.device = device
+        if device != "cpu" and (not paddle.is_compiled_with_cuda()
+                or int(device[4:]) >= paddle.device.cuda.device_count()):
+            raise ValueError("SVTR GPU requires a CUDA Paddle build and an available GPU index")
         config = paddle.inference.Config(
             str(self.directory / "inference.json"),
             str(self.directory / "inference.pdiparams"),
         )
-        config.disable_gpu()
-        config.set_cpu_math_library_num_threads(1)
-        config.disable_mkldnn()
+        if device == "cpu":
+            config.disable_gpu()
+            config.set_cpu_math_library_num_threads(1)
+            config.disable_mkldnn()
+        else:
+            config.enable_use_gpu(256, int(device[4:]))
         config.switch_ir_optim(False)
         config.disable_glog_info()
         self.predictor = paddle.inference.create_predictor(config)
@@ -122,8 +134,9 @@ class SVTRRecognizer:
             "model": "svtr_viethtr_2stage_v1",
             "export_manifest_sha256": file_hash(self.directory / "export_manifest.json"),
             "files": self.manifest["files"],
-            "paddle": "3.0.0", "device": "cpu", "batch_size": 1,
-            "threads": 1, "mkldnn": False, "ir_optim": False,
+            "paddle": self.runtime_version, "device": self.device, "batch_size": 1,
+            "threads": 1 if self.device == "cpu" else None,
+            "mkldnn": False, "ir_optim": False,
             "preprocessing": {**PREPROCESSING, "max_pixels": self.max_pixels},
         }
 

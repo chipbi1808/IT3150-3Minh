@@ -1,4 +1,4 @@
-"""Recheck exported tensor fixtures with CPU inference, without PaddleOCR."""
+"""Recheck exported tensor fixtures on the selected device, without PaddleOCR."""
 
 import argparse
 import json
@@ -13,8 +13,8 @@ from .model import DEFAULT_MODEL, SVTRRecognizer, decode_probabilities
 from .pipeline import now
 
 
-def verify_model(model_dir=DEFAULT_MODEL):
-    recognizer = SVTRRecognizer(model_dir)
+def verify_model(model_dir=DEFAULT_MODEL, *, device="cpu"):
+    recognizer = SVTRRecognizer(model_dir, device=device)
     root = recognizer.directory
     manifest = recognizer.manifest
     validation = manifest["validation"]
@@ -56,9 +56,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-dir", type=Path, default=DEFAULT_MODEL)
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--device", default="cpu", help="cpu, gpu or gpu:<index>")
     args = parser.parse_args(argv)
     try:
-        report = verify_model(args.model_dir)
+        report = verify_model(args.model_dir, device=args.device)
         path = args.report if args.report is not None else args.model_dir / "verification_local.json"
         write_json_exclusive(path, report)
     except (OSError, ValueError, RuntimeError, ImportError, KeyError) as error:

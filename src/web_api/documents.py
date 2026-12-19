@@ -6,7 +6,8 @@ from fastapi import APIRouter
 from fastapi.responses import Response
 from src.contracts.io import write_bytes_exclusive
 from src.llm_correction.restoration import validate_restoration
-from .dto import EXAM, ReviewInput, AnswerMapInput
+from .dto import ReviewInput, AnswerMapInput
+from .exams import read_exam
 from .store import WebError, digest, uid
 
 
@@ -67,6 +68,7 @@ def documents_router(store, jobs):
                 "actor": "local-user",
             }
             sub = store.get(db, run["submissionId"], "submission")
+            exam = read_exam(store, db, sub["examId"])
             published = None
             if body.approved:
                 identity_doc = uid()
@@ -86,7 +88,7 @@ def documents_router(store, jobs):
                     "sourceFingerprint": run["sourceFingerprint"],
                     "approvedAt": now,
                     "approvedBy": "local-user",
-                    "examRevisionId": EXAM["revision"],
+                    "examRevisionId": exam["revision"],
                     "path": str(path.relative_to(store.root)),
                     "downloadUrl": f"/api/v1/ocr-runs/{identity}/exports/{revision}/document.md",
                 }
@@ -145,14 +147,15 @@ def documents_router(store, jobs):
                 or value["contentHash"] != body.contentHash
             ):
                 raise WebError("DOCUMENT_HASH_MISMATCH", 409)
-            if body.questionId not in {q["id"] for q in EXAM["questions"]}:
+            exam = read_exam(store, db, sub["examId"])
+            if body.questionId not in {q["id"] for q in exam["questions"]}:
                 raise WebError("QUESTION_NOT_IN_EXAM", 422)
             sub["answerMap"] = {
                 "id": uid(),
                 "documentSnapshotId": value["id"],
                 "contentHash": value["contentHash"],
                 "questionId": body.questionId,
-                "examRevisionId": EXAM["revision"],
+                "examRevisionId": exam["revision"],
                 "selectorKind": "whole_document",
             }
             sub["answerMap"].update(

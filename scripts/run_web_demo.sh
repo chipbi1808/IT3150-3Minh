@@ -6,7 +6,7 @@ if [[ ! -x "$web_python" ]]; then
   web_python="$web_repo/../IT3150-3Minh-vlm-pipeline/.venv/bin/python"
 fi
 web_frontend=${WEB_FRONTEND_DIST:-"$web_repo/../IT3150-3Minh-frontend/dist"}
-web_env=${WEB_ENV_FILE:-"$web_repo/../IT3150-3Minh-vlm-pipeline/.env"}
+web_env=${WEB_ENV_FILE:-"$web_repo/.env"}
 if [[ ! -x "$web_python" || ! -f "$web_frontend/index.html" ]]; then
   echo 'Cần Python environment và frontend build. Xem docs/frontend_ocr_runbook.md.' >&2
   exit 1

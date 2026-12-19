@@ -1,5 +1,12 @@
 # OCR Pipeline — HunyuanOCR Base + SVTR, Colab demo
 
+## Chạy demo web từ bản clone
+
+Lấy backend ở branch `feature/frontend-ocr-api` và giao diện ở branch
+`feature/frontend-ocr-ui`. [Hướng dẫn cài từ đầu](docs/frontend_ocr_runbook.md#cài-từ-bản-clone-mới)
+gồm clone hai checkout, cài Python/Node/Poppler, chuẩn bị weights và Secrets
+Colab, cấu hình `.env` rồi chạy `scripts/run_web_demo.sh`.
+
 ## Một lệnh từ ảnh local đến document.md
 
 Sau khi notebook Run all báo **API READY**, cập nhật URL `/ocr` và OCR token
@@ -17,7 +24,7 @@ progress để resume. Exit 2 là file đã xuất nhưng cần review. Thêm `-
 [Hướng dẫn đầy đủ](docs/exam_pipeline.md). Runner đã kiểm local; Colab/DeepSeek
 thật được hoãn theo yêu cầu người dùng, chưa coi end-to-end là verified.
 
-Unified OCR runner có CLI và FastAPI. HunyuanOCR Base nhận dạng/layout/reading order; SVTR nhận diện đối chứng toàn bộ crop dòng text/mixed, gồm dòng có chữ cái ngoài công thức. Dòng formula không chạy SVTR; số và dấu câu ngoài công thức chưa đủ để chọn dòng. Construct giữ cả hai prediction, dùng Hunyuan làm nội dung provisional và giữ nguyên LaTeX. Lỗi SVTR riêng region có text null/diagnostic, không làm mất tài liệu. Branch `feature/llm-correction-local` bổ sung bước sửa chính tả DeepSeek và ghép Markdown chạy local sau khi lấy JSON; RAG, grading và frontend chưa triển khai.
+Unified OCR runner có CLI và FastAPI. HunyuanOCR Base nhận dạng/layout/reading order; SVTR nhận diện đối chứng toàn bộ crop dòng text/mixed, gồm dòng có chữ cái ngoài công thức. Dòng formula không chạy SVTR; số và dấu câu ngoài công thức chưa đủ để chọn dòng. Construct giữ cả hai prediction, dùng Hunyuan làm nội dung provisional và giữ nguyên LaTeX. Lỗi SVTR riêng region có text null/diagnostic, không làm mất tài liệu. Branch `feature/llm-correction-local` bổ sung bước sửa chính tả DeepSeek và ghép Markdown chạy local sau khi lấy JSON. Demo web hỗ trợ tạo kỳ thi, lưu rubric/tài liệu tham chiếu, nạp PDF bài thi và duyệt OCR sau LLM; RAG indexing/retrieval, grading và thống kê vẫn nằm ngoài phạm vi.
 
 Để **Run all trên Colab rồi gửi ảnh từ chương trình local qua API/tunnel**, dùng
 [`ocr_colab_svtr_gpu_run_all.ipynb`](notebooks/ocr_colab_svtr_gpu_run_all.ipynb).

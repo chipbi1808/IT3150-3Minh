@@ -1,8 +1,8 @@
 # Chạy demo OCR → RAG → duyệt/chốt điểm
 
-Code tích hợp hiện ở checkout `integration/rag-grading`; nhánh đích dự kiến là
-`feature/frontend-ocr-api`. Chỉ dùng hướng dẫn clone nhánh đích bên dưới sau khi
-nhánh đó đã nhận bản tích hợp; xem trạng thái bàn giao trong
+Code tích hợp đã merge vào `feature/frontend-ocr-api` tại `b2a6a93` từ
+`integration/rag-grading`. Dùng checkout/nhánh đích để chạy demo; xem kết quả
+kiểm chứng và trạng thái bàn giao trong
 [rag_integration_validation.md](rag_integration_validation.md).
 
 - `src/`, `requirements-web.txt`: backend Python ở gốc repo.

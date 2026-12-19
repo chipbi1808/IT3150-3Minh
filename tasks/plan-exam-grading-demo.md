@@ -12,7 +12,7 @@ Phạm vi ban đầu dừng ở **văn bản OCR đã qua LLM**: tạo/chọn k�
 
 **Bổ sung ngày 15/12/2026:** phạm vi hiển thị review và thử prompt trên OCR đã lưu được thực hiện theo [mục 12](#12-bổ-sung-review-trên-giao-diện-và-thử-prompt), kết quả R01–R07 đã ghi ở mục 12.7. D01–D25 vẫn là backlog riêng.
 
-**Kế hoạch tiếp nối được yêu cầu ngày 15/12/2026:** tái sử dụng `feature/rag-grading`, xử lý các lỗi đã review, tích hợp và merge vào `feature/frontend-ocr-api`, đánh giá tính đúng đắn và chất lượng chấm theo [mục 13](#13-tái-sử-dụng-branch-rag-và-tích-hợp-chấm-điểm). Source RAG đã merge vào integration; code hiện đã có index/retrieval, mapping, grading theo official rubric, UI review/chốt điểm và lịch sử. Chưa merge vào nhánh đích. Checklist G01–G22 ở file todo hiện có là thứ tự thực thi cho phạm vi này; D01–D25 giữ vai trò tiêu chí tổng thể, không thực hiện lại phần đã có.
+**Kế hoạch tiếp nối được yêu cầu ngày 15/12/2026:** tái sử dụng `feature/rag-grading`, xử lý các lỗi đã review, tích hợp và merge vào `feature/frontend-ocr-api`, đánh giá tính đúng đắn và chất lượng chấm theo [mục 13](#13-tái-sử-dụng-branch-rag-và-tích-hợp-chấm-điểm). Source RAG đã merge vào integration; code hiện đã có index/retrieval, mapping, grading theo official rubric, UI review/chốt điểm và lịch sử. Đã merge vào `feature/frontend-ocr-api` tại `b2a6a93`; đã qua kiểm chứng kỹ thuật sau merge. Checklist G01–G22 ở file todo hiện có là thứ tự thực thi cho phạm vi này; D01–D25 giữ vai trò tiêu chí tổng thể, không thực hiện lại phần đã có.
 
 **Điều chỉnh phạm vi ngày 15/12/2026:** người dùng yêu cầu tiếp tục đến khi hoàn thiện demo và xác nhận chưa có bộ điểm chuẩn, chọn hoàn thiện **demo kỹ thuật trước**. Không tạo điểm chuẩn bằng model; G20/G21 đánh giá độ chính xác/model thật vẫn pending. Trạng thái nghiệm thu kỹ thuật và giới hạn merge được ghi trong `docs/rag_integration_validation.md`.
 
@@ -309,7 +309,7 @@ Bàn giao gồm panel review đã kiểm browser, công cụ chạy lại LLM t�
 
 ## 13. Tái sử dụng branch RAG và tích hợp chấm điểm
 
-Ngày bổ sung: **15/12/2026**. Nguồn: người dùng yêu cầu lập kế hoạch xử lý vấn đề của RAG, merge với frontend–OCR API và xem pipeline chấm đã ổn chưa. Trạng thái cập nhật: **đã triển khai đến G16; source RAG đã merge vào integration ở `8c61057`, validator/cache/provider limits, deadline, attempt ledger, prompt data isolation, parser input an toàn, output run bất biến, rubric snapshots/API contract, AnswerSet revision API/history, mapping panel/browser flow, knowledge snapshot/index jobs, retrieval/evidence history, readiness/source UI, shared typed grading adapter, durable per-question grading jobs và grading result workspace UI đã triển khai; chưa merge integration vào target, chưa gọi provider thật và chưa chạy embedding thật**. G17 (review/finalization có freshness guard) là bước tiếp theo. Tiếp tục dùng hai file kế hoạch này vì cùng phạm vi demo; không ghi đè `tasks/plan.md`/`tasks/todo.md` của OCR–Colab.
+Ngày bổ sung: **15/12/2026**. Nguồn: người dùng yêu cầu lập kế hoạch xử lý vấn đề của RAG, merge với frontend–OCR API và xem pipeline chấm đã ổn chưa. Trạng thái cập nhật: **G04–G19 đã triển khai/kiểm kỹ thuật; source implementation commit `252f9a6` đã merge vào `feature/frontend-ocr-api` tại `b2a6a93`. Kiểm sau merge: backend 1407 + 66 subtests, RAG 146 không skip, frontend 26, Chrome 15 pass.** G01 smoke embedding thật và G20/G21 đánh giá R/Q/live vẫn pending; người dùng chọn hoàn thiện demo kỹ thuật trước khi có bộ điểm chuẩn. Tiếp tục dùng hai file kế hoạch này; không ghi đè `tasks/plan.md`/`tasks/todo.md` của OCR–Colab.
 
 ### 13.1. Nền thực tế và kết luận hiện tại
 
@@ -317,9 +317,9 @@ Ngày bổ sung: **15/12/2026**. Nguồn: người dùng yêu cầu lập kế h
 |---|---|---|
 | Đích tích hợp | `feature/frontend-ocr-api`, HEAD `78bf240` | Backend ở gốc; frontend đã nằm trong `frontend/`, không dùng worktree frontend riêng cho task mới |
 | Nguồn tái sử dụng | `feature/rag-grading`, HEAD `a1faaf3` | Một commit tính năng trên nền `3d77587`; CLI độc lập, không phải phần mở rộng đã nối vào web |
-| Web hiện có | Kỳ thi, rubric JSON validated, tài liệu stored, PDF/ảnh, OCR/LLM, draft và approved snapshot | Tái sử dụng; G08–G15 đã bổ sung rubric/AnswerSet/knowledge revisions, retrieval/evidence API, mapping/readiness UI, shared grader adapter và durable per-question grading runs. Grading result UI, review/finalization còn thiếu |
+| Web hiện có | Kỳ thi, rubric JSON validated, tài liệu stored, PDF/ảnh, OCR/LLM, draft và approved snapshot | Tái sử dụng; G08–G15 đã bổ sung rubric/AnswerSet/knowledge revisions, retrieval/evidence API, mapping/readiness UI, shared grader adapter và durable per-question grading runs. G16–G18 đã bổ sung grading workspace, review/finalization với freshness guard và lịch sử |
 | Mapping | Baseline ban đầu chỉ có `whole_document`/một câu | G09–G10 đã bổ sung AnswerSet spans/no-answer nhiều câu và workspace mapping; không tự phân câu bằng heading OCR |
-| UI chấm | `GradingReviewPage.tsx` thông báo chưa nối | Cần dữ liệu/run/readiness thật; giữ workspace và viewer đang có |
+| UI chấm | Baseline ban đầu `GradingReviewPage.tsx` chưa nối | Đã có tab grading trong workspace, điểm/citation/review/chốt thật; giữ đúng submission và approved snapshot |
 | Merge forecast ban đầu | `git merge-tree` dự đoán conflict ở `.env.example`, `.gitignore`, `README.md`, `requirements.txt`, `requirements-dev.txt`, `src/__init__.py` | Đã giải quyết trong merge commit `8c61057`; SHA và test baseline ghi tại biên bản tích hợp |
 | Dependency | Venv web chưa có LlamaIndex/Chroma; full RAG pytest dừng ở import conftest | Chưa có baseline full RAG hoặc bằng chứng dependency hai branch tương thích |
 | Kết quả G01–G03 | Merge commit `8c61057` có parents `78bf240` và `a1faaf3`; web/OCR suite exit 0, RAG suite 102 passed, frontend 10 passed/build pass/lint 0 errors | Chưa tải model weights; smoke local embedding và quality retrieval còn pending. `requirements-rag.txt` core cài được và mở health endpoint khi không có Torch |
@@ -327,7 +327,7 @@ Ngày bổ sung: **15/12/2026**. Nguồn: người dùng yêu cầu lập kế h
 
 Review trước đó chạy 10 tests validator trong môi trường tạm: qua; đảo điều kiện giới hạn điểm làm 2 tests thất bại. Tuy nhiên ca criterion trùng ID và thiếu evidence vẫn trả `ok`. Ba Markdown đã publish local đều bị parser RAG từ chối. Parser còn đọc `-2` thành `2`; sửa rubric có thể vẫn để ID `C2` trùng. Đây là evidence hẹp, không phải kết quả full suite hoặc model thật. G01–G03 sau đó được xác minh trong [biên bản tích hợp](../docs/rag_integration_validation.md); local embedding thật chưa được chạy.
 
-**Kết luận:** kiến trúc `retrieve → rubric → grade → validate` có các thành phần tái sử dụng được, nhưng pipeline hiện **chưa đủ điều kiện nối/chốt điểm**. Cần tách hai quyết định: (a) chạy đúng và giữ dữ liệu/revision an toàn; (b) điểm có đủ sát giảng viên trên bộ demo thực tế. Pass unit/integration tests chỉ chứng minh (a).
+**Kết luận cập nhật:** luồng `retrieve → official rubric → grade → validate → review → finalize` đã nối trên web và qua cổng kỹ thuật sau merge. Chất lượng điểm so với giảng viên chưa đánh giá vì chưa có bộ điểm chuẩn; pass unit/integration/browser không chứng minh model đủ tin cậy. Human review và chốt chủ động vẫn bắt buộc.
 
 Working tree đích có sửa/untracked từ đợt OCR prompt và tài liệu kế hoạch. Không `reset`, clean, stash toàn bộ hoặc `git add .`. Khi triển khai, làm trên worktree tích hợp riêng; ghi baseline tracked/untracked và chỉ đưa các thay đổi cần thiết, đã xác định nguồn vào commit tương ứng. Hai file kế hoạch hiện cũng chưa tracked tại thời điểm khảo sát.
 

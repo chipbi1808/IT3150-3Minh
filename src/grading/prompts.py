@@ -94,6 +94,20 @@ Bài làm của sinh viên:
 Hãy chấm bài làm trên theo barem."""
 )
 
+# Keep the RAG prompt unchanged so its existing runs retain their prompt pin.
+RUBRIC_ONLY_SYSTEM = GRADER_SYSTEM.replace(
+    "là bội số của 0.25", "có tối đa 4 chữ số thập phân"
+).replace(
+    "- Dựa vào tài liệu tham khảo để kiểm tra tính đúng đắn. Trường evidence chỉ được chứa chunk_id xuất hiện\n"
+    "  trong phần tài liệu tham khảo; để rỗng nếu không dùng tài liệu. Không bịa chunk_id.",
+    "- Dựa vào barem và đáp án tham khảo đã duyệt để kiểm tra tính đúng đắn. Trường evidence luôn để rỗng.",
+) + """
+Chế độ chấm không RAG:
+- Đánh giá theo barem và đáp án tham khảo đã được giảng viên duyệt; chấp nhận cách giải tương đương hợp lệ.
+- Không có tài liệu truy xuất. Mọi trường evidence phải để rỗng; không bịa nguồn hoặc dẫn chứng bên ngoài.
+- Vẫn trích dẫn nguyên văn bài làm trong answer_quotes và kiểm tra điều kiện của công thức khi đánh giá lập luận.
+"""
+
 
 def sanitize_answer(text: str) -> str:
     """Neutralise prompt delimiters inside answer text so it cannot escape a data block."""

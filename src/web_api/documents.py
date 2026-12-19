@@ -6,6 +6,7 @@ from fastapi import APIRouter
 from fastapi.responses import Response
 from src.contracts.io import write_bytes_exclusive
 from src.llm_correction.restoration import validate_restoration
+from .drafts import mark_drafts_clean_for_publish
 from .dto import ReviewInput, AnswerMapInput
 from .exams import read_exam
 from .store import WebError, digest, uid
@@ -102,6 +103,13 @@ def documents_router(store, jobs):
                     currentAnswerSetRevisionId=None,
                     answerMap=None,
                     status="OCR_APPROVED",
+                )
+                mark_drafts_clean_for_publish(
+                    store,
+                    db,
+                    sub["id"],
+                    content_hash=published["contentHash"],
+                    snapshot_id=identity_doc,
                 )
             else:
                 sub["status"] = "OCR_NEEDS_REVIEW"

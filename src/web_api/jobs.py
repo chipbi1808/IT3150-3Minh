@@ -9,6 +9,7 @@ import os
 from fastapi import APIRouter, Header
 from src.exam_pipeline.pipeline import capture_local, ocr_origin
 from src.exam_pipeline.state import saved_capture
+from src.llm_correction.client import CorrectionConfigError, validate_deepseek_config
 from src.llm_correction.full_document import run_full_correction, build_sources
 from src.contracts.io import fingerprint as artifact_fingerprint
 from src.llm_correction.capture_progress import validate_progress
@@ -16,15 +17,29 @@ from src.llm_correction.inputs import validate_source_document
 from src.llm_correction.restoration import validate_restoration, restoration_checks
 from .dto import RunInput
 from .store import WebError, digest, fingerprint, uid
+from .workflow_grading import dispatch_next_grading_workflow, reconcile_grading_workflows_on_startup
+from .workflow_recovery import reconcile_workflows_on_startup
 
 
 class Jobs:
-    def __init__(self, store, capture=None, restore=None):
+    def __init__(self, store, capture=None, restore=None, *, knowledge_base_factory=None, grading_adapter_factory=None):
         self.store = store
+        self._custom_restore = restore is not None and restore is not run_full_correction
         self.capture = capture or capture_local
         self.restore = restore or run_full_correction
+        self.knowledge_base_factory = knowledge_base_factory
+        self.grading_adapter_factory = grading_adapter_factory
         self.executor = None
         self.owner = None
+        self.dispatcher = None
+
+    def _require_correction_config(self):
+        if self._custom_restore:
+            return
+        try:
+            validate_deepseek_config()
+        except ValueError:
+            raise WebError("CORRECTION_NOT_CONFIGURED", 503) from None
 
     def open(self):
         self.owner = self.store.path("api-owner.lock").open("a+b")
@@ -55,6 +70,13 @@ class Jobs:
                         )
                         sub["revision"] += 1
                         self.store.save(db, "submission", sub)
+            for generation in self.store.list(db, "rubric-generation-run"):
+                if generation["job"]["status"] == "running":
+                    state = "unknown_outcome" if generation.get("_dispatched") else "interrupted"
+                    generation["status"] = state
+                    generation["job"].update(status=state, errorCode="PROCESS_INTERRUPTED")
+                    generation["updatedAt"] = datetime.now(timezone.utc).isoformat()
+                    self.store.save(db, "rubric-generation-run", generation)
             for snapshot in self.store.list(db, "knowledge-snapshot"):
                 if snapshot["job"]["status"] == "running":
                     snapshot["status"] = "interrupted"
@@ -98,7 +120,24 @@ class Jobs:
                         run["job"].update(status="interrupted", errorCode="PROCESS_INTERRUPTED")
                     run["updatedAt"] = datetime.now(timezone.utc).isoformat()
                     self.store.save(db, "grading-run", run)
+            reconcile_workflows_on_startup(self.store, db)
+            reconcile_grading_workflows_on_startup(self.store, db)
+            from .preparation_routes import reconcile_preparation_runs_on_startup
+            reconcile_preparation_runs_on_startup(self.store, db)
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="web-ocr")
+        if os.environ.get("WORKFLOW_DISPATCH_PAUSED") != "1":
+            from .workflow_dispatch import WorkflowDispatcher
+            self.dispatcher = WorkflowDispatcher(
+                self.store,
+                self,
+                grading_runner=lambda: dispatch_next_grading_workflow(
+                    self.store,
+                    self,
+                    knowledge_base_factory=self.knowledge_base_factory,
+                    grading_adapter_factory=self.grading_adapter_factory,
+                ),
+            )
+            self.dispatcher.start()
 
     def reconcile(self, run):
         """Adopt committed stage files after a web-process crash; never call providers."""
@@ -155,13 +194,15 @@ class Jobs:
             run["job"].update(status="failed", errorCode="SAVED_ARTIFACT_INVALID")
 
     def close(self):
+        if self.dispatcher:
+            self.dispatcher.close()
         if self.executor:
             self.executor.shutdown(wait=True)
         if self.owner:
             self.owner.close()
 
     def busy(self, db):
-        if any(run["job"]["status"] == "running" for run in self.store.list(db, "run")) or any(
+        if any(run["job"]["status"] == "running" for run in self.store.list(db, "rubric-generation-run")) or any(run["job"]["status"] == "running" for run in self.store.list(db, "run")) or any(
             snapshot["job"]["status"] == "running"
             for snapshot in self.store.list(db, "knowledge-snapshot")
         ) or any(
@@ -170,6 +211,12 @@ class Jobs:
         ) or any(
             run["job"]["status"] == "running"
             for run in self.store.list(db, "grading-run")
+        ) or any(
+            gw.get("status") == "running"
+            for gw in self.store.list(db, "grading-workflow")
+        ) or any(
+            prep.get("status") == "running"
+            for prep in self.store.list(db, "preparation-run")
         ):
             raise WebError("JOB_BUSY", 409)
 
@@ -261,7 +308,10 @@ class Jobs:
         return run
 
     def start(self, submission_id, body, key):
-        signature = fingerprint(body.model_dump())
+        payload = body.model_dump(exclude={"autoRestore"})
+        if body.autoRestore:
+            payload["autoRestore"] = True
+        signature = fingerprint(payload)
         scope = "ocr:" + submission_id
         with self.store.transaction() as db:
             old = self.store.replay(db, scope, key, signature)
@@ -275,6 +325,8 @@ class Jobs:
             ocr_origin(os.environ.get("HUNYUAN_OCR_API_URL", ""))
             if not os.environ.get("HUNYUAN_OCR_API_TOKEN"):
                 raise WebError("OCR_NOT_CONFIGURED", 503)
+            if body.autoRestore:
+                self._require_correction_config()
             identity = uid()
             root = self.store.path(f"runs/{identity}")
             root.mkdir(parents=True)
@@ -293,6 +345,7 @@ class Jobs:
                 "job": {"type": "ocr", "status": "running", "errorCode": None},
                 "restoration": {"status": "not_started", "attempt": 0},
                 "review": None,
+                "autoRestore": body.autoRestore,
             }
             self.store.save(db, "run", run)
             sub.update(
@@ -307,7 +360,9 @@ class Jobs:
 
     def continue_run(self, identity, body, key, kind):
         scope = kind + ":" + identity
-        signature = fingerprint(body.model_dump())
+        if body.autoRestore:
+            raise WebError("INVALID_REQUEST", 422)
+        signature = fingerprint(body.model_dump(exclude={"autoRestore"}))
         with self.store.transaction() as db:
             old = self.store.replay(db, scope, key, signature)
             if old:
@@ -317,6 +372,7 @@ class Jobs:
             if run["revision"] != body.revision:
                 raise WebError("STALE_REVISION", 409)
             if kind == "restoration":
+                self._require_correction_config()
                 source = self.sources(run)
                 if source != run["sourceFingerprint"]:
                     raise WebError("SOURCE_HASH_MISMATCH", 409)
@@ -342,6 +398,7 @@ class Jobs:
         return identity
 
     def execute(self, identity, kind, retry_failed):
+        context = None
         try:
             with self.store.transaction() as db:
                 run = self.store.get(db, identity, "run")
@@ -374,6 +431,7 @@ class Jobs:
             else:
                 if self.sources(run) != run["sourceFingerprint"]:
                     raise WebError("SOURCE_HASH_MISMATCH", 409)
+                self._require_correction_config()
                 context = self.store.path(
                     f"runs/{identity}/restoration/attempt-{run['restoration']['attempt']:04d}"
                 )
@@ -397,21 +455,41 @@ class Jobs:
                 )
             run["job"].update(status="complete", errorCode=None)
         except Exception as exc:
-            code = exc.code if isinstance(exc, WebError) else "STAGE_FAILED"
+            if isinstance(exc, CorrectionConfigError):
+                code = "CORRECTION_NOT_CONFIGURED"
+            elif isinstance(exc, WebError):
+                code = exc.code
+            else:
+                code = "STAGE_FAILED"
             run["job"].update(status="failed", errorCode=code)
             if kind == "restoration":
-                run["restoration"]["status"] = "unknown_outcome"
+                pre_request_error = code == "CORRECTION_NOT_CONFIGURED" or (
+                    isinstance(exc, WebError) and (context is None or not context.exists())
+                )
+                run["restoration"]["status"] = "failed" if pre_request_error else "unknown_outcome"
+        next_restore = (
+            kind == "ocr" and run.get("autoRestore")
+            and run["job"]["status"] == "complete"
+            and run["captureStatus"] == "complete"
+            and run["restoration"]["status"] == "not_started"
+        )
         with self.store.transaction() as db:
+            if next_restore:
+                # Persist the next stage before leaving the current worker. Restart
+                # reconciliation treats an interrupted provider boundary conservatively.
+                run["restoration"].update(status="running", attempt=run["restoration"]["attempt"] + 1)
+                run["job"] = {"type": "restoration", "status": "running", "errorCode": None}
             run["revision"] += 1
             self.store.save(db, "run", run)
             sub = self.store.get(db, run["submissionId"], "submission")
             sub["status"] = (
-                "OCR_NEEDS_REVIEW"
-                if run["captureStatus"] == "complete"
-                else "OCR_PARTIAL"
+                "OCR_PROCESSING" if next_restore else
+                "OCR_NEEDS_REVIEW" if run["captureStatus"] == "complete" else "OCR_PARTIAL"
             )
             sub["revision"] += 1
             self.store.save(db, "submission", sub)
+        if next_restore:
+            self.execute(identity, "restoration", False)
 
     def router(self):
         router = APIRouter()

@@ -4,9 +4,129 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Header, Query
 
+from .drafts import mark_drafts_clean_for_publish
 from .dto import AnswerSetInput, AnswerSetRevision
 from .exams import read_exam
 from .store import WebError, digest, fingerprint, uid
+
+
+def validate_and_build_answer_set(
+    store,
+    db,
+    *,
+    submission_id: str,
+    sub: dict,
+    exam: dict,
+    rubric: dict,
+    document_snapshot_id: str,
+    content_hash: str,
+    markdown: str,
+    based_on_submission_revision: int,
+    question_inputs: list,
+):
+    rubric_questions = rubric["questions"]
+    expected_ids = [question["id"] for question in rubric_questions]
+    supplied_ids = [question.questionId for question in question_inputs]
+    if len(set(supplied_ids)) != len(supplied_ids):
+        raise WebError("DUPLICATE_QUESTION_MAPPING", 422)
+    if set(supplied_ids) != set(expected_ids):
+        raise WebError("ANSWER_SET_INCOMPLETE", 422)
+    supplied = {question.questionId: question for question in question_inputs}
+
+    normalized = []
+    overlapping_questions = set()
+    spans_for_overlap = []
+    whole_document_allowed = len(rubric_questions) == 1
+    for rubric_question in rubric_questions:
+        selected = supplied[rubric_question["id"]]
+        if selected.selectorKind == "whole_document":
+            if not whole_document_allowed:
+                raise WebError("WHOLE_DOCUMENT_REQUIRES_SINGLE_QUESTION", 422)
+            raw_spans = [(0, len(markdown))]
+            selector_kind = "whole_document"
+        else:
+            raw_spans = sorted((span.start, span.end) for span in selected.spans)
+            selector_kind = "no_answer" if selected.noAnswer else "spans"
+
+        normalized_spans = []
+        previous_end = -1
+        for start, end in raw_spans:
+            if start < 0 or end <= start or end > len(markdown):
+                raise WebError("INVALID_ANSWER_SPAN", 422)
+            if start < previous_end:
+                raise WebError("OVERLAPPING_SPANS_WITHIN_QUESTION", 422)
+            previous_end = end
+            excerpt = markdown[start:end]
+            normalized_spans.append(
+                {"start": start, "end": end, "text": excerpt, "textHash": digest(excerpt.encode("utf-8"))}
+            )
+            spans_for_overlap.append((rubric_question["id"], start, end, selected.overlapConfirmed))
+
+        if selected.noAnswer and (raw_spans or selected.selectorKind != "spans"):
+            raise WebError("INVALID_NO_ANSWER_MAPPING", 422)
+        normalized.append(
+            {
+                "questionId": rubric_question["id"],
+                "selectorKind": selector_kind,
+                "spans": normalized_spans,
+                "noAnswer": selected.noAnswer,
+                "overlapConfirmed": selected.overlapConfirmed,
+                "noAnswerConfirmedBy": "local-user" if selected.noAnswer else None,
+                "noAnswerConfirmedAt": datetime.now(timezone.utc).isoformat() if selected.noAnswer else None,
+            }
+        )
+
+    for index, (left_id, left_start, left_end, left_confirmed) in enumerate(spans_for_overlap):
+        for right_id, right_start, right_end, right_confirmed in spans_for_overlap[index + 1 :]:
+            if left_id == right_id or left_start >= right_end or right_start >= left_end:
+                continue
+            if not (left_confirmed and right_confirmed):
+                raise WebError("ANSWER_SPANS_OVERLAP", 422)
+            overlapping_questions.update((left_id, right_id))
+    for answer in normalized:
+        if answer["questionId"] not in overlapping_questions:
+            answer["overlapConfirmed"] = False
+
+    core = {
+        "schemaVersion": 1,
+        "examId": exam["id"],
+        "submissionId": submission_id,
+        "basedOnSubmissionRevision": based_on_submission_revision,
+        "documentSnapshotId": document_snapshot_id,
+        "documentContentHash": content_hash,
+        "rubricRevisionId": rubric["id"],
+        "rubricRevisionHash": rubric["hash"],
+        "questions": normalized,
+    }
+    hash_content = {
+        **core,
+        "questions": [
+            {
+                key: value
+                for key, value in question.items()
+                if key not in {"noAnswerConfirmedBy", "noAnswerConfirmedAt"}
+            }
+            for question in normalized
+        ],
+    }
+    revision_number = 1 + max(
+        (
+            value["revisionNumber"]
+            for value in store.list(db, "answer-set-revision")
+            if value["submissionId"] == submission_id
+        ),
+        default=0,
+    )
+    now = datetime.now(timezone.utc).isoformat()
+    return AnswerSetRevision.model_validate(
+        {
+            **core,
+            "id": uid(),
+            "revisionNumber": revision_number,
+            "hash": fingerprint(hash_content),
+            "createdAt": now,
+        }
+    ).model_dump(mode="json")
 
 
 def answer_sets_router(store):
@@ -111,115 +231,33 @@ def answer_sets_router(store):
             _snapshot, markdown = read_markdown(
                 db, body.documentSnapshotId, submission_id, body.contentHash
             )
-            rubric_questions = rubric["questions"]
-            expected_ids = [question["id"] for question in rubric_questions]
-            supplied_ids = [question.questionId for question in body.questions]
-            if len(set(supplied_ids)) != len(supplied_ids):
-                raise WebError("DUPLICATE_QUESTION_MAPPING", 422)
-            if set(supplied_ids) != set(expected_ids):
-                raise WebError("ANSWER_SET_INCOMPLETE", 422)
-            supplied = {question.questionId: question for question in body.questions}
-
-            normalized = []
-            overlapping_questions = set()
-            spans_for_overlap = []
-            whole_document_allowed = len(rubric_questions) == 1
-            for rubric_question in rubric_questions:
-                selected = supplied[rubric_question["id"]]
-                if selected.selectorKind == "whole_document":
-                    if not whole_document_allowed:
-                        raise WebError("WHOLE_DOCUMENT_REQUIRES_SINGLE_QUESTION", 422)
-                    raw_spans = [(0, len(markdown))]
-                    selector_kind = "whole_document"
-                else:
-                    raw_spans = sorted((span.start, span.end) for span in selected.spans)
-                    selector_kind = "no_answer" if selected.noAnswer else "spans"
-
-                normalized_spans = []
-                previous_end = -1
-                for start, end in raw_spans:
-                    if start < 0 or end <= start or end > len(markdown):
-                        raise WebError("INVALID_ANSWER_SPAN", 422)
-                    if start < previous_end:
-                        raise WebError("OVERLAPPING_SPANS_WITHIN_QUESTION", 422)
-                    previous_end = end
-                    excerpt = markdown[start:end]
-                    normalized_spans.append(
-                        {"start": start, "end": end, "text": excerpt, "textHash": digest(excerpt.encode("utf-8"))}
-                    )
-                    spans_for_overlap.append((rubric_question["id"], start, end, selected.overlapConfirmed))
-
-                if selected.noAnswer and (raw_spans or selected.selectorKind != "spans"):
-                    raise WebError("INVALID_NO_ANSWER_MAPPING", 422)
-                normalized.append(
-                    {
-                        "questionId": rubric_question["id"],
-                        "selectorKind": selector_kind,
-                        "spans": normalized_spans,
-                        "noAnswer": selected.noAnswer,
-                        "overlapConfirmed": selected.overlapConfirmed,
-                        "noAnswerConfirmedBy": "local-user" if selected.noAnswer else None,
-                        "noAnswerConfirmedAt": datetime.now(timezone.utc).isoformat() if selected.noAnswer else None,
-                    }
-                )
-
-            for index, (left_id, left_start, left_end, left_confirmed) in enumerate(spans_for_overlap):
-                for right_id, right_start, right_end, right_confirmed in spans_for_overlap[index + 1 :]:
-                    if left_id == right_id or left_start >= right_end or right_start >= left_end:
-                        continue
-                    if not (left_confirmed and right_confirmed):
-                        raise WebError("ANSWER_SPANS_OVERLAP", 422)
-                    overlapping_questions.update((left_id, right_id))
-            for answer in normalized:
-                if answer["questionId"] not in overlapping_questions:
-                    answer["overlapConfirmed"] = False
-
-            core = {
-                "schemaVersion": 1,
-                "examId": exam["id"],
-                "submissionId": submission_id,
-                "basedOnSubmissionRevision": body.revision,
-                "documentSnapshotId": body.documentSnapshotId,
-                "documentContentHash": body.contentHash,
-                "rubricRevisionId": rubric["id"],
-                "rubricRevisionHash": rubric["hash"],
-                "questions": normalized,
-            }
-            hash_content = {
-                **core,
-                "questions": [
-                    {
-                        key: value
-                        for key, value in question.items()
-                        if key not in {"noAnswerConfirmedBy", "noAnswerConfirmedAt"}
-                    }
-                    for question in normalized
-                ],
-            }
-            revision_number = 1 + max(
-                (
-                    value["revisionNumber"]
-                    for value in store.list(db, "answer-set-revision")
-                    if value["submissionId"] == submission_id
-                ),
-                default=0,
+            revision = validate_and_build_answer_set(
+                store,
+                db,
+                submission_id=submission_id,
+                sub=sub,
+                exam=exam,
+                rubric=rubric,
+                document_snapshot_id=body.documentSnapshotId,
+                content_hash=body.contentHash,
+                markdown=markdown,
+                based_on_submission_revision=body.revision,
+                question_inputs=body.questions,
             )
-            now = datetime.now(timezone.utc).isoformat()
-            revision = AnswerSetRevision.model_validate(
-                {
-                    **core,
-                    "id": uid(),
-                    "revisionNumber": revision_number,
-                    "hash": fingerprint(hash_content),
-                    "createdAt": now,
-                }
-            ).model_dump(mode="json")
+            now = revision["createdAt"]
             store.save(db, "answer-set-revision", revision)
             sub["currentAnswerSetRevisionId"] = revision["id"]
             sub["answerMap"] = None
             sub["revision"] += 1
             sub["updatedAt"] = now
             store.save(db, "submission", sub)
+            mark_drafts_clean_for_publish(
+                store,
+                db,
+                submission_id,
+                snapshot_id=body.documentSnapshotId,
+                answer_set_revision_id=revision["id"],
+            )
             store.claim(db, f"answer-set:{submission_id}", idempotency_key, signature, revision["id"])
             return revision
 

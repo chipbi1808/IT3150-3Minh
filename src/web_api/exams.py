@@ -5,11 +5,12 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 import json
 import re
+import shutil
 
-from fastapi import APIRouter, File, Header, Query, UploadFile
+from fastapi import APIRouter, File, Form, Header, Query, UploadFile
 from fastapi.responses import FileResponse
 
-from .dto import EXAM, ExamInput, RubricRevision
+from .dto import EXAM, ExamInput, RubricRevision, GradingModeInput
 from .store import WebError, digest, fingerprint, uid
 
 MAX_REFERENCE = 30 * 1024 * 1024
@@ -38,7 +39,8 @@ def ensure_seed_exam(store):
 
 
 def read_exam(store, db, exam_id):
-    return store.get(db, exam_id, "exam")
+    exam = store.get(db, exam_id, "exam")
+    return {"gradingMode": "rag", "gradingModeRevision": 0, **exam}
 
 
 def _score(value):
@@ -59,6 +61,141 @@ def _decimal_text(value):
 
 def _reject_json_constant(_value):
     raise ValueError
+
+
+def _parse_decimal_exact(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+        raise ValueError
+    score = Decimal(str(value))
+    if not score.is_finite():
+        raise ValueError
+    return score
+
+
+def rubric_issues(questions, max_score):
+    """Return structured validation issues without raising so drafts stay editable."""
+    issues = []
+    if not isinstance(questions, list) or not questions:
+        return [{"code": "NO_QUESTIONS", "questionId": None, "criterionId": None, "detail": "Chưa có câu hỏi nào."}]
+    try:
+        maximum = _score(max_score)
+        if maximum <= 0:
+            raise ValueError
+    except (ValueError, InvalidOperation):
+        return [{"code": "SCORE_PRECISION", "questionId": None, "criterionId": None, "detail": "Thang điểm kỳ thi không hợp lệ."}]
+
+    question_numbers = set()
+    question_ids = set()
+    total = Decimal(0)
+    total_valid = True
+
+    for item in questions:
+        if not isinstance(item, dict):
+            issues.append({"code": "INVALID_QUESTION", "questionId": None, "criterionId": None, "detail": "Dữ liệu câu hỏi không hợp lệ."})
+            total_valid = False
+            continue
+        number = item.get("number")
+        question_id = item.get("id", f"q{number}" if isinstance(number, int) else None)
+        prompt = item.get("prompt")
+        answer = item.get("answer", "")
+        criteria = item.get("criteria")
+
+        if (
+            isinstance(number, bool)
+            or not isinstance(number, int)
+            or number < 1
+            or number in question_numbers
+            or not isinstance(question_id, str)
+            or not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", question_id)
+            or question_id in question_ids
+        ):
+            issues.append({"code": "INVALID_QUESTION", "questionId": question_id if isinstance(question_id, str) else None, "criterionId": None, "detail": "ID hoặc số thứ tự câu hỏi không hợp lệ hoặc bị trùng."})
+            total_valid = False
+        else:
+            question_numbers.add(number)
+            question_ids.add(question_id)
+
+        if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 4000:
+            issues.append({"code": "EMPTY_PROMPT", "questionId": question_id, "criterionId": None, "detail": "Nội dung đề câu hỏi trống hoặc vượt 4000 ký tự."})
+        if not isinstance(answer, str) or len(answer) > 4000:
+            issues.append({"code": "ANSWER_TOO_LONG", "questionId": question_id, "criterionId": None, "detail": "Đáp án không hợp lệ hoặc vượt 4000 ký tự."})
+
+        q_score_exact = None
+        q_score_valid = False
+        try:
+            q_score_exact = _parse_decimal_exact(item.get("maxScore"))
+            q_score_valid = _score(item.get("maxScore")) > 0 and q_score_exact <= maximum
+            if q_score_exact <= 0 or q_score_exact > maximum:
+                issues.append({"code": "SCORE_NOT_POSITIVE", "questionId": question_id, "criterionId": None, "detail": f"Điểm câu phải > 0 và ≤ {_decimal_text(maximum)}."})
+                q_score_valid = False
+            else:
+                total += q_score_exact
+        except (ValueError, InvalidOperation):
+            try:
+                q_score_exact = _parse_decimal_exact(item.get("maxScore"))
+                issues.append({"code": "SCORE_PRECISION", "questionId": question_id, "criterionId": None, "detail": "Điểm câu chỉ được tối đa 4 chữ số thập phân."})
+            except (ValueError, InvalidOperation):
+                issues.append({"code": "SCORE_PRECISION", "questionId": question_id, "criterionId": None, "detail": "Điểm câu không hợp lệ."})
+            total_valid = False
+
+        if not isinstance(criteria, list) or not criteria:
+            issues.append({"code": "NO_CRITERIA", "questionId": question_id, "criterionId": None, "detail": f"Câu {number}: cần ít nhất 1 tiêu chí."})
+            continue
+
+        criterion_ids = set()
+        criterion_total = Decimal(0)
+        criterion_sum_ok = True
+        for criterion in criteria:
+            if not isinstance(criterion, dict) or set(criterion) - {"id", "description", "maxScore"}:
+                issues.append({"code": "INVALID_CRITERION", "questionId": question_id, "criterionId": None, "detail": "Tiêu chí có trường không hợp lệ."})
+                criterion_sum_ok = False
+                continue
+            cid = criterion.get("id")
+            if cid is None and isinstance(criterion.get("description"), str):
+                identity = f"{question_id}\0{criterion['description'].strip()}"
+                cid = f"auto-{digest(identity.encode())[:16]}"
+            if not isinstance(cid, str) or not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", cid) or cid in criterion_ids:
+                issues.append({"code": "DUPLICATE_CRITERION_ID", "questionId": question_id, "criterionId": cid if isinstance(cid, str) else None, "detail": f"Mã tiêu chí '{cid}' không hợp lệ hoặc bị trùng trong câu {number}."})
+            else:
+                criterion_ids.add(cid)
+
+            desc = criterion.get("description")
+            if not isinstance(desc, str) or not desc.strip() or len(desc) > 4000:
+                issues.append({"code": "EMPTY_DESCRIPTION", "questionId": question_id, "criterionId": cid if isinstance(cid, str) else None, "detail": f"Mô tả tiêu chí '{cid}' không được trống hoặc quá 4000 ký tự."})
+
+            raw_score = criterion.get("maxScore")
+            try:
+                exact = _parse_decimal_exact(raw_score)
+                criterion_total += exact
+                if exact <= 0:
+                    issues.append({"code": "SCORE_NOT_POSITIVE", "questionId": question_id, "criterionId": cid if isinstance(cid, str) else None, "detail": f"Điểm tiêu chí '{cid}' phải > 0."})
+                elif exact > maximum:
+                    issues.append({"code": "SCORE_NOT_POSITIVE", "questionId": question_id, "criterionId": cid if isinstance(cid, str) else None, "detail": f"Điểm tiêu chí '{cid}' vượt thang điểm {_decimal_text(maximum)}."})
+                else:
+                    try:
+                        _score(raw_score)
+                    except ValueError:
+                        issues.append({"code": "SCORE_PRECISION", "questionId": question_id, "criterionId": cid if isinstance(cid, str) else None, "detail": f"Điểm tiêu chí '{cid}' ({_decimal_text(exact)}) vượt quá 4 chữ số thập phân."})
+            except (ValueError, InvalidOperation):
+                criterion_sum_ok = False
+                issues.append({"code": "SCORE_PRECISION", "questionId": question_id, "criterionId": cid if isinstance(cid, str) else None, "detail": f"Điểm tiêu chí '{cid}' không phải số hợp lệ."})
+
+        if criterion_sum_ok and q_score_valid and q_score_exact is not None and criterion_total != q_score_exact:
+            issues.append({
+                "code": "CRITERIA_SUM_MISMATCH",
+                "questionId": question_id,
+                "criterionId": None,
+                "detail": f"Câu {number}: tổng điểm tiêu chí ({_decimal_text(criterion_total)}) khác điểm câu ({_decimal_text(q_score_exact)}).",
+            })
+
+    if total_valid and total != maximum:
+        issues.append({
+            "code": "QUESTIONS_SUM_MISMATCH",
+            "questionId": None,
+            "criterionId": None,
+            "detail": f"Tổng điểm các câu ({_decimal_text(total)}) khác thang điểm kỳ thi ({_decimal_text(maximum)}).",
+        })
+    return issues
 
 
 def validate_rubric(data, max_score):
@@ -240,7 +377,22 @@ def exams_router(store):
     @router.get("/api/v1/exams")
     def list_exams():
         with store.transaction() as db:
-            return {"data": store.list(db, "exam")}
+            return {"data": [read_exam(store, db, item["id"]) for item in store.list(db, "exam")]}
+
+    @router.put("/api/v1/exams/{exam_id}/grading-mode")
+    def set_grading_mode(exam_id: str, body: GradingModeInput):
+        with store.transaction() as db:
+            exam = read_exam(store, db, exam_id)
+            if exam["revisionNumber"] != body.revisionNumber:
+                raise WebError("STALE_REVISION", 409)
+            if exam["gradingMode"] != body.gradingMode:
+                exam["gradingMode"] = body.gradingMode
+                exam["gradingModeRevision"] += 1
+                exam["revisionNumber"] += 1
+                exam["revision"] = f"exam-demo-v{exam['revisionNumber']}" if exam_id == "exam-demo" else exam["revisionNumber"]
+                exam["updatedAt"] = datetime.now(timezone.utc).isoformat()
+                store.save(db, "exam", exam)
+            return exam
 
     @router.post("/api/v1/exams", status_code=201)
     def create_exam(body: ExamInput, idempotency_key: str = Header("", alias="Idempotency-Key")):
@@ -270,6 +422,8 @@ def exams_router(store):
                 "createdAt": now,
                 "updatedAt": now,
                 "retrievalReady": False,
+                "gradingMode": "rag",
+                "gradingModeRevision": 0,
             }
             store.save(db, "exam", exam)
             store.claim(db, "exam-create", idempotency_key, signature, exam["id"])
@@ -279,6 +433,156 @@ def exams_router(store):
     def get_exam(exam_id: str):
         with store.transaction() as db:
             return read_exam(store, db, exam_id)
+
+    @router.delete("/api/v1/exams/{exam_id}")
+    def delete_exam(exam_id: str):
+        artifact_paths = []
+        collections = []
+        with store.transaction() as db:
+            read_exam(store, db, exam_id)
+            submissions = [
+                item for item in store.list(db, "submission")
+                if item.get("examId") == exam_id
+            ]
+            submission_ids = {item["id"] for item in submissions}
+
+            exam_scoped_kinds = (
+                "exam-material",
+                "preparation-draft",
+                "preparation-source",
+                "preparation-run",
+                "processing-batch",
+                "rubric-revision",
+                "rubric-generation-run",
+                "knowledge-snapshot",
+            )
+            submission_scoped_kinds = (
+                "run",
+                "review-draft",
+                "review-text-draft",
+                "processing-workflow",
+                "document",
+                "answer-map",
+                "answer-set-revision",
+                "mapping-proposal",
+                "review-command",
+                "grading-workflow",
+                "retrieval-run",
+                "evidence",
+                "grading-run",
+                "grade-review",
+                "grade-finalization",
+            )
+            job_kinds = {
+                "rubric-generation-run",
+                "knowledge-snapshot",
+                "run",
+                "retrieval-run",
+                "grading-run",
+            }
+
+            to_delete = []
+            for kind in exam_scoped_kinds:
+                for item in store.list(db, kind):
+                    if item.get("examId") == exam_id:
+                        if kind in job_kinds and (item.get("job") or {}).get("status") == "running":
+                            raise WebError("JOB_BUSY", 409)
+                        if kind == "preparation-run" and item.get("status") == "running":
+                            raise WebError("JOB_BUSY", 409)
+                        to_delete.append((kind, item))
+
+            for kind in submission_scoped_kinds:
+                for item in store.list(db, kind):
+                    if item.get("submissionId") in submission_ids or item.get("examId") == exam_id:
+                        if kind in ("processing-workflow", "grading-workflow") and item.get("status") == "running":
+                            raise WebError("JOB_BUSY", 409)
+                        if kind in job_kinds and (item.get("job") or {}).get("status") == "running":
+                            raise WebError("JOB_BUSY", 409)
+                        to_delete.append((kind, item))
+
+            resource_ids = {exam_id, *submission_ids}
+            for kind, item in to_delete:
+                resource_ids.add(item["id"])
+                if kind == "knowledge-snapshot" and item.get("_collectionName"):
+                    collections.append(item["_collectionName"])
+                if kind == "run":
+                    artifact_paths.append(store.path(f"runs/{item['id']}"))
+                store.delete(db, item["id"], kind)
+
+            for sub in submissions:
+                artifact_paths.append(store.path(f"submissions/{sub['id']}"))
+                store.delete(db, sub["id"], "submission")
+
+            artifact_paths.append(store.path(f"exams/{exam_id}"))
+            store.delete(db, exam_id, "exam")
+
+            scopes = [
+                f"material:{exam_id}",
+                f"rubric-generation:{exam_id}",
+                f"knowledge:{exam_id}",
+                f"knowledge-index:{exam_id}",
+                f"preparation-draft:{exam_id}",
+                f"submission:{exam_id}",
+                f"batch:{exam_id}",
+                f"prep-source:{exam_id}",
+                f"prep-run:{exam_id}",
+            ]
+            for kind, item in to_delete:
+                item_id = item["id"]
+                if kind == "rubric-generation-run":
+                    scopes.append(f"rubric-generation-retry:{item_id}")
+                elif kind == "processing-workflow":
+                    scopes.append(f"workflow-retry:{item_id}")
+                elif kind == "grading-workflow":
+                    scopes.append(f"grading-wf-retry:{item_id}")
+                elif kind == "grading-run":
+                    scopes.extend([
+                        f"grading-retry:{item_id}",
+                        f"grade-review:{item_id}",
+                        f"grade-finalization:{item_id}",
+                    ])
+                elif kind == "run":
+                    scopes.extend([
+                        f"restoration:{item_id}",
+                        f"restoration-retry:{item_id}",
+                        f"ocr-resume:{item_id}",
+                        f"ocr-retry:{item_id}",
+                    ])
+            for sub_id in submission_ids:
+                scopes.extend([
+                    f"ocr:{sub_id}",
+                    f"processing-workflow:{sub_id}",
+                    f"review-draft:{sub_id}",
+                    f"review-text-draft:{sub_id}",
+                    f"answer-set:{sub_id}",
+                    f"mapping-proposal:{sub_id}",
+                    f"review-command:{sub_id}",
+                    f"retrieval:{sub_id}",
+                    f"grading:{sub_id}",
+                    f"grade-review:{sub_id}",
+                    f"grade-finalize:{sub_id}",
+                ])
+            store.delete_intents_for_scopes(db, scopes)
+            store.delete_intents_for_resources(db, resource_ids)
+
+        for path in artifact_paths:
+            shutil.rmtree(path, ignore_errors=True)
+
+        if collections:
+            try:
+                from src.rag.config import get_config
+                from src.rag.knowledge_base import KnowledgeBase
+
+                kb = KnowledgeBase(config=get_config(chroma_path=store.root / "chroma"))
+                for name in collections:
+                    try:
+                        kb.delete_collection(name)
+                    except Exception:
+                        pass
+            except Exception:
+                pass
+
+        return {"deleted": True, "examId": exam_id}
 
     @router.get("/api/v1/exams/{exam_id}/rubric-revisions")
     def list_rubric_revisions(
@@ -326,6 +630,7 @@ def exams_router(store):
         exam_id: str,
         kind: str = Query(pattern="^(reference|rubric)$"),
         file: UploadFile = File(...),
+        generationRunId: str | None = Form(default=None, max_length=80),
         idempotency_key: str = Header("", alias="Idempotency-Key"),
     ):
         with store.transaction() as db:
@@ -349,9 +654,11 @@ def exams_router(store):
                 raw.decode("utf-8", errors="strict")
             except UnicodeDecodeError:
                 raise WebError("INVALID_TEXT_ENCODING", 422) from None
+        if generationRunId and kind != "rubric":
+            raise WebError("INVALID_MATERIAL", 422)
         validated_rubric = validate_rubric(raw, exam["maxScore"]) if kind == "rubric" else None
         signature = fingerprint(
-            {"examId": exam_id, "kind": kind, "filename": filename, "sha256": digest(raw)}
+            {"examId": exam_id, "kind": kind, "filename": filename, "sha256": digest(raw), **({"generationRunId": generationRunId} if generationRunId else {})}
         )
         identity = uid()
         relative = f"exams/{exam_id}/materials/{identity}{suffix}"
@@ -391,6 +698,21 @@ def exams_router(store):
                         identity,
                         digest(raw),
                     )
+                    if generationRunId:
+                        generation = store.get(db, generationRunId, "rubric-generation-run")
+                        if generation["examId"] != exam_id:
+                            raise WebError("NOT_FOUND", 404)
+                        if generation["status"] != "complete":
+                            raise WebError("RUBRIC_DRAFT_NOT_READY", 409)
+                        if generation["maxScore"] != current["maxScore"] or generation["baseRubricRevisionId"] != current.get("rubricRevision"):
+                            raise WebError("RUBRIC_DRAFT_STALE", 409)
+                        rubric_revision["generationRunId"] = generationRunId
+                        rubric_revision["generationEdited"] = fingerprint({"questions": validated_rubric["questions"]}) != fingerprint(generation["result"])
+                        ref_meta = generation.get("references") or {}
+                        if ref_meta.get("requested"):
+                            rubric_revision["generationKnowledgeSnapshotId"] = ref_meta.get("snapshotId")
+                            rubric_revision["generationReferencesHash"] = ref_meta.get("referencesHash")
+                        item["generationRunId"] = generationRunId
                     item["rubricRevisionId"] = rubric_revision["id"]
                     item["rubricRevisionHash"] = rubric_revision["hash"]
                     store.save(db, "rubric-revision", rubric_revision)

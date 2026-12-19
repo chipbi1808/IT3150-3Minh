@@ -52,6 +52,7 @@ class RunInput(Input):
     revision: int = Field(ge=1)
     retryFailed: bool = False
     retryInterrupted: bool = False
+    autoRestore: bool = False
 
 
 class ReviewInput(Input):
@@ -120,6 +121,10 @@ class RubricQuestion(Input):
 
 
 class RubricRevision(Input):
+    generationRunId: str | None = Field(default=None, min_length=1, max_length=80)
+    generationEdited: bool = False
+    generationKnowledgeSnapshotId: str | None = Field(default=None, min_length=1, max_length=80)
+    generationReferencesHash: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     schemaVersion: Literal[1]
     id: str = Field(min_length=1, max_length=80)
     examId: str = Field(min_length=1, max_length=80)
@@ -196,8 +201,8 @@ class GradingRetrievalPin(Input):
 class GradingRunInput(Input):
     revision: int = Field(ge=1)
     answerSetRevisionId: str | None = Field(default=None, min_length=1, max_length=80)
-    knowledgeSnapshotId: str = Field(min_length=1, max_length=80)
-    retrievals: list[GradingRetrievalPin] = Field(min_length=1, max_length=100)
+    knowledgeSnapshotId: str | None = Field(default=None, min_length=1, max_length=80)
+    retrievals: list[GradingRetrievalPin] = Field(default_factory=list, max_length=100)
 
     @model_validator(mode="after")
     def unique_questions(self):
@@ -205,6 +210,11 @@ class GradingRunInput(Input):
         if len(set(ids)) != len(ids):
             raise ValueError("retrieval question IDs must be unique")
         return self
+
+
+class GradingModeInput(Input):
+    revisionNumber: int = Field(ge=1)
+    gradingMode: Literal["rag", "rubric_only"]
 
 
 class GradingRetryInput(Input):

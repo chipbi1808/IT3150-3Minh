@@ -26,16 +26,26 @@ class CorrectionError(Exception):
         self.fatal = fatal
 
 
+class CorrectionConfigError(ValueError):
+    """Missing or invalid DeepSeek correction configuration before any request."""
+
+
+def validate_deepseek_config(*, api_key=None, model=None):
+    """Validate DeepSeek API key and model name without creating an HTTP session."""
+    api_key = os.environ.get("DEEPSEEK_API_KEY", "") if api_key is None else api_key
+    model = os.environ.get("DEEPSEEK_MODEL", "deepseek-flash") if model is None else model
+    if (not isinstance(api_key, str) or not api_key.strip()
+            or any(ord(c) < 33 or ord(c) == 127 for c in api_key)):
+        raise CorrectionConfigError("Set DEEPSEEK_API_KEY to a valid API key")
+    if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", model):
+        raise CorrectionConfigError("Invalid DEEPSEEK_MODEL")
+    return api_key, model
+
+
 class DeepSeekClient:
     def __init__(self, *, api_key=None, model=None, timeout=(10, 90), max_tokens=4096,
                  temperature=0, session=None):
-        api_key = os.environ.get("DEEPSEEK_API_KEY", "") if api_key is None else api_key
-        model = os.environ.get("DEEPSEEK_MODEL", "deepseek-flash") if model is None else model
-        if (not isinstance(api_key, str) or not api_key.strip()
-                or any(ord(c) < 33 or ord(c) == 127 for c in api_key)):
-            raise ValueError("Set DEEPSEEK_API_KEY to a valid API key")
-        if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", model):
-            raise ValueError("Invalid DEEPSEEK_MODEL")
+        api_key, model = validate_deepseek_config(api_key=api_key, model=model)
         if (not isinstance(timeout, (tuple, list)) or len(timeout) != 2
                 or any(type(t) not in (int, float) or not math.isfinite(t) or t <= 0 for t in timeout)):
             raise ValueError("Timeouts must be positive finite connect/read seconds")

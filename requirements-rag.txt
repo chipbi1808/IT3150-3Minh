@@ -9,3 +9,6 @@ httpx==0.29.0
 pymupdf==2.2
 pymupdf4llm==2.2
 markitdown[docx,pptx]==0.1.10
+# Direct imports used by bounded PDF/DOCX exam preparation.
+defusedxml==0.7.1
+python-docx==1.2.0

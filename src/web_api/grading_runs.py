@@ -10,8 +10,9 @@ from fastapi import APIRouter, Header, Query
 from src.grading.adapter import GradingAdapter, QuestionGradingInput
 from src.grading.grader import Grader
 from src.grading.llm import StructuredLLM, UnknownOutcomeError
-from src.grading.prompts import GRADER_PROMPT, GRADER_SYSTEM
+from src.grading.prompts import GRADER_PROMPT, GRADER_SYSTEM, RUBRIC_ONLY_SYSTEM
 from src.grading.schemas import GradingResult
+from .drafts import has_unpublished_review_text
 from .dto import GradingRetryInput, GradingRunInput
 from .exams import read_exam
 from .grading_freshness import is_stale as _shared_is_stale, result_fingerprint
@@ -47,8 +48,9 @@ def _config_snapshot(adapter):
     }
 
 
-def _prompt_hash():
-    value = f"{GRADER_SYSTEM}\n{GRADER_PROMPT.template}".encode("utf-8")
+def _prompt_hash(mode="rag"):
+    system = RUBRIC_ONLY_SYSTEM if mode == "rubric_only" else GRADER_SYSTEM
+    value = f"{system}\n{GRADER_PROMPT.template}".encode("utf-8")
     return hashlib.sha256(value).hexdigest()
 
 
@@ -58,7 +60,7 @@ def _grade_fingerprint(inputs, config):
             "schemaVersion": 1,
             "questions": [item.fingerprint for item in inputs],
             "gradingConfig": config,
-            "promptHash": _prompt_hash(),
+            "promptHash": _prompt_hash(inputs[0].grading_mode),
             "responseSchemaHash": fingerprint(GradingResult.model_json_schema()),
         }
     )
@@ -87,7 +89,13 @@ def grading_runs_router(store, jobs, *, grading_adapter_factory=None, knowledge_
         return KnowledgeBase(config=get_config(chroma_path=store.root / "chroma"))
 
     def prepare(submission_id, body, adapter):
-        kb = kb_factory()
+        with store.transaction() as db:
+            initial_sub = store.get(db, submission_id, "submission")
+            initial_exam = read_exam(store, db, initial_sub["examId"])
+        use_rag = initial_exam["gradingMode"] == "rag"
+        if use_rag and (not body.knowledgeSnapshotId or not body.retrievals):
+            raise WebError("RAG_INPUT_REQUIRED", 422)
+        kb = kb_factory() if use_rag else None
         config = _config_snapshot(adapter)
         requested = {item.questionId: item.retrievalId for item in body.retrievals}
         with store.transaction() as db:
@@ -96,9 +104,11 @@ def grading_runs_router(store, jobs, *, grading_adapter_factory=None, knowledge_
                 raise WebError("STALE_REVISION", 409)
             if not sub.get("active", True):
                 raise WebError("SUBMISSION_NOT_ACTIVE", 409)
-            if sub.get("status") != "OCR_APPROVED" or sub.get("hasUnpublishedChanges"):
+            if sub.get("status") != "OCR_APPROVED" or sub.get("hasUnpublishedChanges") or has_unpublished_review_text(store, db, sub):
                 raise WebError("APPROVED_DOCUMENT_REQUIRED", 409)
             exam = read_exam(store, db, sub["examId"])
+            if exam["gradingMode"] != initial_exam["gradingMode"] or exam["gradingModeRevision"] != initial_exam["gradingModeRevision"]:
+                raise WebError("GRADING_INPUT_STALE", 409)
             rubric_id = exam.get("rubricRevision")
             if not rubric_id or not exam.get("rubricRevisionHash"):
                 raise WebError("RUBRIC_NOT_READY", 409)
@@ -106,22 +116,28 @@ def grading_runs_router(store, jobs, *, grading_adapter_factory=None, knowledge_
             if rubric["examId"] != exam["id"] or rubric["hash"] != exam["rubricRevisionHash"]:
                 raise WebError("RUBRIC_NOT_READY", 409)
             knowledge_id = body.knowledgeSnapshotId
-            knowledge = store.get(db, knowledge_id, "knowledge-snapshot")
-            if (
-                knowledge["examId"] != exam["id"]
-                or knowledge["status"] != "ready"
-                or exam.get("currentKnowledgeSnapshotId") != knowledge_id
-                or exam.get("currentKnowledgeManifestHash") != knowledge["manifestHash"]
-                or not exam.get("retrievalReady")
-            ):
-                raise WebError("KNOWLEDGE_SNAPSHOT_STALE", 409)
-            sources = _source_rows(store, db, exam["id"])
-            if fingerprint(_manifest(exam["id"], sources, knowledge["manifest"]["config"])) != knowledge["manifestHash"]:
-                raise WebError("KNOWLEDGE_SNAPSHOT_STALE", 409)
-            if kb._embedding_name() != knowledge["manifest"]["config"]["embeddingModel"]:
-                raise WebError("EMBEDDING_CONFIG_MISMATCH", 409)
-            if kb._collection_info(knowledge["_collectionName"])["generation_id"] != knowledge["generationId"]:
-                raise WebError("KNOWLEDGE_SNAPSHOT_UNAVAILABLE", 409)
+            knowledge = None
+            if not use_rag and (knowledge_id is not None or requested):
+                raise WebError("RAG_INPUT_NOT_ALLOWED", 422)
+            if use_rag:
+                if not knowledge_id or not requested:
+                    raise WebError("RAG_INPUT_REQUIRED", 422)
+                knowledge = store.get(db, knowledge_id, "knowledge-snapshot")
+                if (
+                    knowledge["examId"] != exam["id"]
+                    or knowledge["status"] != "ready"
+                    or exam.get("currentKnowledgeSnapshotId") != knowledge_id
+                    or exam.get("currentKnowledgeManifestHash") != knowledge["manifestHash"]
+                    or not exam.get("retrievalReady")
+                ):
+                    raise WebError("KNOWLEDGE_SNAPSHOT_STALE", 409)
+                sources = _source_rows(store, db, exam["id"])
+                if fingerprint(_manifest(exam["id"], sources, knowledge["manifest"]["config"])) != knowledge["manifestHash"]:
+                    raise WebError("KNOWLEDGE_SNAPSHOT_STALE", 409)
+                if kb._embedding_name() != knowledge["manifest"]["config"]["embeddingModel"]:
+                    raise WebError("EMBEDDING_CONFIG_MISMATCH", 409)
+                if kb._collection_info(knowledge["_collectionName"])["generation_id"] != knowledge["generationId"]:
+                    raise WebError("KNOWLEDGE_SNAPSHOT_UNAVAILABLE", 409)
 
             answer_set = None
             legacy = None
@@ -167,12 +183,12 @@ def grading_runs_router(store, jobs, *, grading_adapter_factory=None, knowledge_
                 raise WebError("DOCUMENT_ENCODING_INVALID", 409) from None
 
             questions = rubric["questions"]
-            if set(requested) != {item["id"] for item in questions}:
+            if use_rag and set(requested) != {item["id"] for item in questions}:
                 raise WebError("RETRIEVAL_SET_INCOMPLETE", 422)
             if body.answerSetRevisionId and answer_set["id"] != sub.get("currentAnswerSetRevisionId"):
                 raise WebError("ANSWER_SET_STALE", 409)
 
-            pins = {item["sha256"]: item["materialId"] for item in knowledge["manifest"]["sources"]}
+            pins = {item["sha256"]: item["materialId"] for item in knowledge["manifest"]["sources"]} if knowledge else {}
             input_values = []
             no_answers = {}
             retrieval_ids = {}
@@ -197,79 +213,82 @@ def grading_runs_router(store, jobs, *, grading_adapter_factory=None, knowledge_
                     answer_parts.append(text)
                 answer = markdown if mapping.get("selectorKind") == "whole_document" else "\n".join(answer_parts)
                 no_answer = bool(mapping.get("noAnswer"))
-                retrieval_id = requested[question_id]
-                retrieval = store.get(db, retrieval_id, "retrieval-run")
-                legacy_mapping = {
-                    "questionId": question_id,
-                    "selectorKind": "whole_document",
-                    "noAnswer": False,
-                    "spans": [],
-                }
-                expected_answer_hash = answer_set["hash"] if answer_set else fingerprint(legacy_mapping)
-                if (
-                    retrieval["examId"] != exam["id"]
-                    or retrieval["submissionId"] != submission_id
-                    or retrieval["questionId"] != question_id
-                    or retrieval["revision"] != body.revision
-                    or retrieval["answerSetRevisionId"] != (answer_set["id"] if answer_set else None)
-                    or retrieval["answerSetHash"] != expected_answer_hash
-                    or retrieval["documentSnapshotId"] != document["id"]
-                    or retrieval["documentContentHash"] != document["contentHash"]
-                    or retrieval["rubricRevisionId"] != rubric_id
-                    or retrieval["rubricRevisionHash"] != rubric["hash"]
-                    or retrieval["knowledgeSnapshotId"] != knowledge_id
-                    or retrieval["knowledgeManifestHash"] != knowledge["manifestHash"]
-                    or retrieval.get("isStale")
-                    or retrieval["job"]["status"] != "complete"
-                    or retrieval["status"] not in ("completed", "noAnswer", "noEvidence")
-                    or (no_answer and retrieval["status"] != "noAnswer")
-                    or (not no_answer and retrieval["status"] == "noAnswer")
-                ):
-                    raise WebError("RETRIEVAL_INPUT_STALE", 409)
-
+                retrieval_id = requested.get(question_id)
+                retrieval = None
                 evidence_inputs = []
-                for evidence_id in retrieval["evidenceIds"]:
-                    evidence = store.get(db, evidence_id, "evidence")
-                    material = store.get(db, evidence["sourceId"], "exam-material")
-                    source_hash = evidence["sourceHash"]
+                if use_rag:
+                    retrieval = store.get(db, retrieval_id, "retrieval-run")
+                    legacy_mapping = {
+                        "questionId": question_id,
+                        "selectorKind": "whole_document",
+                        "noAnswer": False,
+                        "spans": [],
+                    }
+                    expected_answer_hash = answer_set["hash"] if answer_set else fingerprint(legacy_mapping)
                     if (
-                        evidence["retrievalId"] != retrieval_id
-                        or evidence["examId"] != exam["id"]
-                        or evidence["submissionId"] != submission_id
-                        or evidence["knowledgeSnapshotId"] != knowledge_id
-                        or evidence["knowledgeManifestHash"] != knowledge["manifestHash"]
-                        or material["examId"] != exam["id"]
-                        or material["kind"] != "reference"
-                        or material["sha256"] != source_hash
-                        or pins.get(source_hash) != material["id"]
+                        retrieval["examId"] != exam["id"]
+                        or retrieval["submissionId"] != submission_id
+                        or retrieval["questionId"] != question_id
+                        or retrieval["revision"] != body.revision
+                        or retrieval["answerSetRevisionId"] != (answer_set["id"] if answer_set else None)
+                        or retrieval["answerSetHash"] != expected_answer_hash
+                        or retrieval["documentSnapshotId"] != document["id"]
+                        or retrieval["documentContentHash"] != document["contentHash"]
+                        or retrieval["rubricRevisionId"] != rubric_id
+                        or retrieval["rubricRevisionHash"] != rubric["hash"]
+                        or retrieval["knowledgeSnapshotId"] != knowledge_id
+                        or retrieval["knowledgeManifestHash"] != knowledge["manifestHash"]
+                        or retrieval.get("isStale")
+                        or retrieval["job"]["status"] != "complete"
+                        or retrieval["status"] not in ("completed", "noAnswer", "noEvidence")
+                        or (no_answer and retrieval["status"] != "noAnswer")
+                        or (not no_answer and retrieval["status"] == "noAnswer")
                     ):
-                        raise WebError("EVIDENCE_PIN_MISMATCH", 409)
-                    source_path = store.path(material["path"])
-                    if digest(source_path.read_bytes()) != source_hash:
-                        raise WebError("SOURCE_VERSION_UNAVAILABLE", 409)
-                    chunk = kb.get_chunk(knowledge["_collectionName"], evidence["chunkId"])
-                    if (
-                        not chunk
-                        or chunk["chunk_id"] != evidence["chunkId"]
-                        or chunk["source_sha256"] != source_hash
-                        or digest(chunk["text"].encode("utf-8")) != evidence["quoteHash"]
-                        or chunk["text"] != evidence.get("_quote")
-                        or evidence["locator"] != _locator(chunk)
-                    ):
-                        raise WebError("EVIDENCE_PIN_MISMATCH", 409)
-                    evidence_inputs.append(
-                        {
-                            "id": evidence["id"],
-                            "chunkId": evidence["chunkId"],
-                            "sourceId": material["id"],
-                            "sourceHash": source_hash,
-                            "sourceName": material["filename"],
-                            "score": evidence["score"],
-                            "locator": evidence["locator"],
-                            "quote": chunk["text"],
-                            "doc_type": chunk["doc_type"],
-                        }
-                    )
+                        raise WebError("RETRIEVAL_INPUT_STALE", 409)
+
+                    evidence_inputs = []
+                    for evidence_id in retrieval["evidenceIds"]:
+                        evidence = store.get(db, evidence_id, "evidence")
+                        material = store.get(db, evidence["sourceId"], "exam-material")
+                        source_hash = evidence["sourceHash"]
+                        if (
+                            evidence["retrievalId"] != retrieval_id
+                            or evidence["examId"] != exam["id"]
+                            or evidence["submissionId"] != submission_id
+                            or evidence["knowledgeSnapshotId"] != knowledge_id
+                            or evidence["knowledgeManifestHash"] != knowledge["manifestHash"]
+                            or material["examId"] != exam["id"]
+                            or material["kind"] != "reference"
+                            or material["sha256"] != source_hash
+                            or pins.get(source_hash) != material["id"]
+                        ):
+                            raise WebError("EVIDENCE_PIN_MISMATCH", 409)
+                        source_path = store.path(material["path"])
+                        if digest(source_path.read_bytes()) != source_hash:
+                            raise WebError("SOURCE_VERSION_UNAVAILABLE", 409)
+                        chunk = kb.get_chunk(knowledge["_collectionName"], evidence["chunkId"])
+                        if (
+                            not chunk
+                            or chunk["chunk_id"] != evidence["chunkId"]
+                            or chunk["source_sha256"] != source_hash
+                            or digest(chunk["text"].encode("utf-8")) != evidence["quoteHash"]
+                            or chunk["text"] != evidence.get("_quote")
+                            or evidence["locator"] != _locator(chunk)
+                        ):
+                            raise WebError("EVIDENCE_PIN_MISMATCH", 409)
+                        evidence_inputs.append(
+                            {
+                                "id": evidence["id"],
+                                "chunkId": evidence["chunkId"],
+                                "sourceId": material["id"],
+                                "sourceHash": source_hash,
+                                "sourceName": material["filename"],
+                                "score": evidence["score"],
+                                "locator": evidence["locator"],
+                                "quote": chunk["text"],
+                                "doc_type": chunk["doc_type"],
+                            }
+                        )
 
                 value = QuestionGradingInput.from_official(
                     question=question,
@@ -282,14 +301,17 @@ def grading_runs_router(store, jobs, *, grading_adapter_factory=None, knowledge_
                     document_snapshot_id=document["id"],
                     document_content_hash=document["contentHash"],
                     knowledge_snapshot_id=knowledge_id,
-                    knowledge_manifest_hash=knowledge["manifestHash"],
+                    knowledge_manifest_hash=knowledge["manifestHash"] if knowledge else None,
                     retrieval_id=retrieval_id,
-                    input_fingerprint=retrieval["inputFingerprint"],
+                    input_fingerprint=retrieval["inputFingerprint"] if retrieval else None,
+                    grading_mode=exam["gradingMode"],
+                    grading_mode_revision=exam["gradingModeRevision"],
                     evidence=evidence_inputs,
                 )
                 input_values.append(value)
                 no_answers[question_id] = no_answer
-                retrieval_ids[question_id] = retrieval_id
+                if use_rag:
+                    retrieval_ids[question_id] = retrieval_id
 
         return input_values, no_answers, retrieval_ids, config
 
@@ -301,7 +323,7 @@ def grading_runs_router(store, jobs, *, grading_adapter_factory=None, knowledge_
             return _is_stale_in_db(db, run)
 
     def public_run(run):
-        value = _public(run)
+        value = {"gradingMode": "rag", "gradingModeRevision": 0, **_public(run)}
         adapter = adapter_factory()
         current_config = _config_snapshot(adapter) if adapter is not None else None
         with store.transaction() as db:
@@ -312,8 +334,8 @@ def grading_runs_router(store, jobs, *, grading_adapter_factory=None, knowledge_
                     db,
                     run,
                     current_grading_config=current_config,
-                    current_prompt_hash=_prompt_hash(),
-                    knowledge_base=kb_factory(),
+                    current_prompt_hash=_prompt_hash(run.get("gradingMode", "rag")),
+                    knowledge_base=kb_factory() if run.get("gradingMode", "rag") == "rag" else None,
                 )
             )
         value["resultFingerprint"] = result_fingerprint(run)
@@ -360,7 +382,7 @@ def grading_runs_router(store, jobs, *, grading_adapter_factory=None, knowledge_
                     None,
                 )
                 continue
-            if not question_input.evidence:
+            if question_input.grading_mode == "rag" and not question_input.evidence:
                 _save_question(
                     identity,
                     question_id,
@@ -377,35 +399,7 @@ def grading_runs_router(store, jobs, *, grading_adapter_factory=None, knowledge_
                     current_question["attempts"][-1]["status"] = "dispatching"
                     store.save(db, "grading-run", current)
                 outcome = adapter.grade(question_input, retry_unknown=question_id in retry_unknown_ids)
-                grade = outcome.execution.grade
-                raw = outcome.execution.raw_response
-                response_counts = Counter(item["criterion_id"] for item in (raw or {}).get("criteria", []))
-                scored_rows = [item for item in grade.criteria if response_counts[item.criterion_id] == 1]
-                criterion_inputs = {item.id: item for item in question_input.criteria}
-                evidence_by_chunk = {item.chunk_id: item.evidence_id for item in question_input.evidence}
-                result = {
-                    "totalScore": str(sum((Decimal(str(item.score)) for item in scored_rows), Decimal(0))) if len(scored_rows) == len(question_input.criteria) else None,
-                    "maxScore": str(grade.max_score),
-                    "criteria": [
-                        {
-                            "criterionId": item.criterion_id,
-                            "maxScore": str(criterion_inputs[item.criterion_id].max_score) if item.criterion_id in criterion_inputs else "0",
-                            "score": str(item.score),
-                            "comment": item.comment,
-                            "evidenceIds": [
-                                evidence_by_chunk[chunk_id]
-                                for chunk_id in item.evidence
-                                if evidence_by_chunk.get(chunk_id)
-                            ],
-                            "chunkIds": item.evidence,
-                            "answerQuotes": item.answer_quotes,
-                        }
-                        for item in scored_rows
-                    ],
-                    "feedback": grade.feedback,
-                    "issues": grade.issues,
-                }
-                public_status = "complete" if grade.status == "ok" else "needs_review"
+                result, public_status = build_grading_result(question_input, outcome)
                 _save_question(identity, question_id, public_status, result, None, outcome.execution.raw_response)
             except UnknownOutcomeError:
                 _save_question(identity, question_id, "unknown_outcome", None, "GRADING_PROVIDER_UNKNOWN_OUTCOME", None)
@@ -484,13 +478,15 @@ def grading_runs_router(store, jobs, *, grading_adapter_factory=None, knowledge_
             current_submission = store.get(db, submission_id, "submission")
             current_exam = read_exam(store, db, current_submission["examId"])
             questions = [
-                {"questionId": item.question_id, "retrievalId": retrieval_ids[item.question_id], "status": "pending", "attempts": [], "result": None, "errorCode": None}
+                {"questionId": item.question_id, "retrievalId": retrieval_ids.get(item.question_id), "status": "pending", "attempts": [], "result": None, "errorCode": None}
                 for item in inputs
             ]
             run = {
                 "id": identity,
                 "examId": store.get(db, submission_id, "submission")["examId"],
                 "examRevision": current_exam["revision"],
+                "gradingMode": first.grading_mode,
+                "gradingModeRevision": first.grading_mode_revision,
                 "submissionId": submission_id,
                 "revision": body.revision,
                 "answerSetRevisionId": first.answer_set_revision_id,
@@ -505,7 +501,7 @@ def grading_runs_router(store, jobs, *, grading_adapter_factory=None, knowledge_
                 "retrievalIds": retrieval_ids,
                 "inputFingerprint": run_fingerprint,
                 "gradingConfig": config,
-                "promptHash": _prompt_hash(),
+                "promptHash": _prompt_hash(first.grading_mode),
                 "status": "running",
                 "questions": questions,
                 "isStale": False,
@@ -515,6 +511,8 @@ def grading_runs_router(store, jobs, *, grading_adapter_factory=None, knowledge_
                 "_inputs": {item.question_id: item.snapshot() for item in inputs},
                 "_noAnswers": no_answers,
             }
+            if _is_stale_in_db(db, run):
+                raise WebError("GRADING_INPUT_STALE", 409)
             store.save(db, "grading-run", run)
             store.claim(db, scope, idempotency_key, signature, identity)
         try:
@@ -613,6 +611,39 @@ def grading_runs_router(store, jobs, *, grading_adapter_factory=None, knowledge_
         return public_run(run)
 
     return router
+
+
+def build_grading_result(question_input, outcome):
+    grade = outcome.execution.grade
+    raw = outcome.execution.raw_response
+    response_counts = Counter(item["criterion_id"] for item in (raw or {}).get("criteria", []))
+    scored_rows = [item for item in grade.criteria if response_counts[item.criterion_id] == 1]
+    criterion_inputs = {item.id: item for item in question_input.criteria}
+    evidence_by_chunk = {item.chunk_id: item.evidence_id for item in question_input.evidence}
+    result = {
+        "totalScore": str(sum((Decimal(str(item.score)) for item in scored_rows), Decimal(0))) if len(scored_rows) == len(question_input.criteria) else None,
+        "maxScore": str(grade.max_score),
+        "criteria": [
+            {
+                "criterionId": item.criterion_id,
+                "maxScore": str(criterion_inputs[item.criterion_id].max_score) if item.criterion_id in criterion_inputs else "0",
+                "score": str(item.score),
+                "comment": item.comment,
+                "evidenceIds": [
+                    evidence_by_chunk[chunk_id]
+                    for chunk_id in item.evidence
+                    if evidence_by_chunk.get(chunk_id)
+                ],
+                "chunkIds": item.evidence,
+                "answerQuotes": item.answer_quotes,
+            }
+            for item in scored_rows
+        ],
+        "feedback": grade.feedback,
+        "issues": grade.issues,
+    }
+    public_status = "complete" if grade.status == "ok" else "needs_review"
+    return result, public_status
 
 
 def _no_answer_result(inputs):

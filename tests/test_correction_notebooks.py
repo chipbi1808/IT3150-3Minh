@@ -64,7 +64,8 @@ def test_failed_second_request_never_leaves_completed_manifest(tmp_path):
         capture_exam({"first.png": b"first", "last.jpg": b"last"}, ["first.png", "last.jpg"],
                      document_id="exam", base_url="https://example.test", api_key="test",
                      output_dir=tmp_path / "exam", session=OCRSession(failure=True))
-    assert not (tmp_path / "exam").exists()
+    assert (tmp_path / "exam/exam-progress.json").is_file()
+    assert not (tmp_path / "exam/exam-input.json").exists()
 
 
 @pytest.mark.parametrize("body", [b'{"invalid":true}', b'\xff', b'{"x":1,"x":2}'])
@@ -78,7 +79,8 @@ def test_capture_validates_raw_json_before_publishing_inventory(tmp_path, body):
     with pytest.raises(RuntimeError):
         capture_exam({"page.png": b"image"}, ["page.png"], document_id="exam",
                      base_url="https://example.test", api_key="test", output_dir=tmp_path / "exam", session=session)
-    assert not (tmp_path / "exam").exists()
+    assert (tmp_path / "exam/exam-progress.json").is_file()
+    assert not (tmp_path / "exam/exam-input.json").exists()
 
 
 def test_capture_existing_directory_is_never_changed(tmp_path):
@@ -116,7 +118,7 @@ def test_notebook_optional_capture_cells_execute_with_explicit_image_order(tmp_p
     notebook = json.loads((Path("notebooks") / name).read_text())
     cells = ["".join(c["source"]) for c in notebook["cells"]]
     upload = next(s for s in cells if "CAPTURE_EXAM =" in s)
-    save = next(s for s in cells if "capture_exam(" in s)
+    save = next(s for s in cells if "capture_exam(" in s or "capture_exam_run(" in s)
     downloaded = []
     files = SimpleNamespace(upload=lambda: {"last.jpg": b"second", "first.png": b"first"},
                             download=downloaded.append)
@@ -158,7 +160,7 @@ def test_gpu_notebook_prompts_for_complete_page_order_and_can_capture_twice(tmp_
     notebook = json.loads(Path("notebooks/deploy_ocr_colab_svtr_gpu.ipynb").read_text())
     sources = ["".join(c["source"]) for c in notebook["cells"]]
     upload = next(s for s in sources if "CAPTURE_EXAM =" in s)
-    save = next(s for s in sources if "capture_exam(" in s)
+    save = next(s for s in sources if "capture_exam(" in s or "capture_exam_run(" in s)
     downloaded = []
     files = SimpleNamespace(upload=lambda: {"last.jpg": b"second", "first.png": b"first"},
                             download=downloaded.append)
@@ -181,3 +183,48 @@ def test_gpu_notebook_prompts_for_complete_page_order_and_can_capture_twice(tmp_
     assert len(manifests) == 2
     for manifest in manifests:
         assert [p["lines"][0]["original"] for p in load_exam(manifest)["pages"]] == ["first", "second"]
+
+
+def test_gpu_notebook_valid_mixed_document_with_svtr_warning_does_not_abort(monkeypatch):
+    notebook=json.loads(Path('notebooks/deploy_ocr_colab_svtr_gpu.ipynb').read_text())
+    source=next(''.join(c['source']) for c in notebook['cells'] if 'response = requests.post' in ''.join(c['source']))
+    response=ocr_response('Có $x$')
+    monkeypatch.setattr(requests,'post',lambda *args,**kwargs:response)
+    monkeypatch.setenv('OCR_API_KEY','test')
+    exec(compile(source,'POST demo','exec'),{'requests':requests,'json':json,'os':os,
+        'BASE_URL':'http://127.0.0.1:8000','SAMPLE_BYTES':b'image','SAMPLE_MIME':'image/png','USE_SVTR':True})
+
+
+def test_gpu_notebook_downloads_partial_zip_and_resume_cell_finishes_same_run(tmp_path,monkeypatch):
+    notebook=json.loads(Path('notebooks/deploy_ocr_colab_svtr_gpu.ipynb').read_text())
+    sources=[''.join(c['source']) for c in notebook['cells']]
+    save=next(s for s in sources if 'capture_report = capture_exam_run(' in s)
+    resume=next(s for s in sources if s.startswith('# Resume captured exam'))
+    downloaded=[]
+    files=SimpleNamespace(download=downloaded.append)
+    monkeypatch.setitem(sys.modules,'google.colab',SimpleNamespace(files=files))
+    monkeypatch.setenv('OCR_API_KEY','test')
+    session=OCRSession(failure=True)
+    monkeypatch.setattr(requests.Session,'post',lambda self,*a,**k:session.post(*a,**k))
+    monkeypatch.setattr(requests.Session,'get',lambda self,*a,**k:SimpleNamespace())
+    namespace={'CAPTURE_EXAM':True,'EXAM_UPLOADS':{'one.png':b'one','two.jpg':b'two','three.png':b'three'},
+        'BASE_URL':'https://example.test','os':os,'files':files,
+        'Path':lambda p:tmp_path if str(p)=='/content' else tmp_path/Path(p).name}
+    save=save.replace('EXAM_IMAGE_ORDER = []',"EXAM_IMAGE_ORDER = ['one.png','two.jpg','three.png']")
+    exec(compile(save,'capture','exec'),namespace)
+    assert len(downloaded)==1 and namespace['capture_report']['status']=='partial'
+    import zipfile
+    with zipfile.ZipFile(downloaded[0]) as archive:
+        names=archive.namelist()
+        assert any(name.endswith('ocr/page-0001.json') for name in names)
+        assert any(name.endswith('ocr/page-0003.json') for name in names)
+        assert not any(name.endswith('exam-input.json') for name in names)
+    # The resume action selects the existing output without changing code/paths.
+    from tests.test_capture_progress import ScriptedSession
+    healthy=ScriptedSession([])
+    monkeypatch.setattr(requests.Session,'get',lambda self,*a,**k:healthy.get(*a,**k))
+    answers=iter(['1','RETRY'])
+    monkeypatch.setattr('builtins.input',lambda prompt:next(answers))
+    exec(compile(resume,'resume','exec'),namespace)
+    assert namespace['capture_report']['status']=='complete' and len(downloaded)==2
+    assert [call[1]['files']['image'][0] for call in session.calls]==['one.png','two.jpg','three.png','two.jpg']

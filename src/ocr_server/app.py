@@ -9,8 +9,9 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from src.ocr_pipeline import OCRPipeline
+from .pipeline_process import PipelineProcess
 from src.ocr_pipeline.config import load_config
+from src.contracts.io import fingerprint
 from src.ocr_pipeline.errors import PipelineError
 from .uploads import UploadLimitMiddleware, UploadError, validate_image, api_error
 
@@ -19,7 +20,8 @@ class OCRBusy(RuntimeError):
     pass
 
 
-def create_app(config=None, *, pipeline_factory=OCRPipeline):
+def create_app(config=None, *, pipeline_factory=None):
+    pipeline_factory = pipeline_factory or PipelineProcess
     configuration = load_config(config if config is not None else os.environ.get('OCR_CONFIG'))
     configuration['artifacts']['keep'] = False  # Server never retains exam images.
 
@@ -82,7 +84,9 @@ def create_app(config=None, *, pipeline_factory=OCRPipeline):
         except OCRBusy:
             return api_error("OCR_BUSY","OCR is processing another image",429)
         except PipelineError as error:
-            return api_error(error.code,str(error),502,error.diagnostics)
+            status = {'PIPELINE_TIMEOUT':504,'PIPELINE_UNAVAILABLE':503,'PIPELINE_BUSY':429}.get(error.code,502)
+            code = {'PIPELINE_UNAVAILABLE':'OCR_UNAVAILABLE','PIPELINE_BUSY':'OCR_BUSY'}.get(error.code,error.code)
+            return api_error(code,str(error),status,error.diagnostics)
         except Exception:
             return api_error('OCR_INTERNAL_ERROR','OCR execution failed',500)
         finally:
@@ -93,7 +97,11 @@ def create_app(config=None, *, pipeline_factory=OCRPipeline):
         pipeline=app.state.pipeline
         if pipeline is None:
             return JSONResponse({'status':'not_ready','models':{}},status_code=503)
-        return {'status':'ready','models':pipeline.describe(),
-                'readiness':{'hunyuan':True,'svtr':configuration['ocr']['use_svtr']}}
+        state = pipeline.health() if callable(getattr(pipeline,'health',None)) else {
+            'status':'ready', 'activity':'idle', 'degraded':False,
+            'readiness':{'hunyuan':True,'svtr':False}}
+        if app.state.inference_lock.locked() and state['activity']=='idle': state['activity']='busy'
+        body = {**state,'models':pipeline.describe(),'config_sha256':fingerprint(configuration)}
+        return JSONResponse(body,status_code=200 if state['status']=='ready' else 503)
 
     return app

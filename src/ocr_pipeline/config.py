@@ -16,7 +16,8 @@ DEFAULT_CONFIG = {
     "svtr": {"model_path": "models/inference/svtr_viethtr", "device": "cpu", "python_executable": None},
     "ocr": {"use_svtr": True},
     "preprocessing": {},
-    "server": {"max_bytes": 15 * 1024 * 1024, "max_pixels": 20_000_000},
+    "server": {"max_bytes": 15 * 1024 * 1024, "max_pixels": 20_000_000,
+               "startup_timeout":360, "job_timeout":480, "cleanup_timeout":5},
     "artifacts": {"keep": False, "directory": "outputs/ocr_pipeline"},
 }
 
@@ -35,6 +36,10 @@ def load_config(value=None):
         if section != "preprocessing" and set(settings) - set(config[section]):
             raise ValueError(f"Unknown config field in {section}")
         config[section].update(settings)
+    for key in ('startup_timeout','job_timeout','cleanup_timeout'):
+        limit = config['server'][key]
+        if type(limit) not in (int,float) or not math.isfinite(limit) or limit <= 0:
+            raise ValueError('Server deadlines must be positive finite numbers')
     h = config["hunyuan"]
     for section, keys in [(h, ("max_pixels", "max_side", "max_new_tokens")),
                           (config["server"], ("max_bytes", "max_pixels"))]:

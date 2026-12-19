@@ -265,3 +265,19 @@ Requirements local (`requirements.txt`, `requirements-svtr-cpu.txt`, `requiremen
 | Hunyuan GPU/Paddle GPU/Colab foundation | Pending | Cần runtime thật và weights; không suy từ CPU hoặc mocks |
 
 Môi trường probe nằm ngoài repo ở `/tmp/ocr-colab-compat-20261211/`, kết quả `parity.json`; không thay `.venv` hay requirements local. Chưa push/merge. Nếu installer cũ đã downgrade packages, phải xóa/tạo runtime Colab mới trước khi dùng notebook cập nhật. Xem README để chọn SVTR/Paddle mode và đọc evidence dependency.
+
+## Phục hồi capture và chuẩn hóa theo ngữ cảnh — 13/12/2026
+
+Mục này cập nhật các giới hạn V1 ghi ở các phiên trước: normalizer không còn whitelist và API hiện có supervisor/deadline/degraded health. Source/prompt/weights/parity tolerance không đổi. Người dùng đã yêu cầu thực hiện plan N01–N06/R01–R10.
+
+- Full suite `.venv/bin/python -m pytest tests/ -q`: **1.137 passed +65 subtests, 78,70s**, một Starlette/TestClient/httpx deprecation warning có sẵn. Không skip/xóa guard để đạt xanh.
+- `.venv/bin/python -m src.contracts examples/pipeline_scenarios.json`: contract hợp lệ; `git diff --check` đạt.
+- Normalizer: bốn delimiter, arbitrary macro, JSON precedence, parity/idempotence, raw Unicode/fence offsets, nesting/scope và invalid/truncated giữ guard. Tests RED trước implementation; review bổ sung bắt valid escaped pairs sát delimiter và Unicode control bị skip.
+- Capture: giữ success/failure/success; atomic response/progress; complete-only manifest; process capture thật bị kill giữa request2; orphan publish được nhận lại; hash/order/input/ownership mismatch bị chặn; failed/unknown retry explicit; auth/storage block. HTTP health chảy từng byte không kéo dài budget chờ. Raw lỗi bị giới hạn64KiB và scrub key/credential fields, không lưu headers.
+- Worker: real subprocess với fake model kiểm load-once, private bounded JSON, startup/job/cleanup deadlines, parent death, crash/hang, registered helper sau owner crash, PID/start time, một reload, OOM, idle SVTR death, workspace ownership và cleanup lỗi không giữ lock. Hunyuan giữ nội dung khi SVTR unavailable; chỉ một restart SVTR ở ranh giới ảnh.
+- Integration HTTP localhost thật + child thật + OCR stages thật (generation synthetic): ảnh2 JSON lỗi, ảnh1/3 giữ raw bytes, resume chỉ ảnh2 và manifest load được. Ca hang ảnh2 trả504 sau cleanup, ảnh3 dùng process thay thế. Raw/fixed/repair_events/parser_mode còn trong Construct. Notebook partial ZIP và Resume cell execute thành công.
+- Mutation review: đổi scope row.text, all→any ở complete guard và bỏ reload-budget guard đều làm test fail; mọi source khôi phục và pyc mutation xóa trước full suite.
+
+Giới hạn: chưa có Colab/CUDA runtime kết nối, không có bằng chứng inference GPU/parity/library/VRAM/cleanup thực; các checkpoint GPU cũ vẫn pending. Fake model không đo OCR accuracy. Không bảo đảm tự chữa driver/kernel hỏng hoặc exactly-once qua mất response; runtime không còn output cần bản sao ZIP và bước khôi phục riêng. Notebook không có tự restore ZIP vào runtime mới.
+
+Kiểm chứng cuối trên checkout sạch của source revision `14482c4`: 1.137 tests +65 subtests pass (78,70s), không dùng thay đổi notebook cũ hoặc files chưa commit trong máy người dùng. Report notebook hiển thị index/tên/trạng thái/error code từng ảnh. `.env` không được đọc hoặc đưa vào Git.

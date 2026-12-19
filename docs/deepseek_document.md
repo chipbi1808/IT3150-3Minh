@@ -25,12 +25,26 @@ Mỗi lần chạy tạo thư mục/ZIP mới; không cần sửa tên file tron
 4. Giải nén trên máy local, giữ cấu trúc `exam-input.json` và `ocr/`. Không cần
    giữ API/tunnel Colab khi đã có JSON đầy đủ.
 
-Helper `src.llm_correction.capture.capture_exam` chỉ lưu dữ liệu và inventory,
-không gọi DeepSeek. HTTP/JSON/schema lỗi hoặc một trang chưa đầy đủ sẽ dừng cả
-lần capture và dọn thư mục mới tạo, không xuất một manifest giả thành công.
-Response `review_required` được giữ cảnh báo, vì đó chưa phải OCR được duyệt.
-Không tự retry request OCR. Upload tối đa 15 MiB/ảnh; JSON tối đa 32 MiB/response.
-Capture là bước riêng của notebook, không phải dependency runtime của renderer.
+Helper `capture_exam_run()` chỉ lưu dữ liệu và inventory, không gọi DeepSeek.
+Ảnh lỗi HTTP/JSON/schema được ghi failed, giữ JSON trước đó và xử lý ảnh tiếp.
+`exam-progress.json` chứa đầy đủ thứ tự/hash/trạng thái, ZIP vẫn tải khi partial
+hoặc blocked. `exam-input.json` chỉ tồn tại khi tất cả ảnh OCR thành công; không
+chạy DeepSeek với bài thiếu ảnh. `review_required` vẫn giữ nguyên cảnh báo.
+Wrapper `capture_exam()` cũ chỉ trả Path khi complete; incomplete báo lỗi và giữ files.
+
+Trong notebook GPU, chạy cell **Resume captured exam**, chọn run trong danh sách,
+và upload lại đúng bytes/tên ảnh gốc bằng cell `CAPTURE_EXAM = True` nếu cần.
+Enter chỉ gửi ảnh chưa chạy; nhập `RETRY` mới gửi lại ảnh failed/unknown sau khi
+server xác nhận idle. Các JSON thành công được kiểm hash và bỏ qua. Đổi ảnh,
+thứ tự hoặc model/config phải tạo run mới. Không sửa/xóa progress để ép complete.
+
+Mất response/timeout là unknown outcome, không tự POST lại. Chỉ 429 OCR_BUSY/503
+OCR_RECOVERING hoặc OCR_UNAVAILABLE xác nhận chưa nhận job mới được retry hữu hạn;
+health phải xác nhận idle, tổng chờ mặc định 600 giây/ảnh. Sai key hoặc lỗi lưu
+trữ thì block, giữ files đã ghi. Upload tối đa 15 MiB/ảnh, JSON tối đa 32 MiB.
+Tải ZIP trước khi xóa runtime; runtime bị xóa không còn giữ output để resume.
+V1 resume trực tiếp thư mục còn tồn tại trong runtime; ZIP là bản sao dự phòng,
+không có cell tự khôi phục ZIP vào runtime mới. Không đảm bảo exactly-once qua đứt mạng.
 
 Có thể tự lưu `result` từ notebook bằng JSON UTF-8 và viết manifest tương tự:
 

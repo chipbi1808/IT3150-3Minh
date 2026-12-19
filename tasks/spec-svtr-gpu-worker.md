@@ -143,3 +143,9 @@ nguyên: Hunyuan/LaTeX là nội dung provisional, SVTR prediction lưu riêng.
 Notebook tiếp tục gọi module của branch; cần cập nhật source và restart server
 trên Colab để nhận thay đổi. Tests phải kiểm dòng mixed, công thức có số/dấu câu,
 Unicode, crop integrity, enrichment và luồng OCRPipeline như notebook sử dụng.
+
+## Addendum phục hồi — 13/12/2026
+
+Người dùng yêu cầu thực hiện kế hoạch R01–R10/N01–N06 trong tasks/plan.md, mở rộng non-goals V1 về deadline/restart/degraded health. FastAPI dùng supervisor giữ một OCR child + SVTR hiện có; CLI/Python API vẫn in-process. Job480s, startup/recovery360s, cleanup5s; không tự retry ảnh, tối đa một reload toàn pipeline. SVTR có riêng một restart cùng config ở ranh giới ảnh; failed thì Hunyuan giữ kết quả với warning. Child registry/PID/start time hỗ trợ cleanup đúng process sau owner crash; không kill process GPU không thuộc run. Parent health đọc lifecycle, không inference thử.
+
+Capture có progress/resume/partial ZIP, complete-only manifest giữ contract cũ; normalizer theo ngữ cảnh không whitelist. Không thay prompt, weights, parity tolerance, CTC, GPU→CPU fallback, queue hoặc job cache. Cleanup/recovery không xác nhận thì unavailable và giữ tiến độ; CUDA driver hỏng vẫn có thể cần runtime mới. Kiểm local bằng fake models/process thật không thay bằng chứng Colab GPU.

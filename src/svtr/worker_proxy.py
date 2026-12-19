@@ -10,6 +10,7 @@ from threading import Lock
 from time import monotonic
 
 from .worker_protocol import VERSION, receive, send
+from src.contracts.process_ownership import register_child
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -40,6 +41,8 @@ class WorkerRecognizer:
             raise ValueError('Worker Python must be an absolute executable path')
         if timeout <= 0:
             raise ValueError('Worker timeout must be positive')
+        self._settings = (model_dir, python_executable, device, timeout)
+        self._recovery_used = False
         self.timeout = timeout
         self._lock = Lock()
         self._identifier = 0
@@ -52,6 +55,7 @@ class WorkerRecognizer:
                 cwd=ROOT, env=worker_environment(python_executable),
                 pass_fds=(child.fileno(),), start_new_session=True,
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            register_child(self.process.pid)
             child.close()
             self._description = self._rpc('init', model_path=str(Path(model_dir).absolute()), device=device)
         except BaseException:
@@ -86,8 +90,27 @@ class WorkerRecognizer:
                 self.close()
                 raise RuntimeError(f'SVTR worker failed ({type(error).__name__})') from error
 
+    @property
+    def available(self):
+        return self._channel is not None and self.process is not None and self.process.poll() is None
+
+    def recover(self):
+        """One same-config restart, called only between images by OCRPipeline."""
+        if self.available: return True
+        if self._recovery_used: return False
+        self._recovery_used = True
+        self.close()
+        model_dir, python, device, timeout = self._settings
+        try:
+            self.__init__(model_dir, python_executable=python, device=device, timeout=timeout)
+            self._recovery_used = True
+            return True
+        except (RuntimeError, OSError, ValueError):
+            self._recovery_used = True
+            return False
+
     def describe(self):
-        return deepcopy(self._description)
+        return {**deepcopy(self._description), 'available':self.available}
 
     def recognize_bytes(self, data, *, input_path=None):
         return self._rpc('recognize', data=base64.b64encode(data).decode('ascii'),

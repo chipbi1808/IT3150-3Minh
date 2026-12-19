@@ -26,7 +26,10 @@
   "preprocessing": {},
   "server": {
     "max_bytes": 15728640,
-    "max_pixels": 20000000
+    "max_pixels": 20000000,
+    "startup_timeout": 360,
+    "job_timeout": 480,
+    "cleanup_timeout": 5
   },
   "artifacts": {
     "keep": false,

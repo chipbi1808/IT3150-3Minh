@@ -1,7 +1,10 @@
 # Kế hoạch refactor OCR Pipeline và triển khai Colab
 
-Ngày cập nhật: 11/12/2026. Trạng thái: **kiến trúc/phạm vi đã được chấp thuận; đang triển khai tuần tự**.
+Ngày cập nhật: 13/12/2026. Trạng thái: **kiến trúc/phạm vi đã được chấp thuận; đang triển khai tuần tự**.
 Nguồn yêu cầu: bản “Refactor OCR Pipeline & Colab Deployment” đính kèm và review mới nhất của người dùng. Checklist: [todo.md](todo.md). Notebook chuẩn: [Hunyoan.ipynb](../notebooks/Hunyoan.ipynb).
+
+
+Phạm vi V1 trong phần nền bên dưới là lịch sử; addendum ngày 13/12 về normalizer/capture/supervisor thay thế các giới hạn timeout và degraded-health cũ.
 
 ## Mục tiêu và giới hạn
 
@@ -98,6 +101,11 @@ Tách `requirements-ocr-server.txt` khỏi local và legacy MFR; pin Transformer
 Nếu có runtime Colab: load model thật, kiểm prompt chuẩn/hash, raw output, tách text/formula, precision native/emulation và peak VRAM trước khi tiếp tục. Nếu không có runtime thì ghi **pending**, không nhận test mock thay thế; tiếp tục các task local và kiểm lại ở T17. Hiện local Torch 2.7.1 CPU, chưa có runtime Colab kết nối.
 
 ## Parser strict và sửa escape có giới hạn
+
+**Cập nhật thiết kế 13/12/2026:** phần dưới ghi baseline T03 đã triển khai.
+Yêu cầu mới của người dùng thay chính sách whitelist bằng chuẩn hóa theo ngữ cảnh;
+thiết kế đề xuất và task N01–N06 ở [phần bổ sung](#bổ-sung-chuẩn-hóa-jsonlatex-không-phụ-thuộc-tên-lệnh--13122026).
+Các mục khác và checkpoint GPU chưa hoàn tất giữ nguyên.
 
 Phân biệt raw model JSON array với envelope `{raw_output, lines, ...}` của backend Hunyuan cũ và document JSON API mới. Parser bỏ đúng code fence ngoài cùng, decode nghiêm ngặt, giữ array order làm reading order. Không sort theo tọa độ, bỏ row lỗi hoặc renumber phần còn lại.
 
@@ -214,3 +222,318 @@ G01–G03 là checkpoint isolation; G04–G06 là checkpoint integration/evidenc
 Giữ notebook cũ ở trạng thái trước lượt implementation; không đổi foundation,
 Hunyuan hoặc contract. Worker chỉ nhận bytes đã kiểm, dùng socket local riêng,
 JSON framing bounded, deadline và cleanup. Smoke/benchmark cần GPU thật sẽ pending.
+
+## Bổ sung: chuẩn hóa JSON/LaTeX không phụ thuộc tên lệnh — 13/12/2026
+
+**Trạng thái: N01–N06 đã triển khai và kiểm chứng local; GPU Colab pending.** Đây là mở rộng T03,
+không thay kế hoạch DeepSeek hoặc đánh dấu xong các task GPU còn pending.
+Nguồn yêu cầu: người dùng muốn chuẩn hóa sau generation theo vùng LaTeX và cấu
+trúc backslash; tên lệnh mới không được làm pipeline dừng hoặc cần cập nhật code.
+Checklist triển khai duy nhất: [N01–N06 trong todo.md](todo.md#n01--chuẩn-hóa-dollar-math-không-kiểm-tra-tên-lệnh).
+
+### Kết quả cần đạt và ranh giới
+
+```text
+Hunyuan generate (prompt/model giữ nguyên)
+  → quét cấu trúc JSON thô và xác định row.text
+  → xác định vùng math, lập các chỉnh sửa escape cục bộ
+  → guarded: áp dụng / strict: từ chối nếu cần chỉnh sửa
+  → loads_json + schema/geometry/generation validation hiện có
+  → classification → SVTR → Document Construct
+```
+
+- Bỏ `COMMANDS` và mọi nhánh quyết định sửa/từ chối dựa trên danh sách tên lệnh.
+  `\geqslant`, `\operatorname`, `\underbrace`, `\myFutureMacro` và tên tự sinh
+  đều xử lý theo cùng một quy tắc ký tự; không kiểm lệnh có tồn tại trong TeX.
+- Chỉ chỉnh các byte/ký tự escape trong giá trị `text` của object vùng ở mảng
+  đầu ra. Không sửa khóa, bbox, thứ tự, chữ/số/ký hiệu, khoảng trắng hoặc công thức.
+  Không gọi LLM thứ hai, sửa prompt, đổi precision/weights hoặc retry generation.
+- Giữ API `parse_model_output(raw, mode=..., generation=...)`, hai mode hiện có,
+  default thư viện `strict`, notebook GPU dùng `guarded` như hiện tại. Strict vẫn
+  chặn output cần repair nhưng cũng không phụ thuộc vào tên lệnh.
+- Lệnh chưa biết trong math có ranh giới rõ không phải lỗi. JSON thiếu cấu trúc,
+  math delimiter chưa đóng/mismatched, truncation, bbox/schema sai hoặc backslash
+  không xác định được cách mã hóa vẫn là lỗi; không trả document rỗng giả thành công.
+
+### Thiết kế bộ quét và vùng được sửa
+
+Dùng một bộ quét ký tự có trạng thái trong module nhỏ
+`src/hunyuan_ocr/normalization.py`, được parser gọi trước `loads_json`.
+Không dùng regex thay toàn bộ backslash hoặc regex tìm mọi substring `"text"`.
+
+1. Quét chuỗi JSON bằng parity của dãy backslash để xác định quote mở/đóng, giữ
+   span nguồn. Theo dõi array/object/key/value đủ để chỉ chọn `text` của từng row;
+   chuỗi chứa chữ `"text"` và object lồng có key cùng tên không là mục tiêu sửa.
+   Keys được decode bằng JSON chuẩn; không sửa key hoặc tự đoán quote bị thiếu.
+2. Trong mỗi text, nhận diện `$…$`, `$$…$$`, `\(…\)`, `\[…\]`, literal dollar
+   được escape và các cặp backslash. Dùng biểu diễn tạm có thông tin nguồn để
+   phân biệt backslash LaTeX raw, backslash đã encode JSON và Unicode escape.
+   Không decode mất raw `\frac` thành form-feed trước khi quyết định sửa.
+3. Delimiter có backslash nhận cả cách encode JSON đúng và raw singleton khi
+   có cặp mở/đóng chắc chắn. Giữ mapping vị trí về raw để chỉ sửa delimiter và
+   escape trong vùng đó; không sửa nhầm raw `\[` thành cú pháp array bên ngoài string.
+4. Tạo các edit theo vị trí raw, áp dụng một lần, rồi chạy lại JSON reader chặt
+   chẽ hiện có. Bộ quét không thay vai trò của JSON decoder/schema validator.
+
+Quy tắc delimiter phải tương thích `src/line_classification/rules.py` sau decode.
+Không dùng trực tiếp tokenizer trên decoded text cho raw JSON nếu làm mất lớp
+escaping. Không phân tích macro expansion, catcode hoặc tính đúng toán học.
+
+### Quy tắc escape đề xuất
+
+Trong bảng, các chuỗi là **ký tự trong output JSON thô**, không phải Python literals.
+
+| Tình huống | Xử lý |
+| --- | --- |
+| Ngoài math, JSON escape hợp lệ như `\n`, `\t`, `\"`, `\uXXXX` | Giữ nguyên; không đoán đây là LaTeX ngoài delimiter. Escape JSON sai vẫn bị decoder từ chối. |
+| Trong math, singleton `\` mở một control word bất kỳ, như `\frac`, `\newMacro`, `\underbrace` | Thêm một backslash tại vị trí đó, không tra tên; các escape JSON có policy riêng ở những hàng dưới được ưu tiên trước. Đọc toàn token trước khi quyết định, tránh coi `\nabla` là newline cộng `abla`. |
+| Trong math, singleton trước control symbol không phải JSON escape, như `\%`, `\_`, `\{`, `\}`, `\,`, `\;`, `\!`, `\ ` | Encode backslash thành một cặp; không diễn giải ý nghĩa ký hiệu. |
+| Run backslash chẵn đã encode đúng JSON | Giữ nguyên byte-for-byte; 2 backslash raw decode thành 1, 4 decode thành 2. Không nhân đôi lại. |
+| `\"`, `\/` và Unicode escape `\uXXXX` hợp lệ, kể cả trong math | Ưu tiên cách hiểu JSON chuẩn và giữ nguyên. Surrogate/Unicode không hợp lệ vẫn bị validator từ chối. |
+| `\n`, `\r`, `\t` đứng riêng trong math | Giữ nghĩa whitespace JSON; cho phép HT/LF/CR đã encode trong math nhiều dòng. Muốn biểu diễn macro cùng ký tự phải encode backslash đúng từ nguồn. |
+| `\b`, `\f` đứng riêng trong math | Không đoán đây là macro hay control character; báo mơ hồ, giữ raw. Khác `\beta`, `\frac` là control word dài được sửa theo cấu trúc. |
+| Run lẻ từ 3 backslash trước control word/symbol | Báo mơ hồ: không biết đang trộn lớp JSON và LaTeX; không tự đổi thành 4 hay 6. Escape quote/slash JSON đúng vẫn được xử lý theo quy tắc JSON riêng. |
+| Singleton cuối string, delimiter hỏng hoặc output cắt | Lỗi rõ; không chèn quote/delimiter/row hoặc tự hoàn tất tài liệu. |
+
+`\uXXXX`, `\n` và `\"` có thể trùng cách viết một ý định LaTeX. Không thể suy ra
+ý định duy nhất từ chính những byte đó. Quy tắc JSON ưu tiên ở trên là **policy
+của dự án**, không phải khả năng tự nhận biết ý định model. Chỉ các control word
+dài hơn phần escape JSON, như `\text`, `\nu`, `\rho`, được nhận diện trước khi
+decode control escape. Với `\u` cộng bốn hex hợp lệ, giữ nghĩa Unicode JSON kể
+cả khi có thể trùng một tên macro; không hứa phục hồi mọi output mơ hồ.
+
+Phân biệt escape JSON dựa trên [RFC 8259, mục 7](https://www.rfc-editor.org/rfc/rfc8259#section-7).
+Chuẩn JSON định nghĩa escape quote, backslash, slash, control và Unicode; ưu tiên
+LaTeX trong vùng math bị thiếu escape là chính sách bổ sung của normalizer.
+
+### Bất biến và provenance
+
+- JSON đã encode đúng cho nội dung math phải không đổi; không lấy việc
+  `json.loads(raw)` thành công làm đủ bằng chứng vì raw `\frac` có thể decode sai.
+- `normalize(normalize(raw)) == normalize(raw)`; sửa lại không phát sinh thêm
+  backslash. Mỗi ký tự không thuộc edit giữ đúng giá trị và vị trí tương đối.
+- Giữ `raw_output` nguyên bản, `fixed_output`, `repair_events`, `parser_mode` và
+  generation metadata. Event tiếp tục có `offset`/`code`/`command`; tên command
+  chỉ dùng chẩn đoán, không phải điều kiện cho phép. Có thể thêm thông tin span
+  nếu schema hiện hành cho phép; không bắt buộc đổi public response schema.
+- Offset là chỉ số ký tự trên raw string gốc, kể cả khi có khoảng trắng đầu hoặc
+  code fence; thêm test Unicode để không nhầm với byte offset. Error không log
+  toàn text bài thi, công thức hoặc secrets; raw ở artifact/response theo policy cũ.
+- Cho phép HT/LF/CR JSON hợp lệ trong math nhiều dòng; các control không phù hợp,
+  Unicode lỗi, duplicate keys, NaN/Inf, bbox lỗi và truncated vẫn phải bị bắt.
+
+### Task, checkpoint và phạm vi
+
+N01 → N02 → N03 → N04 → N05 → N06; xử lý tuần tự vì cùng parser và contract.
+
+- N01: scanner cho row.text và dollar-math, bỏ whitelist, test tên mới/không sửa ngoài vùng.
+- N02: đủ bốn delimiter, parity/Unicode/JSON escape và các ca mơ hồ theo bảng.
+- **Checkpoint A:** corpus golden, strict/guarded và tính idempotent đạt; review policy trước tích hợp.
+- N03: smoke/runtime/artifact giữ provenance và không mất vùng/reading order.
+- N04: corpus sinh có seed, lỗi cấu trúc và input dài; kiểm invariants, không benchmark GPU.
+- **Checkpoint B:** đường generation giả lập → normalization → Construct đạt, negative guards còn tác dụng.
+- N05: đồng bộ notebook/docs, giữ smoke gates và hướng dẫn chạy lại đúng cell.
+- N06: full suite/contract/review và bằng chứng Colab thực nếu có runtime.
+- **Checkpoint cuối:** local checks đạt; báo rõ GPU pending nếu chưa chạy, không coi fake output là inference thật.
+
+Mỗi task viết failing test trước sửa và kết thúc focused tests xanh; không có task
+chỉ để lại suite đỏ. Test cũ từ chối `\unknown`/`\geqslantExtra` trong math kín phải
+được đổi thành positive cases theo yêu cầu mới, kèm negative cases cho delimiter,
+JSON và backslash thực sự mơ hồ; không xóa/skip tests để bỏ kiểm tra an toàn.
+
+### Rủi ro, kiểm chứng và quyết định cần review
+
+| Rủi ro | Cách kiểm chứng/giới hạn |
+| --- | --- |
+| Nhầm `\nabla` với JSON newline hoặc `\underbrace` với Unicode | Golden literal độc lập, kiểm toàn control word trước khi decode; Unicode escape đầy đủ có policy ưu tiên riêng. |
+| Làm hỏng quote hoặc sửa key/bbox/nested text | Quét cấu trúc string và object; fixture adversarial so nguyên các span ngoài vùng sửa. |
+| Linebreak LaTeX bị double escape | Test raw runs 1–8, quote/slash, matrix đã encode; run chẵn giữ nguyên, run lẻ mơ hồ bị từ chối. |
+| Mở rộng delimiter làm khác classifier | Dùng cùng corpus bốn delimiter sau decode; không đổi classifier hay SVTR routing. |
+| Quét lặp/backtracking trên string dài | Số lượt quét hữu hạn, con trỏ tăng đơn điệu và O(n) thời gian/bộ nhớ; input dài trong giới hạn hiện có, không thêm ngưỡng thời gian flaky. |
+| Bài thi/secret lọt vào fixture | Chỉ commit ví dụ tổng hợp tối giản; log đính kèm chỉ replay tại local, không đưa vào Git. |
+
+Review trước implementation: policy ưu tiên JSON cho `\n`/`\uXXXX`/quote, từ chối
+run lẻ mơ hồ và hỗ trợ cả bốn delimiter. Đây là giới hạn về encoding, không tái
+lập whitelist lệnh. Không có câu hỏi về provider/model hoặc API mới cần bổ sung.
+
+Lệnh kiểm chứng dự kiến: focused tests theo từng task; cuối chạy
+`.venv/bin/python -m pytest tests/ -q`,
+`.venv/bin/python -m src.contracts examples/pipeline_scenarios.json`,
+`git diff --check`. Không cần đổi dependency hoặc cài GPU để kiểm logic chuẩn hóa.
+Thiết kế được người dùng yêu cầu thực hiện; source, tests và docs đã cập nhật. Evidence local ở docs/ocr_refactor_validation.md; không coi local fake tests là GPU verification.
+
+## Bổ sung: giữ tiến độ và phục hồi pipeline OCR — 13/12/2026
+
+**Trạng thái: R01–R10 đã triển khai và kiểm chứng local; GPU Colab pending.** Mở rộng cùng kế hoạch OCR theo
+rà soát mới của người dùng. Giữ N01–N06 cho normalizer, không tạo bản sao task.
+Checklist và tiêu chí từng slice: [todo.md](todo.md).
+
+### Mục tiêu có thể kiểm chứng
+
+Một ảnh lỗi không làm mất JSON của ảnh trước hoặc ngăn xử lý ảnh sau khi server
+còn phục vụ được. Mỗi ảnh đã khai báo phải có trạng thái; không bỏ ảnh rồi báo
+toàn bài thành công. Lỗi chung như sai key, hết dung lượng hoặc GPU không thể
+phục hồi được phép tạm dừng, nhưng phải giữ tiến độ và chỉ rõ cách resume.
+Không hứa mọi ảnh đều OCR thành công hoặc có thể tiếp tục khi runtime Colab đã bị xóa.
+
+### Căn cứ rà soát hiện tại
+
+| Vấn đề đã kiểm | Quyết định xử lý |
+| --- | --- |
+| Ảnh 2 trả 502 → capture xóa JSON ảnh 1, không gửi ảnh 3 | Lưu tiến độ sau từng ảnh, giữ mọi thành công, tiếp tục ảnh sau với lỗi cục bộ. |
+| Guarded còn whitelist, `operatorname`/`underbrace`/tên mới vẫn lỗi | Thực hiện N01–N06, không mở thêm danh sách tên lệnh. |
+| Một bbox sai hoặc output Hunyuan hỏng khiến cả ảnh fail | Giữ validation của ảnh; ghi failure/raw có giới hạn và xử lý ảnh khác. Không tự bỏ region rồi coi ảnh đầy đủ. |
+| Notebook chặn mixed/formula hoặc SVTR lỗi dù đã có Hunyuan | Tách kiểm coverage smoke với kết quả OCR; cảnh báo ở POST demo, giữ smoke gate model thật. |
+| Timeout client không hủy job; lock giữ đến khi inference kết thúc | HTTP chờ hữu hạn và không retry mù; thêm process riêng có deadline để có thể kết thúc job treo. |
+| Worker SVTR đóng nhưng health vẫn báo ready | Readiness theo lifecycle thực, Hunyuan tiếp tục kèm cảnh báo, phục hồi SVTR có giới hạn. |
+
+Evidence audit: 87 focused tests pass và các ca tái hiện tổng hợp xác nhận các
+hành vi trên. Đây không phải xác nhận GPU/Colab thật hoặc normalizer mới đã có.
+
+### Contract lưu tiến độ và resume
+
+Tạo `exam-progress.json` riêng, schema version 1. Không sửa schema
+`exam-input.json`/Document Construct/corrected.json để chứa thiếu trang.
+
+```text
+exam-output/
+  .capture-owner.json      # nhận diện run được phép cập nhật
+  exam-progress.json       # inventory đủ mọi ảnh, trạng thái và attempts
+  ocr/page-0001.json       # response OCR nguyên bản đã validate, ghi bất biến
+  errors/image-0002/...    # lỗi và raw response có giới hạn, không có headers/key
+  exam-input.json         # CHỈ tạo khi toàn bộ ảnh đều có OCR hợp lệ, đầy đủ
+```
+
+Progress có `document_id`, `run_id`, thứ tự ảnh, basename, SHA-256 bytes ảnh,
+trạng thái, attempts và tham chiếu file/hash tương đối. Không lưu image bytes,
+token hoặc URL chứa credential. Ghi file response atomically trước, rồi cập nhật
+progress atomically; nếu process chết giữa hai bước, resume kiểm file/hash/schema
+và nhận lại thành công đã ghi, không gọi OCR lại chỉ vì progress chưa cập nhật.
+
+Trạng thái từng ảnh: `pending`, `running`, `succeeded`, `failed`,
+`unknown_outcome`, `blocked`. Trạng thái run: `complete`, `partial`, `blocked`.
+`review_required` của Document Construct hợp lệ vẫn là ảnh `succeeded`, giữ cảnh báo.
+
+Resume phải opt-in trên thư mục có marker/schema hợp lệ; kiểm `document_id`, toàn
+bộ thứ tự ảnh và hash trước bất kỳ request nào. Không ghi đè response thành công,
+không tự dùng thư mục khác hoặc sửa ảnh/tên/thứ tự rồi trộn vào run cũ. Lưu model/
+config fingerprint từ response; mismatch khi resume phải được giải thích và
+tách run, không giả định mọi revision/config giống nhau. Khóa độc quyền run trên
+Colab/Linux; process chết phải nhả lock, không tự xóa thư mục người khác.
+
+API helper đề xuất: `capture_exam_run(...)` trả report tường minh gồm status,
+progress path, optional exam-input path, counts và các chỉ số ảnh lỗi. Giữ
+`capture_exam(...) -> Path` làm wrapper cho caller cũ: chỉ trả Path khi complete,
+nếu chưa complete thì báo lỗi có progress reference, **không rollback kết quả**.
+Notebook GPU dùng report mới, xuất ZIP cả khi partial/blocked. Khi partial, ZIP
+có progress/results/errors nhưng không có manifest giả đủ bài. DeepSeek/export
+hiện tại chỉ chạy sau khi complete; không tự renumber hoặc âm thầm xuất Markdown thiếu trang.
+
+### Chính sách lỗi và retry
+
+| Sự kiện | Hành động của capture |
+| --- | --- |
+| Ảnh hỏng/quá giới hạn, MIME sai; HTTP 400/413/415 | Ghi lỗi ảnh, không retry tự động, tiếp tục ảnh sau. Thực hiện preflight metadata/bytes trước inference để giảm công việc mất thời gian. |
+| HTTP 500/502; JSON/schema/bbox/truncation không dùng được | Lưu lỗi/raw response bounded, giữ ảnh failed, tiếp tục ảnh sau khi server có thể nhận request. Không salvage region hoặc tự tăng token/đổi prompt. |
+| SVTR lỗi nhưng Document Construct hợp lệ, HTTP 200/review_required | Lưu thành công có warning; không dừng capture vì countercheck thiếu. |
+| HTTP 401/403 hoặc config nguồn không hợp lệ | Block run, giữ tiến độ; không gửi tiếp toàn bộ ảnh với key sai. |
+| HTTP 429 hoặc 503 xác nhận request chưa được nhận chạy | Chờ có giới hạn/backoff 2 giây, dùng health lifecycle; chỉ retry request chưa được nhận. Hết budget thì block các ảnh chưa chạy, không vòng lặp vô hạn. |
+| Read timeout/reset/mất kết nối hoặc client dừng sau khi đã gửi | Ghi unknown_outcome; không tự gửi lại ảnh đó. Chờ busy/recovery kết thúc rồi mới xử lý ảnh khác; nếu không xác minh được trạng thái thì pause run. |
+| HTTP 504 do supervisor đã kết thúc job và xác nhận cleanup | Ghi failed, chờ server phục hồi rồi tiếp tục ảnh sau; lần chạy lại ảnh lỗi phải là thao tác resume có chủ đích. |
+| Hết disk/quyền ghi/atomic write thất bại | Dừng có báo lỗi lưu trữ, không gửi thêm inference khi không thể lưu kết quả; giữ các file đã commit thành công. |
+
+Khởi chạy lại `running` sau crash capture được coi là `unknown_outcome`, không
+tự đổi thành pending rồi POST lần hai. Resume ảnh failed/unknown là hành động
+explicit của người dùng và phải xác nhận server idle; không tuyên bố exactly-once
+khi response bị mất. V1 không thêm job queue, endpoint job/idempotency hoặc cache
+JSON phía server; muốn đảm bảo exactly-once qua đứt mạng phải thiết kế riêng.
+
+### Worker SVTR và readiness
+
+- Lỗi inference một region giữ Hunyuan và warning như hiện tại. Worker đã chết/
+  đóng thì không gọi IPC tốn thời gian cho mọi region còn lại; trạng thái unavailable
+  phải thể hiện trong diagnostics/model metadata, không tự báo SVTR thành công.
+- Một lần phục hồi SVTR cùng interpreter/device/weights tại ranh giới ảnh khi
+  chưa có job khác. Budget tối đa 1 lần trong vòng đời pipeline; không restart
+  trên từng dòng hoặc retry lại Hunyuan. Phục hồi thất bại thì tiếp tục chế độ
+  Hunyuan có cảnh báo cho các ảnh còn lại, không fallback CPU hoặc đổi model.
+- Startup vẫn fail nếu cấu hình/model/smoke bắt buộc không đạt. Giữ contract cũ
+  `/health.status`: `ready`/HTTP 200 khi Hunyuan còn phục vụ được, `not_ready`/
+  HTTP 503 khi recovering/unavailable. Bổ sung `activity` (`idle`, `busy`,
+  `recovering`, `unavailable`), `degraded` boolean và reason code; readiness
+  Hunyuan/SVTR lấy từ lifecycle thực. SVTR down nhưng Hunyuan còn phục vụ trả
+  `status=ready`, `degraded=true`, `readiness.svtr=false`; HTTP 200 không tự có
+  nghĩa GPU đang idle. Health không gọi inference để thử sức khỏe GPU.
+
+### Deadline có thể thực thi và vòng đời process
+
+Chỉ bọc threadpool bằng timeout không kết thúc model đang treo. Đề xuất API parent
+giữ HTTP/auth/lock và giám sát **một process OCR riêng**, process đó load Hunyuan
+và SVTR như hiện tại rồi dùng lại giữa các ảnh. Python API/CLI in-process giữ nguyên.
+
+```mermaid
+flowchart LR
+  C[Capture notebook + progress] --> A[FastAPI parent: auth, validate, lock, deadline]
+  A --> P[OCR process: preprocessing, Hunyuan, Construct]
+  P --> S[SVTR worker hiện có]
+  P --> A
+  A --> C
+```
+
+- Dùng JSON frame có phiên bản/ID, size limit và socket local riêng; tái dùng codec
+  frame hiện có qua module chung, không pickle hoặc service công khai mới. Parent
+  không load Torch/Paddle/models; truyền bytes đã validate, không kế thừa secrets
+  HTTP/tunnel vào child. Một parent, một OCR process, một job, không concurrency GPU mới.
+- Budget đề xuất, cấu hình rõ và validate positive finite: startup/recovery 360 s,
+  toàn job 480 s, terminate/kill/reap 5 s, client read 600 s, busy/recovery wait
+  tổng tối đa 600 s cho mỗi ảnh, không reset sau từng lần poll/retry. Đây là budget vận hành, không là số đo latency hay đảm bảo
+  mọi bài dài đều hoàn thành. Deadline tính bằng monotonic, không reset sau mỗi chunk.
+- Khi deadline/crash/OOM cần phục hồi: stop accepting mới, đánh dấu recovering,
+  terminate/kill/reap OCR process **và SVTR descendant thuộc run**; xác nhận đã
+  thoát trước khi nhả GPU slot hoặc spawn model mới. Không chỉ cancel Future,
+  nhả lock hoặc kill mọi process nvidia-smi. Xác minh PID/start time/process ownership.
+- Mỗi job có workspace cha do supervisor tạo dưới root tạm allowlist, với ownership
+  marker; child dùng workspace đó cho temp artifacts nhưng public response vẫn
+  `ephemeral=true`. Sau forced kill, parent chỉ dọn workspace job đã xác minh
+  ownership, nằm dưới root và không phải root. Không xóa path lấy từ arbitrary response.
+- Toàn OCR process tự reload tối đa 1 lần trong vòng đời API parent. Nếu không
+  xác nhận process cũ đã thoát/tài nguyên được giải phóng, hoặc recovery tiếp tục
+  fail: unavailable, giữ capture progress; không spawn chồng model để cố tiếp tục.
+  Không retry lại ảnh timeout trong server. Budget SVTR và toàn process đều hữu hạn.
+- Parent health vẫn trả lời khi child treo, báo busy/recovering thật. `/ocr` thành
+  công vẫn trả Document Construct cũ; lỗi mới 504/503 dùng error envelope hiện có.
+  Không lưu ảnh hay response JSON lâu dài trên server để hỗ trợ reconnect trong V1.
+
+Phần supervisor/deadline/restart **mở rộng non-goals V1 cũ**, được triển khai theo yêu cầu thực hiện plan của người dùng; addendum ghi trong spec worker. Checkpoint lifecycle đã review bằng fault tests trước khi tích hợp API. GPU kernel/driver lỗi nặng có thể cần tạo runtime mới; kế hoạch
+giữ kết quả và cho resume, không hứa tự chữa được thiết bị không còn hoạt động.
+
+### Thứ tự triển khai và checkpoint
+
+R01 → R02 → N01–N04 → R03 → R04 → R05 → R06 → R07 → N05 → R08 → R09 → N06/R10.
+N01–N06 vẫn là task chuẩn hóa đã có; N05 chỉ parser-specific docs/smoke, R08 chỉ
+workflow capture/resume và xử lý warning. N06/R10 dùng chung một full-suite run
+khi cùng revision, không chạy lặp chỉ để tăng số kiểm chứng.
+
+| Checkpoint | Kết quả phải có |
+| --- | --- |
+| A: R01–R02 | Ảnh 2 lỗi, ảnh 1/3 còn nguyên; restart capture không OCR lại ảnh thành công. |
+| B: R03–R04 | HTTP errors có policy hữu hạn; SVTR chết không làm mất Hunyuan hoặc health báo sai. |
+| C: R05–R06 | Real child process hang/crash được cleanup, không overlap; review thay đổi vòng đời GPU. |
+| D: R07–R08 | API/notebook xuất partial ZIP, chờ phục hồi đúng và resume trên cùng output được. |
+| Cuối: R09–R10 + N06 | Full fault matrix/contract/docs đạt; Colab thật được ghi riêng hoặc pending. |
+
+### Kiểm chứng và giới hạn bàn giao
+
+Fault matrix tối thiểu: ảnh 1 thành công/ảnh 2 lỗi/ảnh 3 thành công; parser command
+mới; invalid bbox/truncated/JSON; mixed/formula-only; SVTR region failure/worker
+crash; 401/429/503/504; client read timeout; kill capture trước/sau ghi JSON; hash/
+order/config mismatch khi resume; disk/permission; model child hang và restart
+fail; unknown outcomes không bị tự gửi lại. Dùng real subprocess cho lifecycle,
+fake model cho determinism; không lấy fake tests làm evidence CUDA.
+
+Unit/integration dùng pytest hiện có, schema check qua tests, contract CLI và
+`git diff --check`. Expected độc lập, không xóa/skip kiểm tra để đạt xanh. Các test
+rollback/xóa kết quả cũ được thay thành kiểm preservation theo yêu cầu mới, vẫn
+chặn manifest hoàn chỉnh giả hoặc sửa thư mục không sở hữu.
+
+Đã triển khai parser/capture/API/notebook và supervisor, hoàn tất kiểm chứng local: 1.137 tests + 65 subtests; contract CLI và diff checks đạt. Ba mutation có chủ đích đều bị tests bắt và source đã khôi phục. Các checkpoint Colab/GPU cũ giữ pending. Nhật ký/evidence tại docs/ocr_refactor_validation.md.

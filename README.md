@@ -117,7 +117,7 @@ curl -X POST http://127.0.0.1:8000/ocr \
   -F "image=@data/input/example.png" > document.json
 ```
 
-Một worker/một lock inference, busy trả 429. Lock chỉ nhả khi model thực sự kết thúc; client timeout không hủy GPU job. Chưa có queue/deadline scheduler. Khi OOM/treo, dừng/restart runtime; không retry tốn inference ngầm. Upload mặc định PNG/JPEG đúng media type, tối đa 15 MiB và 20 triệu pixels; body multipart được chặn trước spooling, overhead hữu hạn 64 KiB.
+FastAPI parent giám sát một OCR process giữ model, một lock inference; busy trả 429. Job deadline mặc định 480 giây, startup/recovery 360 giây và cleanup 5 giây. Timeout/crash/OOM dọn process và SVTR con trước khi reload tối đa một lần; không tự chạy lại ảnh lỗi. Nếu cleanup/recovery không xác nhận được, server unavailable và giữ tiến độ capture. Client timeout không tự hủy GPU job; server deadline thực thi trong supervisor. Không có queue hoặc cache kết quả server. Upload mặc định PNG/JPEG đúng media type, tối đa 15 MiB và 20 triệu pixels; body multipart được chặn trước spooling, overhead hữu hạn 64 KiB.
 
 | HTTP | Ý nghĩa |
 | --- | --- |
@@ -126,7 +126,8 @@ Một worker/một lock inference, busy trả 429. Lock chỉ nhả khi model th
 | 413 | Vượt giới hạn bytes/pixels/body |
 | 415 | Format/media type không khớp PNG/JPEG |
 | 429 | OCR đang xử lý request khác |
-| 503 | Chưa ready |
+| 503 | Chưa ready/recovering/unavailable; request bị từ chối trước inference |
+| 504 | Job hết deadline, supervisor đã xác nhận kết thúc process |
 | 502 | Lỗi pipeline/model/parser, có diagnostic phù hợp |
 | 500 | Lỗi nội bộ, không lộ stack trace |
 
@@ -134,10 +135,9 @@ Response chỉ là Document Construct JSON, không crop/base64. Error body `{"er
 
 ## Parser và triển khai Colab
 
-Parser strict mặc định, kiểm cả raw LaTeX để ngăn escape JSON hợp lệ làm đổi `\frac`, `\beta`, `\text`. `hunyuan.latex_escape_repair="guarded"` là opt-in có golden tests, chỉ phục hồi dollar-math xác định chắc chắn, lưu raw/fixed/repair events; ca mơ hồ báo lỗi. Không phải parser LaTeX tổng quát. Output cắt token không thành tài liệu rỗng giả.
+Parser strict mặc định, kiểm cả raw LaTeX để ngăn escape JSON hợp lệ làm đổi `\frac`, `\beta`, `\text`. `hunyuan.latex_escape_repair="guarded"` là opt-in có golden tests, chuẩn hóa trong `$…$`, `$$…$$`, `\(…\)` và `\[…\]` có ranh giới rõ, không whitelist tên lệnh. Giữ backslash JSON đã đúng và raw/fixed/repair events; encoding mơ hồ vẫn báo lỗi. Không phải parser LaTeX tổng quát. Output cắt token không thành tài liệu rỗng giả.
 
-Notebook GPU worker đã chọn `guarded` cho demo, gồm recovery `\geqslant` được
-kiểm bằng fixture tổng hợp. Cập nhật source và config trên Colab nếu smoke ở
+Notebook GPU worker chọn `guarded` cho demo; `\operatorname`, `\underbrace` và tên macro mới dùng cùng quy tắc ngữ cảnh. Capture giữ JSON từng ảnh trong `ocr/` và inventory `exam-progress.json`, xuất ZIP cả khi partial/blocked; cell **Resume captured exam** bỏ qua ảnh thành công đã kiểm hash. Chỉ tạo `exam-input.json` khi đủ mọi ảnh. Cập nhật source và config trên Colab nếu smoke ở
 revision cũ báo `UNSAFE_LATEX_ESCAPE`; không bỏ kiểm tra smoke.
 
 Notebook triển khai: [`deploy_ocr_colab.ipynb`](notebooks/deploy_ocr_colab.ipynb). Hướng dẫn weights/Drive/Git bundle/tunnel, early smoke và cleanup ở [Colab deployment](docs/ocr_colab_deployment.md). Notebook mới chỉ gọi source, không copy OCR logic. Notebook `hunyuanocr_api_colab.ipynb` là lịch sử API, không là config mặc định.

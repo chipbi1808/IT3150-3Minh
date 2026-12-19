@@ -39,3 +39,29 @@ def test_missing_key_and_model_load_failures_are_startup_errors(monkeypatch):
 def test_health_before_startup_is_not_ready():
     client=TestClient(create_app(pipeline_factory=FakePipeline))
     assert client.get('/health').status_code==503
+
+
+def test_health_reads_lifecycle_instead_of_enabled_configuration(monkeypatch):
+    monkeypatch.setenv('OCR_API_KEY','test-key')
+    class Degraded(FakePipeline):
+        def health(self):
+            return {'status':'ready','activity':'idle','readiness':{'hunyuan':True,'svtr':False},
+                    'degraded':True,'reason_code':'SVTR_UNAVAILABLE'}
+    with TestClient(create_app(pipeline_factory=Degraded)) as client:
+        state = client.get('/health').json()
+        assert state['degraded'] is True
+        assert state['readiness']['svtr'] is False
+        assert state['activity'] == 'idle'
+
+
+def test_default_api_factory_uses_process_supervisor(monkeypatch):
+    monkeypatch.setenv('OCR_API_KEY','test-key')
+    import src.ocr_server.app as module
+    created=[]
+    def factory(config):
+        created.append(config)
+        return FakePipeline(config)
+    monkeypatch.setattr(module,'PipelineProcess',factory,raising=False)
+    with TestClient(create_app()) as client:
+        assert client.get('/health').status_code==200
+    assert len(created)==1

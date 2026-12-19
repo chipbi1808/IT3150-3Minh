@@ -1,38 +1,29 @@
+import { BUSINESS_STATUS_LABELS, describeWorkflowError } from "../utils/workflowMessages";
+
 export function ErrorMessage({ message }: { message: string }) {
-  return message ? (
+  if (!message) return null;
+  const formatted = describeWorkflowError(message);
+  return (
     <div
       role="alert"
-      className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+      className="space-y-1 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900"
     >
-      {message}
+      <p className="font-medium">{formatted.summary}</p>
+      {formatted.action && <p className="text-xs text-red-800">{formatted.action}</p>}
+      {formatted.technicalDetails && (
+        <details className="text-xs text-red-800">
+          <summary className="cursor-pointer underline">Chi tiết kỹ thuật</summary>
+          <code className="mt-1 block break-all font-mono">{formatted.technicalDetails}</code>
+        </details>
+      )}
     </div>
-  ) : null;
+  );
 }
+
 export function Status({ value }: { value: string }) {
-  const labels: Record<string, string> = {
-    UPLOADED: "Đã tải bài",
-    complete: "Hoàn tất",
-    OCR_PROCESSING: "Đang OCR",
-    OCR_PARTIAL: "OCR chưa đủ trang",
-    OCR_NEEDS_REVIEW: "Chờ duyệt văn bản",
-    OCR_APPROVED: "Đã duyệt",
-    pending: "Chờ chạy",
-    running: "Đang xử lý",
-    succeeded: "Thành công",
-    failed: "Lỗi",
-    unknown_outcome: "Chưa rõ kết quả",
-    blocked: "Đang bị chặn",
-    interrupted: "Đã gián đoạn",
-    partial: "Hoàn tất một phần",
-    needs_review: "Cần giảng viên xem lại",
-    noEvidence: "Không có dẫn chứng",
-    completed: "Đã tìm dẫn chứng",
-    noAnswer: "Đã xác nhận không có bài làm",
-    not_started: "Chưa chạy",
-  };
   return (
     <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium">
-      {labels[value] || value}
+      {BUSINESS_STATUS_LABELS[value] || value}
     </span>
   );
 }

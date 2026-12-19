@@ -80,3 +80,13 @@ describe("retrieval and grading API client", () => {
     expect(fetch).toHaveBeenCalledWith("/api/v1/evidence/evidence-1", {});
   });
 });
+
+
+it("starts rubric-only grading without knowledge or retrieval pins", async () => {
+  const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ gradingRunId: "no-rag", pollUrl: "/poll" }), { status: 202 }));
+  vi.stubGlobal("fetch", fetch);
+  await api.startGrading(submission, "answer-1", null, [], "no-rag-intent");
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+    revision: 9, answerSetRevisionId: "answer-1", knowledgeSnapshotId: null, retrievals: [],
+  });
+});

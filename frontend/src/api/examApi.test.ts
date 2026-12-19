@@ -28,4 +28,19 @@ describe("web API client", () => {
     expect(options.headers["Content-Type"]).toBeUndefined();
     expect(options.headers["Idempotency-Key"]).toBe("one-intent");
   });
+  it("sends DELETE request for deleteExam", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ deleted: true, examId: "exam-1" }), {
+          status: 200,
+        }),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const result = await api.deleteExam("exam-1");
+    expect(result).toEqual({ deleted: true, examId: "exam-1" });
+    expect(fetch).toHaveBeenCalledWith("/api/v1/exams/exam-1", {
+      method: "DELETE",
+    });
+  });
 });

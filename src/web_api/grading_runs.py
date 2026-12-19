@@ -463,6 +463,8 @@ def grading_runs_router(store, jobs, *, grading_adapter_factory=None, knowledge_
                     for item in store.list(db, "grading-run")
                     if item["submissionId"] == submission_id
                     and item["inputFingerprint"] == run_fingerprint
+                    and not item.get("isStale")
+                    and not _is_stale_in_db(db, item)
                 ),
                 None,
             )

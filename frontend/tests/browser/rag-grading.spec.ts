@@ -1,3 +1,4 @@
+import { showManual, showReviewActions } from "./ui";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 
 const answer = "Overfitting là khi sai số train thấp nhưng sai số test cao. Regularization giảm overfitting.";
@@ -46,10 +47,12 @@ async function setup(page: Page, request: APIRequestContext, suffix = "") {
   expect(uploaded.status()).toBe(201);
   const sub = await uploaded.json();
   await page.goto(`/exams/${exam.id}/submissions/${sub.id}`);
-  await page.getByRole("button", { name: "Chạy OCR", exact: true }).click();
+  await showManual(page);
+  await page.getByRole("button", { name: "Chạy OCR riêng", exact: true }).click();
   await page.getByRole("button", { name: "Hiệu chỉnh văn bản", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Văn bản đã hiệu chỉnh" })).toHaveValue("Bài đã khôi phục $x=2$.");
   await page.getByRole("textbox", { name: "Văn bản đã hiệu chỉnh" }).fill(`${answer} ${suffix}`.trim());
+  await showManual(page);
   await page.getByRole("button", { name: "Duyệt văn bản", exact: true }).click();
   const mappingText = page.getByRole("textbox", { name: "Văn bản đã duyệt để gán câu" });
   await mappingText.focus();
@@ -78,13 +81,18 @@ test("multi-page PDF to grading, exact citation, unchanged review, override, fin
   const citation = page.getByRole("link", { name: "Mở đúng tài liệu nguồn", exact: true });
   expect((await request.get((await citation.getAttribute("href"))!)).status()).toBe(200);
   await expect(page.getByText(`SHA-256: ${source.sha256}`, { exact: true })).toBeVisible();
+  await showReviewActions(page);
   await page.getByRole("button", { name: "Lưu review", exact: true }).click();
+  await showReviewActions(page);
   await expect(page.getByRole("button", { name: "Chốt điểm", exact: true })).toBeEnabled();
   await page.getByLabel("Điểm câu 1, c1", { exact: true }).fill("4.125");
+  await showReviewActions(page);
   await expect(page.getByRole("button", { name: "Lưu review", exact: true })).toBeDisabled();
   await page.getByLabel("Lý do sửa hoặc chấm thủ công").first().fill("Đã đối chiếu ảnh gốc và rubric.");
   await expect(page.getByText("4.125", { exact: true })).toBeVisible();
+  await showReviewActions(page);
   await page.getByRole("button", { name: "Lưu review", exact: true }).click();
+  await showReviewActions(page);
   await page.getByRole("button", { name: "Chốt điểm", exact: true }).click();
   await expect(page.getByText("Đã chốt điểm; bản chốt được lưu vào lịch sử.", { exact: true })).toBeVisible();
   await page.reload();
@@ -92,6 +100,7 @@ test("multi-page PDF to grading, exact citation, unchanged review, override, fin
   const current = await (await request.get(`/api/v1/submissions/${sub.id}`)).json();
   expect(current.aiScore).toBe("3");
   expect(current.finalScore).toBe("4.125");
+  await page.getByText("Chi tiết", { exact: true }).click();
   await page.getByText("Lịch sử chốt điểm (1)", { exact: true }).click();
   await expect(page.getByText("4.125 / 10", { exact: true })).toBeVisible();
   await page.screenshot({ path: "test-results/grading-desktop.png", fullPage: true });
@@ -104,7 +113,9 @@ test("multi-page PDF to grading, exact citation, unchanged review, override, fin
 test("review drafts survive rejected navigation and concurrent review cannot overwrite", async ({ page, request, context }) => {
   await setup(page, request);
   await expect(page.getByRole("heading", { name: "Duyệt và chốt điểm", exact: true })).toBeVisible();
+  await showReviewActions(page);
   await page.getByRole("button", { name: "Lưu review", exact: true }).click();
+  await showReviewActions(page);
   await expect(page.getByRole("button", { name: "Chốt điểm", exact: true })).toBeEnabled();
   const other = await context.newPage();
   await other.goto(page.url());
@@ -114,10 +125,12 @@ test("review drafts survive rejected navigation and concurrent review cannot ove
   page.once("dialog", dialog => dialog.dismiss());
   await page.getByRole("link", { name: "OCR và mapping", exact: true }).click();
   await expect(page.getByLabel("Điểm câu 1, c1", { exact: true })).toHaveValue("4");
+  await showReviewActions(page);
   await page.getByRole("button", { name: "Lưu review", exact: true }).click();
   await expect(page.getByText(/Review #2:/)).toBeVisible();
   await other.getByLabel("Điểm câu 1, c1", { exact: true }).fill("5");
   await other.getByLabel("Lý do sửa hoặc chấm thủ công").first().fill("Đối chiếu lần 2.");
+  await showReviewActions(other);
   await other.getByRole("button", { name: "Lưu review", exact: true }).click();
   await expect(other.getByText("GRADE_REVIEW_REVISION_STALE", { exact: true })).toBeVisible();
   await expect(other.getByLabel("Điểm câu 1, c1", { exact: true })).toHaveValue("5");
@@ -130,16 +143,20 @@ test("review drafts survive rejected navigation and concurrent review cannot ove
 test("source publication after review blocks finalization and does not trigger a new grade", async ({ page, request }) => {
   const { exam, sub } = await setup(page, request);
   await expect(page.getByRole("heading", { name: "Duyệt và chốt điểm", exact: true })).toBeVisible();
+  await showReviewActions(page);
   await page.getByRole("button", { name: "Lưu review", exact: true }).click();
+  await showReviewActions(page);
   await expect(page.getByRole("button", { name: "Chốt điểm", exact: true })).toBeEnabled();
   await uploadMaterial(request, exam.id, "reference", "new-reference.md", "# Phiên bản mới\nNguồn bổ sung.");
   const writes: string[] = [];
   page.on("request", event => { if (event.method() === "POST") writes.push(event.url()); });
+  await showReviewActions(page);
   await page.getByRole("button", { name: "Chốt điểm", exact: true }).click();
   await expect(page.getByText("GRADING_INPUT_STALE", { exact: true })).toBeVisible();
   expect((await (await request.get(`/api/v1/submissions/${sub.id}`)).json()).currentFinalizationId).toBeUndefined();
   await page.reload();
   await expect(page.getByText(/Run cũ: tài liệu/)).toBeVisible();
+  await showReviewActions(page);
   await expect(page.getByRole("button", { name: "Chốt điểm", exact: true })).toBeDisabled();
   expect(writes.filter(url => /\/grading-runs$/.test(url))).toEqual([]);
 });

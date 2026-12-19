@@ -1,3 +1,4 @@
+import { showReviewActions } from "./ui";
 import { test, expect } from "@playwright/test";
 
 function twoPagePdfBuffer() {
@@ -61,7 +62,6 @@ test("measures control actions, retyped chars, active time and machine wait on 1
       .getByRole("region", { name: "Tạo rubric từ đề bằng LLM" })
       .getByRole("button", { name: "Hiện", exact: true }),
   );
-  await actClick(page.getByText("Dán toàn bộ đề và đáp án"));
   await actFill(
     page.getByLabel("Toàn bộ đề", { exact: true }),
     [
@@ -72,7 +72,7 @@ test("measures control actions, retyped chars, active time and machine wait on 1
       "Câu 5 (2 điểm): Chứng minh AM-GM",
     ].join("\n"),
   );
-  await actClick(page.getByRole("button", { name: "Phân tích và tạo rubric nháp", exact: true }));
+  await actClick(page.getByRole("button", { name: "Tạo rubric nháp", exact: true }));
   await waitMachine(async () => {
     await expect(page.getByRole("button", { name: "Duyệt và dùng rubric", exact: true })).toBeVisible({ timeout: 20000 });
   });
@@ -106,13 +106,8 @@ test("measures control actions, retyped chars, active time and machine wait on 1
   await actClick(page.getByRole("link", { name: "Mở bài cần làm tiếp", exact: true }));
 
   for (let i = 0; i < 10; i += 1) {
-    await expect(page.getByRole("button", { name: "Gợi ý gán câu trên văn bản", exact: true })).toBeVisible({ timeout: 10000 });
-    const proposalResponse = page.waitForResponse((response) =>
-      response.url().endsWith("/mapping-proposals") && response.request().method() === "POST",
-    );
-    await actClick(page.getByRole("button", { name: "Gợi ý gán câu trên văn bản", exact: true }));
-    expect((await proposalResponse).ok()).toBeTruthy();
-    await expect(page.getByRole("button", { name: "Gợi ý gán câu trên văn bản", exact: true })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Gợi ý lại gán câu", exact: true })).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(/Đã gợi ý/)).toBeVisible();
 
     // Confirm remaining unassigned questions (fake restoration only emits 1 short line)
     const noAnswerBtns = page.getByRole("button", { name: "Đánh dấu câu bỏ trống", exact: true });
@@ -124,11 +119,15 @@ test("measures control actions, retyped chars, active time and machine wait on 1
 
     await actClick(page.getByRole("button", { name: "Duyệt và chấm", exact: true }));
     await waitMachine(async () => {
+  await showReviewActions(page);
       await expect(page.getByRole("button", { name: "Lưu review", exact: true })).toBeVisible({ timeout: 20000 });
     });
 
+  await showReviewActions(page);
     await actClick(page.getByRole("button", { name: "Lưu review", exact: true }));
+  await showReviewActions(page);
     await expect(page.getByRole("button", { name: "Chốt và mở bài tiếp theo", exact: true })).toBeEnabled();
+  await showReviewActions(page);
     await actClick(page.getByRole("button", { name: "Chốt và mở bài tiếp theo", exact: true }));
   }
 

@@ -377,9 +377,16 @@ export default function GradingPanel({ exam, submission, snapshot, answerSets, a
     <section className="panel space-y-4" aria-labelledby="grading-panel-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><p className="eyebrow">Grading demo</p><h2 id="grading-panel-title">Đề xuất chấm theo rubric</h2><p className="muted mt-1 text-sm">Mỗi điểm là đề xuất cần giảng viên duyệt. {noRag ? "Chấm trực tiếp theo rubric và đáp án đã duyệt, không cần tài liệu RAG." : "Citation khóa theo đúng phiên bản tài liệu đã lập chỉ mục."}</p></div>
+        {run && !run.isStale ? <details><summary className="btn cursor-pointer">Thao tác chấm khác</summary>
         <button className="btn-primary" disabled={!ready || busy || run?.job.status === "running"} onClick={() => void startGrading()}>
           {busy ? "Đang xử lý…" : "Chạy grading"}
         </button>
+        </details> : <>
+        <button className="btn-primary" disabled={!ready || busy || run?.job.status === "running"} onClick={() => void startGrading()}>
+          {busy ? "Đang xử lý…" : "Chạy grading"}
+        </button>
+        </>}
+
       </div>
       <ErrorMessage message={error} />
       {gradingWorkflow && (gradingWorkflow.status === "queued" || gradingWorkflow.status === "running") && (
@@ -387,7 +394,7 @@ export default function GradingPanel({ exam, submission, snapshot, answerSets, a
           Đang chấm bài trên server (retrieval và grading); đóng tab không làm mất tiến độ.
         </p>
       )}
-      {gradingWorkflow && gradingWorkflow.status === "stale" && (() => {
+      {gradingWorkflow && gradingWorkflow.status === "stale" && (!run || gradingWorkflow.gradingRunId === run.id) && (() => {
         const msg = describeGradingWorkflowState("stale", gradingWorkflow.errorCode);
         return (
           <div role="alert" className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
@@ -429,9 +436,9 @@ export default function GradingPanel({ exam, submission, snapshot, answerSets, a
           </div>
         );
       })()}
-      {history.length > 1 && <label className="block text-sm">Lịch sử grading run<select className="mt-1 w-full rounded border p-2" aria-label="Lịch sử grading run" value={run?.id ?? ""} disabled={busy} onChange={(event) => {
+      {history.length > 1 && <details><summary className="cursor-pointer">Chi tiết lượt chấm</summary><label className="block text-sm">Lịch sử grading run<select className="mt-1 w-full rounded border p-2" aria-label="Lịch sử grading run" value={run?.id ?? ""} disabled={busy} onChange={(event) => {
         if (canDiscardReview()) setRun(history.find((item) => item.id === event.target.value) ?? null);
-      }}>{[...history].sort((left, right) => right.createdAt.localeCompare(left.createdAt)).map((item) => <option key={item.id} value={item.id}>{new Date(item.createdAt).toLocaleString()} · {item.status} · {item.id.slice(0, 8)}</option>)}</select></label>}
+      }}>{[...history].sort((left, right) => right.createdAt.localeCompare(left.createdAt)).map((item) => <option key={item.id} value={item.id}>{new Date(item.createdAt).toLocaleString()} · {item.status} · {item.id.slice(0, 8)}</option>)}</select></label></details>}
       {progress && <p role="status" className="rounded-lg bg-blue-50 p-3 text-sm text-blue-950">{progress}</p>}
       {!approved && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">Hãy duyệt bản OCR hiện tại trước khi chấm.</p>}
       {approved && !exam.rubricRevision && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">Kỳ thi chưa có rubric revision hợp lệ.</p>}

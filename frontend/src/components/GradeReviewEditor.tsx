@@ -59,10 +59,16 @@ export default function GradeReviewEditor({ exam, submission, run, onDirtyChange
   const [baseline, setBaseline] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [pendingSaveRefresh, setPendingSaveRefresh] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   // The parent keys this editor by immutable run output, so a freshness-only
   // refresh must not replace an unsaved teacher draft.
+  const commitLock = useRef(false);
+  const saveIntent = useRef<{ payload: string; key: string } | null>(null);
+  const pendingReview = useRef<{ draft: string; reviewId: string; revisionNumber: number } | null>(null);
+  const finalizedDraft = useRef<{ draft: string; reviewId: string; revisionNumber: number } | null>(null);
+  const knownReviewRevision = useRef(0);
   const initial = useRef({ run, questions: exam.questions });
 
   const latestReview = reviews[0] ?? null;
@@ -103,6 +109,10 @@ export default function GradeReviewEditor({ exam, submission, run, onDirtyChange
       api.gradeFinalizations(submission.id),
     ]);
     const orderedReviews = [...reviewHistory.data].sort((left, right) => right.revisionNumber - left.revisionNumber);
+    knownReviewRevision.current = Math.max(knownReviewRevision.current, orderedReviews[0]?.revisionNumber ?? 0);
+    finalizedDraft.current = null;
+    pendingReview.current = null;
+    setPendingSaveRefresh(false);
     setReviews(orderedReviews);
     setFinalizations(finalizationHistory.data);
     const initialDraft = draftFrom(run, exam.questions, orderedReviews[0] ?? null);
@@ -121,6 +131,8 @@ export default function GradeReviewEditor({ exam, submission, run, onDirtyChange
       .then(([reviewHistory, finalizationHistory]) => {
         if (!active) return;
         const orderedReviews = [...reviewHistory.data].sort((left, right) => right.revisionNumber - left.revisionNumber);
+        knownReviewRevision.current = Math.max(knownReviewRevision.current, orderedReviews[0]?.revisionNumber ?? 0);
+        finalizedDraft.current = null;
         setReviews(orderedReviews);
         setFinalizations(finalizationHistory.data);
         const initialDraft = draftFrom(initial.current.run, initial.current.questions, orderedReviews[0] ?? null);
@@ -142,7 +154,11 @@ export default function GradeReviewEditor({ exam, submission, run, onDirtyChange
   function body(): GradeReviewInput {
     return {
       submissionRevision: submission.revision,
-      reviewRevision: latestReview?.revisionNumber ?? 0,
+      reviewRevision: Math.max(
+        latestReview?.revisionNumber ?? 0,
+        pendingReview.current?.revisionNumber ?? 0,
+        knownReviewRevision.current,
+      ),
       runOutputFingerprint: run.resultFingerprint,
       questions: exam.questions.map((question) => ({
         questionId: question.id,
@@ -163,20 +179,59 @@ export default function GradeReviewEditor({ exam, submission, run, onDirtyChange
   }
 
   async function save() {
-    if (!readyToSave || (!dirty && hasCurrentReview) || validation.errors.length) return;
+    const needsSaveHistoryRecovery = Boolean(pendingReview.current && pendingReview.current.draft === currentDraft);
+    if (commitLock.current || !readyToSave || (!dirty && hasCurrentReview && !needsSaveHistoryRecovery) || validation.errors.length) return;
     setBusy(true); setError(""); setNotice("");
+    if (needsSaveHistoryRecovery) {
+      try {
+        await refreshReviews();
+        setNotice("Đã lưu một phiên bản duyệt điểm mới.");
+      } catch (cause) {
+        setPendingSaveRefresh(true);
+        setError(`Đã lưu review; chưa tải được lịch sử mới. ${failure(cause)}`);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    let saved = false;
     try {
-      await api.saveGradeReview(submission.id, run.id, body(), crypto.randomUUID());
+      const input = body();
+      const serialized = JSON.stringify(input);
+      if (saveIntent.current?.payload !== serialized) saveIntent.current = { payload: serialized, key: crypto.randomUUID() };
+      const result = await api.saveGradeReview(submission.id, run.id, input, saveIntent.current.key);
+      saved = true;
+      knownReviewRevision.current = Math.max(knownReviewRevision.current, result.revisionNumber);
+      pendingReview.current = { draft: currentDraft, ...result };
+      setPendingSaveRefresh(true);
+      saveIntent.current = null;
+      setBaseline(currentDraft);
       await refreshReviews();
       setNotice("Đã lưu một phiên bản duyệt điểm mới.");
-    } catch (cause) { setError(failure(cause)); }
-    finally { setBusy(false); }
+    } catch (cause) {
+      setError(`${saved ? "Đã lưu review; chưa tải được lịch sử mới. " : ""}${failure(cause)}`);
+    } finally {
+      setBusy(false);
+    }
   }
 
   const finalizeIntentRef = useRef<{ payload: string; key: string } | null>(null);
 
   async function finalize(openNext = false) {
     if (!latestReview || latestReview.status !== "ready" || latestReview.isStale || !readyToSave || dirty) return;
+    setBusy(true); setError(""); setNotice("");
+    if (finalizedDraft.current && finalizedDraft.current.draft === currentDraft) {
+      try {
+        await refreshReviews();
+        setNotice("Đã chốt điểm; bản chốt được lưu vào lịch sử.");
+        if (openNext && onFinalizedNavigateNext) await onFinalizedNavigateNext();
+      } catch (cause) {
+        setError(`Đã chốt điểm; chưa tải được lịch sử mới. ${failure(cause)}`);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     const payload = {
       submissionRevision: submission.revision,
       reviewId: latestReview.id,
@@ -187,23 +242,92 @@ export default function GradeReviewEditor({ exam, submission, run, onDirtyChange
     if (!finalizeIntentRef.current || finalizeIntentRef.current.payload !== serialized) {
       finalizeIntentRef.current = { payload: serialized, key: crypto.randomUUID() };
     }
-    setBusy(true); setError(""); setNotice("");
+    let finalized = false;
     try {
       await api.finalizeGrade(submission.id, run.id, payload, finalizeIntentRef.current.key);
+      finalized = true;
       finalizeIntentRef.current = null;
+      pendingReview.current = null;
+      finalizedDraft.current = { draft: currentDraft, reviewId: latestReview.id, revisionNumber: latestReview.revisionNumber };
+      knownReviewRevision.current = Math.max(knownReviewRevision.current, latestReview.revisionNumber);
+      setBaseline(currentDraft);
       await refreshReviews();
       setNotice("Đã chốt điểm; bản chốt được lưu vào lịch sử.");
       if (openNext && onFinalizedNavigateNext) {
         await onFinalizedNavigateNext();
       }
-    } catch (cause) { setError(failure(cause)); }
-    finally { setBusy(false); }
+    } catch (cause) {
+      setError(`${finalized ? "Đã chốt điểm; chưa tải được lịch sử mới. " : ""}${failure(cause)}`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const canFinalize = readyToSave && validation.total !== null && validation.errors.length === 0 && Object.values(issueDrafts).every(item => item.resolved);
+
+  async function saveAndFinalize() {
+    if (commitLock.current || !canFinalize) return;
+    commitLock.current = true;
+    setBusy(true); setError(""); setNotice("");
+    if (finalizedDraft.current && finalizedDraft.current.draft === currentDraft) {
+      try {
+        await refreshReviews();
+        setNotice("Đã chốt điểm; bản chốt được lưu vào lịch sử.");
+      } catch (cause) {
+        setError(`Đã chốt điểm; chưa tải được lịch sử mới. ${failure(cause)}`);
+      } finally {
+        commitLock.current = false; setBusy(false);
+      }
+      return;
+    }
+    let saved = false;
+    let finalized = false;
+    try {
+      let review = pendingReview.current?.draft === currentDraft && pendingReview.current.revisionNumber >= knownReviewRevision.current ? pendingReview.current : null;
+      if (!review && hasCurrentReview && !dirty && latestReview?.status === "ready") {
+        review = { draft: currentDraft, reviewId: latestReview.id, revisionNumber: latestReview.revisionNumber };
+      }
+      if (!review) {
+        const input = body();
+        const serialized = JSON.stringify(input);
+        if (saveIntent.current?.payload !== serialized) saveIntent.current = { payload: serialized, key: crypto.randomUUID() };
+        const result = await api.saveGradeReview(submission.id, run.id, input, saveIntent.current.key);
+        knownReviewRevision.current = Math.max(knownReviewRevision.current, result.revisionNumber);
+        review = { draft: currentDraft, ...result };
+        pendingReview.current = review;
+        saveIntent.current = null;
+      }
+      saved = true;
+      const payload = {
+        submissionRevision: submission.revision,
+        reviewId: review.reviewId,
+        reviewRevision: review.revisionNumber,
+        runOutputFingerprint: run.resultFingerprint,
+      };
+      const serialized = JSON.stringify(payload);
+      if (finalizeIntentRef.current?.payload !== serialized) finalizeIntentRef.current = { payload: serialized, key: crypto.randomUUID() };
+      await api.finalizeGrade(submission.id, run.id, payload, finalizeIntentRef.current.key);
+      finalized = true;
+      finalizeIntentRef.current = null;
+      pendingReview.current = null;
+      finalizedDraft.current = { draft: currentDraft, reviewId: review.reviewId, revisionNumber: review.revisionNumber };
+      knownReviewRevision.current = Math.max(knownReviewRevision.current, review.revisionNumber);
+      setBaseline(currentDraft);
+      await refreshReviews();
+      setNotice("Đã lưu và chốt điểm; bản chốt được lưu vào lịch sử.");
+    } catch (cause) {
+      setError(`${finalized ? "Đã chốt điểm; chưa tải được lịch sử mới. " : saved ? "Đã lưu review nhưng chưa xác nhận được việc chốt điểm. " : ""}${failure(cause)}`);
+      // Keep the saved review and idempotency key when finalization is unconfirmed.
+      // When finalized and history reload failed, finalizedDraft keeps recovery read-only.
+    } finally {
+      commitLock.current = false; setBusy(false);
+    }
   }
 
   async function reload() {
     if (dirty && !window.confirm("Review có thay đổi chưa lưu. Tải bản mới nhất và bỏ nháp?")) return;
     setBusy(true); setError("");
-    try { await refreshReviews(); }
+    try { await refreshReviews(); pendingReview.current = null; finalizedDraft.current = null; saveIntent.current = null; finalizeIntentRef.current = null; }
     catch (cause) { setError(failure(cause)); }
     finally { setBusy(false); }
   }
@@ -212,15 +336,15 @@ export default function GradeReviewEditor({ exam, submission, run, onDirtyChange
 
   return <section className="space-y-4 rounded-xl border border-blue-200 bg-blue-50/40 p-4" aria-labelledby="grade-review-title">
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><h3 id="grade-review-title" className="font-semibold">Duyệt và chốt điểm</h3><p className="muted text-sm">Điểm AI là đề xuất. Điểm chốt chỉ đổi sau khi lưu review hợp lệ và bấm chốt.</p></div>
-      <div className="flex flex-wrap gap-2"><button className="btn" disabled={!readyToSave || (!dirty && hasCurrentReview) || validation.errors.length > 0} onClick={() => void save()}>{busy ? "Đang lưu…" : "Lưu review"}</button>
+      <div><h3 id="grade-review-title" className="font-semibold">Duyệt và chốt điểm</h3><p className="muted text-sm">Điểm AI là đề xuất. Kiểm tra điểm và các vấn đề trước khi bấm Lưu và chốt điểm.</p></div>
+      <div className="flex flex-wrap gap-2"><button className="btn-primary" disabled={!canFinalize} onClick={() => void saveAndFinalize()}>{busy ? "Đang xử lý…" : "Lưu và chốt điểm"}</button><details><summary className="btn cursor-pointer">Thao tác khác</summary><div className="mt-2 flex flex-wrap gap-2"><button className="btn" disabled={!readyToSave || (!dirty && hasCurrentReview && !pendingSaveRefresh) || validation.errors.length > 0} onClick={() => void save()}>{busy ? "Đang lưu…" : "Lưu review"}</button>
         <button className="btn-primary" disabled={!readyToSave || dirty || !latestReview || latestReview.status !== "ready" || latestReview.isStale || busy} onClick={() => void finalize(false)}>{busy ? "Đang xử lý…" : "Chốt điểm"}</button>
         {onFinalizedNavigateNext && (
           <button className="btn-primary" disabled={!readyToSave || dirty || !latestReview || latestReview.status !== "ready" || latestReview.isStale || busy} onClick={() => void finalize(true)}>
             {busy ? "Đang xử lý…" : "Chốt và mở bài tiếp theo"}
           </button>
         )}
-      </div>
+      </div></details></div>
     </div>
     {error && <div role="alert" className="rounded bg-red-50 p-2 text-sm text-red-800"><p>{error}</p><p>Đầu vào hoặc review có thể đã đổi ở cửa sổ khác. Tải lại để đối chiếu trước khi lưu tiếp.</p><button className="btn mt-2" disabled={busy} onClick={() => void reload()}>Tải review mới nhất</button></div>}
     {notice && <p role="status" className="rounded bg-emerald-50 p-2 text-sm text-emerald-900">{notice}</p>}
@@ -255,9 +379,9 @@ export default function GradeReviewEditor({ exam, submission, run, onDirtyChange
         </fieldset>;
       })}
     </div>
-    <div className="grid gap-3 sm:grid-cols-2">
+    <details><summary className="cursor-pointer">Chi tiết</summary><div className="grid gap-3 sm:grid-cols-2">
       <details className="rounded-lg border bg-white p-3 text-sm"><summary className="cursor-pointer font-medium">Lịch sử review ({reviews.length})</summary><ol className="mt-2 space-y-2">{reviews.map((item) => <li key={item.id} className="border-t pt-2"><details><summary className="cursor-pointer">#{item.revisionNumber} · {item.status} · AI {item.aiScore ?? "—"} · điểm review {item.finalScore ?? "chưa đủ"}{item.isStale && " · stale"}</summary><div className="muted text-xs">{item.actor} · {new Date(item.createdAt).toLocaleString()}</div>{item.questions.map((question) => <div key={question.questionId} className="mt-2"><strong>Câu {question.questionNumber}: {question.finalScore ?? "chưa đủ"} / {question.maxScore}</strong>{question.criteria.map((criterion) => <p key={criterion.criterionId} className="mt-1 break-words text-xs">{criterion.criterionId} · AI {criterion.aiScore ?? "—"} → {criterion.finalScore ?? "—"} · {criterion.origin}{criterion.rationale && ` · ${criterion.rationale}`}</p>)}</div>)}{item.issues.map((issue) => <p key={`${issue.questionId}:${issue.issueIndex}`} className="mt-1 break-words text-xs">{issue.issue} · {issue.resolved ? "đã xử lý" : "chưa xử lý"}{issue.rationale && ` · ${issue.rationale}`}</p>)}</details></li>)}</ol></details>
       <details className="rounded-lg border bg-white p-3 text-sm"><summary className="cursor-pointer font-medium">Lịch sử chốt điểm ({finalizations.length})</summary><ol className="mt-2 space-y-2">{finalizations.map((item) => <li key={item.id} className="border-t pt-2"><strong>{item.finalScore} / {item.maxScore}</strong> · AI {item.aiScore ?? "—"}{item.isCurrent ? " · hiện hành" : " · bản cũ"}{item.isStale && " · stale"}<div className="muted text-xs">{item.actor} · {new Date(item.createdAt).toLocaleString()} · SHA-256 {item.hash.slice(0, 16)}…</div></li>)}</ol></details>
-    </div>
+    </div></details>
   </section>;
 }

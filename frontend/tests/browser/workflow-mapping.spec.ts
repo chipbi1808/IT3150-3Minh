@@ -1,3 +1,4 @@
+import { showManual } from "./ui";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 
 function twoPagePdf() {
@@ -48,12 +49,14 @@ async function setupThreeQuestionExam(request: APIRequestContext) {
 test("mapping proposals handle inverted order, emoji offsets, page jump, and manual no-answer confirmation", async ({ page, request }) => {
   const { exam, sub } = await setupThreeQuestionExam(request);
   await page.goto(`/exams/${exam.id}/submissions/${sub.id}`);
-  await page.getByRole("button", { name: "Chạy OCR", exact: true }).click();
+  await showManual(page);
+  await page.getByRole("button", { name: "Chạy OCR riêng", exact: true }).click();
   await page.getByRole("button", { name: "Hiệu chỉnh văn bản", exact: true }).click();
 
   const editor = page.getByRole("textbox", { name: "Văn bản đã hiệu chỉnh" });
   const answerText = "Họ tên: B\n<!-- page:2 -->\nCâu 2: Đáp án câu hai 😀\nCâu 1: x = 4\n";
   await editor.fill(answerText);
+  await showManual(page);
   await page.getByRole("button", { name: "Duyệt văn bản", exact: true }).click();
   await expect(page.getByText("Đã duyệt và lưu văn bản đã hiệu chỉnh.", { exact: true })).toBeVisible();
 

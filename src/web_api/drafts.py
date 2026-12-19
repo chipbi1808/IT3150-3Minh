@@ -19,9 +19,14 @@ class DraftInput(BaseModel):
 
 def has_unpublished_review_text(store, db, submission):
     """A saved draft with different text must not be graded as the approved snapshot."""
-    drafts = [item for kind in ("review-draft", "review-text-draft")
-              for item in store.list(db, kind) if item["submissionId"] == submission["id"]]
-    return any(_draft_blocks_grading(store, db, submission, draft["data"]) for draft in drafts)
+    for kind in ("review-draft", "review-text-draft"):
+        # Draft saves create immutable revisions; only the latest is the current
+        # draft, as in the draft GET endpoint. Older revisions are history.
+        draft = next((item for item in store.list(db, kind)
+                      if item["submissionId"] == submission["id"]), None)
+        if draft and _draft_blocks_grading(store, db, submission, draft["data"]):
+            return True
+    return False
 
 
 def _draft_blocks_grading(store, db, submission, data):

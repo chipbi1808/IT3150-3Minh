@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { useWorkflowConfig } from "../hooks/useWorkflowConfig";
 import { workflowApi } from "../api/workflows";
 import type { ProcessingBatch } from "../types/web";
 import { ErrorMessage } from "./Feedback";
@@ -13,6 +14,8 @@ export default function BatchProcessingPanel({
   totalSubmissions: number;
   onBatchUpdated?: () => void;
 }) {
+  const { flags, error: configError } = useWorkflowConfig();
+  const canCreate = Boolean(flags?.WORKFLOW_AUTOMATION_ENABLED && flags.WORKFLOW_BATCH_ENABLED);
   const [batch, setBatch] = useState<ProcessingBatch | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -65,7 +68,7 @@ export default function BatchProcessingPanel({
   }, [batch, activeWork]);
 
   async function startAll() {
-    if (busy || !totalSubmissions) return;
+    if (!canCreate || busy || !totalSubmissions) return;
     if (!intentRef.current || intentRef.current.examId !== examId) {
       intentRef.current = { examId, key: crypto.randomUUID() };
     }
@@ -136,17 +139,18 @@ export default function BatchProcessingPanel({
             Chạy OCR và hiệu chỉnh tuần tự cho toàn bộ bài chưa duyệt của kỳ thi. Không cần giữ trình duyệt mở; bản nháp sửa tay và bài đã duyệt không bị ghi đè.
           </p>
         </div>
-        <button
+        {canCreate && <button
           type="button"
           className="btn-primary shrink-0"
           disabled={busy || totalSubmissions === 0}
           onClick={() => void startAll()}
         >
           {busy ? "Đang xếp hàng…" : "Xử lý tất cả"}
-        </button>
+        </button>}
       </div>
 
-      <ErrorMessage message={error} />
+      <ErrorMessage message={configError || error} />
+      {flags && !canCreate && <p className="muted text-sm">Xử lý hàng loạt đang tắt. Bạn có thể mở từng bài để nhận dạng và chấm.</p>}
       {notice && (
         <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
           {notice}

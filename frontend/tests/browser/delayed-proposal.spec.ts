@@ -53,13 +53,12 @@ async function setupTwoSubmissionsRubricOnly(request: APIRequestContext) {
 test("manual answer decision survives a delayed mapping proposal", async ({ page, request }) => {
   const { exam, subs } = await setupTwoSubmissionsRubricOnly(request);
   await page.goto(`/exams/${exam.id}/submissions/${subs[0].id}`);
-  await page.getByRole("button", { name: "Chạy OCR", exact: true }).click();
-  await page.getByRole("button", { name: "Hiệu chỉnh văn bản", exact: true }).click();
+  await page.getByRole("button", { name: "Nhận dạng bài làm", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Văn bản đã hiệu chỉnh" })).toHaveValue("Bài đã khôi phục $x=2$.");
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route("**/mapping-proposals", async route => { await gate; await route.continue(); });
-  await page.getByRole("button", { name: "Gợi ý gán câu trên văn bản", exact: true }).click();
+  await page.getByRole("button", { name: "Gợi ý lại gán câu", exact: true }).click();
   await expect(page.getByRole("button", { name: "Đang gợi ý…", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Đánh dấu câu bỏ trống", exact: true }).first().click();
   await expect(page.getByText("Đã kiểm tra 1/2 câu", { exact: true })).toBeVisible();

@@ -43,6 +43,7 @@ interface Props {
   answerSets: AnswerSetList | null;
   approved: boolean;
   saving: boolean;
+  proposalEnabled?: boolean;
   onSave: (questions: AnswerSetQuestionInput[]) => Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
   onOpenPage?: (pageNumber: number) => void;
@@ -84,6 +85,7 @@ export default function AnswerMappingPanel({
   onSave,
   onDirtyChange,
   onOpenPage,
+  proposalEnabled = true,
 }: Props) {
   const markdown = snapshot.markdown ?? "";
   const mappingPersistence = usePersistentDraft<MappingBackup>(
@@ -166,7 +168,7 @@ export default function AnswerMappingPanel({
   }, [draft, markdown]);
 
   async function requestProposal(useLlm = false) {
-    if (!approved || !exam.rubricRevision || proposing) return;
+    if (!proposalEnabled || !approved || !exam.rubricRevision || proposing) return;
     setProposing(true);
     setMessage("");
     try {
@@ -354,14 +356,14 @@ export default function AnswerMappingPanel({
           <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-800">
             Đã kiểm tra {checkedCount}/{exam.questions.length} câu
           </span>
-          <button
+          {proposalEnabled && <button
             type="button"
             className="btn text-xs"
             disabled={!approved || !exam.rubricRevision || proposing || !mappingLoaded}
             onClick={() => void requestProposal(false)}
           >
             {proposing ? "Đang gợi ý…" : "Gợi ý gán câu tự động"}
-          </button>
+          </button>}
           {currentRevision && <span className="rounded-full bg-emerald-50 px-3 py-1 text-sm text-emerald-800">Đã lưu mapping r{currentRevision.revisionNumber}</span>}
         </div>
       </div>

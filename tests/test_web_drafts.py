@@ -104,6 +104,33 @@ def test_separate_text_draft_blocks_old_score_even_with_mapping_draft(tmp_path):
         assert finalize(client, sub, run, review.json(), 'text-finalize').status_code == 409
 
 
+def test_only_current_text_and_mapping_drafts_block_finalization(tmp_path):
+    from tests.test_web_grade_reviews import create_run, review_body, save_review, finalize
+    from tests.test_web_grading_runs import grading_demo
+
+    with grading_demo(tmp_path) as (client, _provider, sub, mapping, snapshot, retrievals):
+        run = create_run(client, sub, mapping, snapshot, retrievals)
+        review = save_review(client, sub, run, review_body(sub, run), 'history-review')
+        assert review.status_code == 201
+        base = f"/api/v1/submissions/{sub['id']}"
+        store = client.app.state.store
+        with store.transaction() as db:
+            doc = store.get(db, sub['currentDocumentSnapshotId'], 'document')
+            approved_text = store.path(doc['path']).read_text(encoding='utf-8')
+        for kind, old, current in [
+            ('review-text-draft', {'markdown': 'Bản cũ chưa duyệt'}, {'markdown': approved_text}),
+            ('review-draft', {'snapshotId': sub['currentDocumentSnapshotId'],
+                'answerSetRevision': sub['currentAnswerSetRevisionId'], 'mapping': [], 'dirty': True},
+             {'snapshotId': sub['currentDocumentSnapshotId'],
+                'answerSetRevision': sub['currentAnswerSetRevisionId'], 'mapping': [], 'dirty': False}),
+        ]:
+            for revision, data in enumerate((old, current)):
+                response = client.put(f'{base}/{kind}', headers={'Idempotency-Key': f'{kind}-{revision}'},
+                    json={'revision': revision, 'data': data, 'base': {}})
+                assert response.status_code == 200
+        assert finalize(client, sub, run, review.json(), 'history-finalize').status_code == 201
+
+
 def test_concurrent_preparation_draft_updates_preserve_one_winner(tmp_path):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier

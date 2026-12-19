@@ -1,3 +1,4 @@
+import { editQuestions, showManual, showReviewActions } from "./ui";
 import { test, expect } from "@playwright/test";
 
 function pdf() {
@@ -25,8 +26,9 @@ test("question to reviewed rubric to no-RAG grading and finalization", async ({ 
   await expect(page.getByLabel("Chế độ chấm", { exact: true })).toHaveValue("rubric_only");
   await expect(page.getByLabel("Đề câu 1", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Hiện", exact: true }).click();
+  await editQuestions(page);
   await page.getByLabel("Đề câu 1", { exact: true }).fill("Giải $x^2-5x+6=0$.");
-  await page.getByRole("button", { name: "Tạo bản nháp bằng LLM", exact: true }).click();
+  await page.getByRole("button", { name: "Tạo rubric nháp", exact: true }).click();
   const showCriteria = page.getByRole("button", { name: "Hiện tiêu chí chấm (1)", exact: true });
   await expect(showCriteria).toBeVisible();
   const critDesc = page.getByLabel("Mô tả tiêu chí 1 câu 1", { exact: true });
@@ -55,9 +57,11 @@ test("question to reviewed rubric to no-RAG grading and finalization", async ({ 
   });
   const sub = await uploaded.json();
   await page.goto(`/exams/${exam.id}/submissions/${sub.id}`);
-  await page.getByRole("button", { name: "Chạy OCR", exact: true }).click();
+  await showManual(page);
+  await page.getByRole("button", { name: "Chạy OCR riêng", exact: true }).click();
   await page.getByRole("button", { name: "Hiệu chỉnh văn bản", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Văn bản đã hiệu chỉnh" })).toHaveValue("Bài đã khôi phục $x=2$.");
+  await showManual(page);
   await page.getByRole("button", { name: "Duyệt văn bản", exact: true }).click();
   await page.getByRole("button", { name: "Dùng toàn bộ văn bản", exact: true }).click();
   await page.getByRole("button", { name: "Lưu mapping revision", exact: true }).click();
@@ -65,8 +69,11 @@ test("question to reviewed rubric to no-RAG grading and finalization", async ({ 
   await page.getByRole("link", { name: "Chấm bài", exact: true }).click();
   await page.getByRole("button", { name: "Chạy grading", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Duyệt và chốt điểm", exact: true })).toBeVisible();
+  await showReviewActions(page);
   await page.getByRole("button", { name: "Lưu review", exact: true }).click();
+  await showReviewActions(page);
   await expect(page.getByRole("button", { name: "Chốt điểm", exact: true })).toBeEnabled();
+  await showReviewActions(page);
   await page.getByRole("button", { name: "Chốt điểm", exact: true }).click();
   await expect(page.getByText("Đã chốt điểm; bản chốt được lưu vào lịch sử.", { exact: true })).toBeVisible();
   await page.reload();
@@ -89,8 +96,9 @@ test("exam mode persists and unknown rubric generation requires explicit retry",
   await expect(page.getByLabel("Chế độ chấm", { exact: true })).toHaveValue("rubric_only");
   await expect(page.getByRole("button", { name: "Lập chỉ mục tài liệu", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Hiện", exact: true }).click();
+  await editQuestions(page);
   await page.getByLabel("Đề câu 1", { exact: true }).fill("Giải $x^2=4$. BROWSER_RUBRIC_UNKNOWN_ONCE");
-  await page.getByRole("button", { name: "Tạo bản nháp bằng LLM", exact: true }).click();
+  await page.getByRole("button", { name: "Tạo rubric nháp", exact: true }).click();
   await expect(page.getByText(/RUBRIC_PROVIDER_UNKNOWN_OUTCOME/)).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "Hiện", exact: true }).click();
@@ -115,8 +123,9 @@ test("mismatched generated scores keep draft with warning until fixed in visual 
   const exam = await created.json();
   await page.goto(`/?exam=${exam.id}`);
   await page.getByRole("button", { name: "Hiện", exact: true }).click();
+  await editQuestions(page);
   await page.getByLabel("Đề câu 1", { exact: true }).fill("Giải phương trình. BROWSER_RUBRIC_MISMATCH");
-  await page.getByRole("button", { name: "Tạo bản nháp bằng LLM", exact: true }).click();
+  await page.getByRole("button", { name: "Tạo rubric nháp", exact: true }).click();
   await expect(page.getByText(/CRITERIA_SUM_MISMATCH/)).toBeVisible();
   await expect(page.getByText("Thiếu 2 điểm", { exact: true })).toBeVisible();
   const publish = page.getByRole("button", { name: "Duyệt và dùng rubric", exact: true });
@@ -155,11 +164,13 @@ test("indexed references ground rubric generation and display criterion evidence
 
   await page.goto(`/?exam=${exam.id}`);
   await page.getByRole("button", { name: "Hiện", exact: true }).click();
+  await page.getByText("Tùy chọn tham chiếu", { exact: true }).click();
   const useRefs = page.getByLabel("Dùng tài liệu tham chiếu đã lập chỉ mục", { exact: true });
   await expect(useRefs).toBeChecked();
   await expect(page.getByText(/Sẽ dùng 1 tài liệu tham chiếu/)).toBeVisible();
+  await editQuestions(page);
   await page.getByLabel("Đề câu 1", { exact: true }).fill("Giải phương trình bậc hai $x^2-5x+6=0$.");
-  await page.getByRole("button", { name: "Tạo bản nháp bằng LLM", exact: true }).click();
+  await page.getByRole("button", { name: "Tạo rubric nháp", exact: true }).click();
   await page.getByRole("button", { name: "Hiện tiêu chí chấm (1)", exact: true }).click();
   await page.getByText("Căn cứ (1)", { exact: true }).click();
   await expect(page.getByText("giao_trinh.md", { exact: true }).first()).toBeVisible();

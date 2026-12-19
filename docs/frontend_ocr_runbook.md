@@ -125,6 +125,42 @@ Hoặc không truyền `--frontend-dist`, chạy `npm --prefix frontend run dev`
 và mở http://127.0.0.1:5173. Vite proxy `/api` về 8080; không cần CORS wildcard.
 Các package install scripts bị chặn bởi `.npmrc`; lockfile là nguồn dependency.
 
+## Luồng demo rút gọn mặc định
+
+Giữ nguyên trang kỳ thi và workspace đối chiếu ảnh; các thao tác kỹ thuật được
+gộp lại, công cụ riêng nằm trong phần mở rộng.
+
+1. **Chuẩn bị rubric:** mở phần tạo rubric, chọn **Dán văn bản**, **Tải tài liệu**
+   hoặc **Chỉnh từng câu**, rồi bấm **Tạo rubric nháp**. Chỉ cách nhập đang chọn
+   được dùng. Với tài liệu cũ `.doc`, chuyển sang `.docx` hoặc dán văn bản.
+   Nếu có lỗi cấu trúc, nội dung gốc được giữ; sửa nguồn hoặc chọn **Chỉnh từng
+   câu** để sửa từng câu và đáp án. Kiểm tra tổng điểm, tiêu chí rồi bấm
+   **Duyệt và dùng rubric**. JSON và tham chiếu nằm trong phần mở rộng.
+2. **Nhận dạng:** upload PDF và mở bài; bấm **Nhận dạng bài làm** một lần để
+   chạy OCR và hiệu chỉnh. Gợi ý gán câu được lấy tự động theo đúng văn bản và
+   rubric hiện hành, không dùng LLM cho bước gợi ý này.
+3. **Kiểm tra và chấm:** đối chiếu ảnh, sửa lỗi nhận dạng, kiểm tra các đoạn
+   gán cho mỗi câu trong **Kiểm tra Gán câu và chấm bài**. Câu chưa xác định cần
+   gán thủ công hoặc xác nhận bỏ trống; đoạn dùng chung cần xác nhận chồng lấn.
+   Bấm **Duyệt và chấm** để lưu văn bản, gán câu và bắt đầu chấm. Sửa văn bản
+   làm mất hiệu lực các đoạn gán cũ; gợi ý mới không ghi đè chỉnh sửa đang làm.
+4. **Chốt:** kiểm điểm, nhập lý do nếu sửa điểm AI và xử lý các vấn đề còn lại.
+   Bấm **Lưu và chốt điểm**. Nếu lưu review thành công nhưng chốt lỗi, thông báo
+   phân biệt hai bước; thử lại dùng review đã lưu nếu nội dung không đổi.
+   **Thao tác khác** giữ lưu review riêng và chốt/mở bài tiếp theo.
+5. Về trang kỳ thi để xem bảng điểm, xuất CSV. Lịch sử và thông tin kỹ thuật
+   vẫn đọc được trong **Chi tiết**.
+
+**Thao tác thủ công** trong workspace mở các bước duyệt văn bản và gán câu riêng,
+đồng thời ẩn khu vực duyệt/chấm gộp để tránh thao tác trùng. Khi automation tắt,
+nhận dạng vẫn nối OCR và hiệu chỉnh; duyệt văn bản, lưu mapping và chạy grading
+được thực hiện riêng. Khi gợi ý bị tắt, gán câu thủ công vẫn dùng được. Giao diện
+đọc cờ từ `/api/v1/workflow-config`, không tự bật cờ hoặc đổi chế độ RAG.
+
+Lỗi, xung đột nháp và cảnh báo chất lượng luôn hiển thị. Không tự duyệt rubric,
+văn bản hoặc điểm; không tự gọi lại provider khi kết quả chưa rõ. Các hướng dẫn
+thao tác riêng bên dưới áp dụng khi mở **Thao tác thủ công**.
+
 ## Luồng sử dụng
 
 1. Tạo hoặc chọn kỳ thi. Nhập tên/môn học, thang điểm và điểm đạt.
@@ -136,7 +172,7 @@ Các package install scripts bị chặn bởi `.npmrc`; lockfile là nguồn de
    theo thứ tự PDF, PDF gốc được giữ để đối chiếu. MSSV trùng trong cùng kỳ thi
    bị báo và không tự ghi đè bài hiện có.
 4. Mở bài trong workspace ba cột, chọn sinh viên bên trái và trang ảnh ở giữa;
-   bấm **Chạy OCR**. Khi capture đủ trang, chọn **Hiệu chỉnh văn bản**. Bước
+   bấm **Chạy OCR riêng**. Khi capture đủ trang, chọn **Hiệu chỉnh văn bản**. Bước
    LLM cần `DEEPSEEK_API_KEY`; UI hiển thị tiến độ và văn bản Markdown có thể sửa.
 5. Trong cột phải, xem các mục **Đoạn cần đối chiếu với ảnh**. Mỗi mục có lý do
    của LLM và nút **Xem trang N** để mở ảnh ở giữa. Đây là ghi chú trên bản LLM
@@ -196,7 +232,7 @@ Có hai cách chuẩn bị rubric:
    điểm và đáp án tùy chọn. Tổng điểm câu phải khớp thang điểm kỳ thi.
    Nếu kỳ thi đã có tài liệu tham chiếu được lập chỉ mục, có thể giữ chọn **Dùng tài liệu tham chiếu đã lập chỉ mục**
    (chỉ gửi các đoạn đạt ngưỡng tương đồng để tham khảo; nếu tài liệu mâu thuẫn đề bài, LLM ưu tiên tính đúng của đề và ghi chú).
-   Bấm **Tạo bản nháp bằng LLM**; kiểm tra đáp án, căn cứ tài liệu (nếu có) và cách chia điểm trực tiếp trên form hoặc JSON.
+   Bấm **Tạo rubric nháp**; kiểm tra đáp án, căn cứ tài liệu (nếu có) và cách chia điểm trực tiếp trên form hoặc JSON.
    Bản nháp lệch điểm vẫn được giữ lại kèm cảnh báo để sửa trước khi bấm **Duyệt và dùng rubric**.
    Bản nháp chưa duyệt không thay rubric đang dùng. Rubric mới làm mapping/kết quả cũ cần được cập nhật.
    Lưu ý phương pháp đánh giá: khi so sánh hai nhánh chấm có RAG và không RAG, dùng **một `RubricRevision` đã duyệt chung** để tránh làm lệch thí nghiệm.

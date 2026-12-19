@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useWorkflowConfig } from "./useWorkflowConfig";
 import { useBlocker } from "react-router-dom";
 import type { GeneratedRubric, GenerationQuestion } from "../types/web";
 import {
@@ -9,7 +10,11 @@ import {
   writeLocalDraft,
 } from "../utils/draftPersistence";
 
+export type PreparationInputMode = "paste" | "upload" | "questions";
+
 type Preparation = {
+  inputMode?: PreparationInputMode;
+  preparationRunId?: string | null;
   questions: GenerationQuestion[];
   draft: GeneratedRubric | null;
   runId: string | null;
@@ -69,6 +74,10 @@ export function useNavigationGuard(
 
 /** Saves one revision at a time. A conflicting tab never overwrites the server. */
 export function usePersistentDraft<T>(endpoint: string, storageKey: string) {
+  const { flags } = useWorkflowConfig();
+  const draftsEnabled = flags?.WORKFLOW_DRAFTS_ENABLED;
+  const draftsEnabledRef = useRef(draftsEnabled);
+  draftsEnabledRef.current = draftsEnabled;
   const [status, setStatus] = useState("");
   const [conflictState, setConflictState] = useState<DraftConflict<T> | null>(null);
   const [hasUnsynced, setHasUnsynced] = useState(false);
@@ -95,6 +104,10 @@ export function usePersistentDraft<T>(endpoint: string, storageKey: string) {
 
   const flush = useCallback(
     async function flushPending() {
+      if (draftsEnabledRef.current !== true) {
+        if (draftsEnabledRef.current === false && pending.current) setStatus("Tự lưu trên máy chủ đang tắt; nháp được giữ trong trình duyệt.");
+        return;
+      }
       if (inFlight.current) {
         await inFlight.current;
       }
@@ -177,6 +190,8 @@ export function usePersistentDraft<T>(endpoint: string, storageKey: string) {
     },
     [backup, endpoint, storageKey],
   );
+
+  useEffect(() => { if (draftsEnabled === true && pending.current) void flush(); }, [draftsEnabled, flush]);
 
   const load = useCallback(async (): Promise<T | null> => {
     const response = await fetch(endpoint);

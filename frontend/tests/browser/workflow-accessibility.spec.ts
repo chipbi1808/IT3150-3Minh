@@ -81,7 +81,7 @@ test("mobile 390px has no horizontal overflow, preserves draft on pane switch, a
   // Keyboard navigation into ExamPreparationPanel
   await page.getByRole("button", { name: "Hiện", exact: true }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByText("Dán toàn bộ đề và đáp án")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Đề và đáp án", exact: true })).toBeVisible();
 
   await page.goto(`/exams/${exam.id}/submissions/${sub.id}`);
   await expect(page.getByRole("textbox", { name: "Văn bản đã hiệu chỉnh" })).toBeVisible();
@@ -103,7 +103,7 @@ test("mobile 390px has no horizontal overflow, preserves draft on pane switch, a
   await expect(editor).toHaveValue("Câu 1: Bản thảo mobile chưa lưu");
 
   // Keyboard Tab works cleanly
-  await page.getByRole("button", { name: "Gợi ý gán câu trên văn bản" }).focus();
+  await page.getByRole("button", { name: "Gợi ý lại gán câu" }).focus();
   await page.keyboard.press("Tab");
   const focusedTag = await page.evaluate(() => document.activeElement?.tagName);
   expect(focusedTag).toBeTruthy();

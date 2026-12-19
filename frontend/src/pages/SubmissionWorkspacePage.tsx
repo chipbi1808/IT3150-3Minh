@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/examApi";
+import { useWorkflowConfig } from "../hooks/useWorkflowConfig";
 import { workflowApi } from "../api/workflows";
 import DraftConflictBanner from "../components/DraftConflictBanner";
 import { ErrorMessage, Status } from "../components/Feedback";
@@ -27,6 +28,9 @@ function SubmissionWorkspace() {
   const activeFilter = searchParams.get("workflowFilter") || "all";
   const submissionId = params.submissionId || params.id || "";
   const routeExamId = params.examId || "";
+  const { flags, error: configError } = useWorkflowConfig();
+  const [manualTools, setManualTools] = useState(false);
+  const showManual = manualTools || flags?.WORKFLOW_AUTOMATION_ENABLED === false;
   const [sub, setSub] = useState<Submission | null>(null);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [sidebarTotal, setSidebarTotal] = useState(0);
@@ -204,18 +208,15 @@ function SubmissionWorkspace() {
       if (kind === "start") {
         await api.start(sub, false);
       } else if (kind === "auto") {
-        try {
+        if (!flags) return;
+        if (flags.WORKFLOW_AUTOMATION_ENABLED) {
           await workflowApi.startProcessingWorkflow(
             sub.id,
             sub.revision,
             `wf:${sub.id}:${sub.revision}`,
           );
-        } catch (wfErr) {
-          if (wfErr instanceof Error && wfErr.message === "WORKFLOW_DISABLED") {
-            await api.start(sub, true);
-          } else {
-            throw wfErr;
-          }
+        } else {
+          await api.start(sub, true);
         }
       } else if (run && (kind === "restore" || kind === "restoreRetry")) await api.restore(run, kind === "restoreRetry");
       else if (run) await api.resume(run, kind === "retry");
@@ -295,6 +296,7 @@ function SubmissionWorkspace() {
   }
 
   function handleReviewCommitted(res: ReviewAndGradeResponse) {
+    setMappingDirty(false);
     setSavedMarkdown(markdown);
     editedRef.current = false;
     textDraft.clearLocal();
@@ -314,7 +316,9 @@ function SubmissionWorkspace() {
           {sub && <Link className="btn" to={`/?exam=${sub.examId}`}>Về kỳ thi</Link>}
           {sub && <Link className="btn" to={`/exams/${sub.examId}/upload`}>Tải PDF khác</Link>}
           {workspaceTab === "ocr" && <>
-            {!run && (!workflow || workflow.status === "cancelled") && <><button className="btn" disabled={busy || !sub} onClick={() => void act("start")}>Chạy OCR</button><button className="btn-primary" disabled={busy || !sub} onClick={() => void act("auto")}>Nhận dạng và hiệu chỉnh</button></>}
+            {!run && (!workflow || workflow.status === "cancelled") && <button className="btn-primary" disabled={busy || !sub || !flags} onClick={() => void act("auto")}>Nhận dạng bài làm</button>}
+            <button className="btn" aria-expanded={manualTools} disabled={busy} onClick={() => { if (!mappingDirty || window.confirm("Gán câu có thay đổi chưa lưu. Chuyển công cụ và bỏ thay đổi?")) { setMappingDirty(false); setManualTools(value => !value); } }}>Thao tác thủ công</button>
+            {manualTools && !run && <button className="btn" disabled={busy || !sub} onClick={() => void act("start")}>Chạy OCR riêng</button>}
             {workflow?.status === "queued" && <><p role="status" className="self-center text-sm">Đang chờ trong hàng đợi xử lý…</p><button className="btn" disabled={busy} onClick={() => void workflowApi.pauseWorkflow(workflow.id).then(() => setRefreshKey((v) => v + 1))}>Tạm dừng</button><button className="btn" disabled={busy} onClick={() => void workflowApi.cancelWorkflow(workflow.id).then(() => setRefreshKey((v) => v + 1))}>Bỏ khỏi hàng đợi</button></>}
             {workflow?.status === "paused" && <><p role="status" className="self-center text-sm text-amber-800">Hàng đợi đang tạm dừng.</p><button className="btn-primary" disabled={busy} onClick={() => void workflowApi.resumeWorkflow(workflow.id).then(() => setRefreshKey((v) => v + 1))}>Tiếp tục xử lý</button><button className="btn" disabled={busy} onClick={() => void workflowApi.cancelWorkflow(workflow.id).then(() => setRefreshKey((v) => v + 1))}>Bỏ khỏi hàng đợi</button></>}
             {workflow && (workflow.status === "failed" || workflow.status === "unknown_outcome") && <button className="btn-primary" disabled={busy} onClick={() => void workflowApi.retryWorkflow(workflow.id, workflow.status === "unknown_outcome", crypto.randomUUID()).then(() => setRefreshKey((v) => v + 1))}>{workflow.status === "unknown_outcome" ? "Thử lại bước chưa rõ kết quả" : "Thử lại xử lý"}</button>}
@@ -328,7 +332,7 @@ function SubmissionWorkspace() {
           </>}
         </div>
       </section>
-      <ErrorMessage message={error} />
+      <ErrorMessage message={configError || error} />
       {notice && <p role="status" aria-live="polite" className="rounded-lg bg-emerald-50 p-3 text-emerald-800">{notice}</p>}
 
       <div className="flex flex-wrap items-center justify-between gap-2 lg:hidden">
@@ -403,7 +407,7 @@ function SubmissionWorkspace() {
               pageNumbers={reviewPageNumbers}
               onOpenPage={openReviewPage}
             />
-            {preview ? <div className="min-h-[420px] flex-1 overflow-auto rounded-lg border p-4"><MarkdownPreview markdown={markdown} /></div> : <textarea aria-label="Văn bản đã hiệu chỉnh" className="min-h-[420px] flex-1 resize-y rounded-lg border border-slate-300 p-3 font-mono text-sm leading-6" value={markdown} disabled={!textDraftLoaded} onChange={(event) => {
+            {preview ? <div className="min-h-[420px] flex-1 overflow-auto rounded-lg border p-4"><MarkdownPreview markdown={markdown} /></div> : <textarea aria-label="Văn bản đã hiệu chỉnh" className="min-h-[420px] flex-1 resize-y rounded-lg border border-slate-300 p-3 font-mono text-sm leading-6" value={markdown} disabled={!textDraftLoaded || busy} onChange={(event) => {
               const value = { markdown: event.target.value, runId: run.id };
               editedRef.current = true;
               draftRef.current = value;
@@ -428,8 +432,8 @@ function SubmissionWorkspace() {
               }}
               onClearLocal={() => textDraft.clearLocal()}
             />
-            <div className="flex flex-wrap items-center justify-between gap-2"><span className="muted text-xs">{dirty ? "Có thay đổi chưa lưu" : run.review?.approved ? "Văn bản đã duyệt" : "Bản khôi phục cần được đối chiếu với ảnh"}</span><div className="flex gap-2"><button className="btn" disabled={busy || !dirty} onClick={() => void save(false)}>Lưu nháp</button><button className="btn-primary" disabled={busy || !markdown.trim() || (!dirty && !!run.review?.approved)} onClick={() => void save(true)}>Duyệt văn bản</button></div></div>
-          </> : <div className="min-h-[420px] flex-1 rounded-lg border border-dashed p-5 text-sm muted">{!run ? "Chạy OCR để nhận dạng các trang. Khi đủ ảnh, chọn Hiệu chỉnh văn bản." : run.captureStatus !== "complete" ? "Kết quả văn bản xuất hiện sau khi OCR hoàn tất và bước hiệu chỉnh hoàn tất." : run.restoration.status === "running" ? "Đang hiệu chỉnh văn bản…" : "Chọn Hiệu chỉnh văn bản để tạo bản có thể sửa."}</div>}
+            <div className="flex flex-wrap items-center justify-between gap-2"><span className="muted text-xs">{dirty ? "Có thay đổi chưa lưu" : run.review?.approved ? "Văn bản đã duyệt" : "Bản khôi phục cần được đối chiếu với ảnh"}</span><div className="flex gap-2"><button className="btn" disabled={busy || !dirty} onClick={() => void save(false)}>Lưu nháp</button>{showManual && <button className="btn-primary" disabled={busy || !markdown.trim() || (!dirty && !!run.review?.approved)} onClick={() => void save(true)}>Duyệt văn bản</button>}</div></div>
+          </> : <div className="min-h-[420px] flex-1 rounded-lg border border-dashed p-5 text-sm muted">{!run ? "Bấm Nhận dạng bài làm để tự nhận dạng và hiệu chỉnh các trang." : run.captureStatus !== "complete" ? "Kết quả văn bản xuất hiện sau khi OCR hoàn tất và bước hiệu chỉnh hoàn tất." : run.restoration.status === "running" ? "Đang hiệu chỉnh văn bản…" : "Chọn Hiệu chỉnh văn bản để tạo bản có thể sửa."}</div>}
         </section> : <div className={`${mobilePane === "work" ? "block" : "hidden"} lg:block`}>{exam && sub ? <GradingPanel
           exam={exam}
           submission={sub}
@@ -440,24 +444,30 @@ function SubmissionWorkspace() {
           onFinalizedNavigateNext={openNextAfterFinalize}
         /> : <section className="panel"><p className="muted">Đang tải dữ liệu bài làm…</p></section>}</div>}
       </div>
-      {workspaceTab === "ocr" && exam && sub && run?.restoration.status === "complete" && exam.rubricRevision && (
+      {workspaceTab === "ocr" && !showManual && flags?.WORKFLOW_AUTOMATION_ENABLED && exam && sub && run?.restoration.status === "complete" && exam.rubricRevision && (
         <SubmissionReviewPanel
           exam={exam}
           submission={sub}
           run={run}
           markdown={markdown}
-          disabled={busy}
+          disabled={busy || Boolean(textDraft.conflict) || !textDraftLoaded}
+          answerSets={answerSets}
+          snapshot={approvedSnapshot}
+          proposalEnabled={Boolean(flags?.WORKFLOW_MAPPING_PROPOSAL_ENABLED)}
+          onDirtyChange={setMappingDirty}
+          onSubmittingChange={setBusy}
           onCommitted={handleReviewCommitted}
           onOpenPage={openReviewPage}
         />
       )}
-      {exam && sub && sub.currentDocumentSnapshotId && !exam.rubricRevision && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Đã có văn bản duyệt nhưng kỳ thi chưa có rubric revision. Hãy tải rubric JSON hợp lệ trước khi gán nội dung theo câu.</p>}
-      {exam && sub && approvedSnapshot && answerSets && <div hidden={workspaceTab !== "ocr"}><AnswerMappingPanel
+      {exam && sub && run?.restoration.status === "complete" && !exam.rubricRevision && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Đã có văn bản duyệt nhưng kỳ thi chưa có rubric revision. Hãy về kỳ thi để tạo và duyệt rubric trước khi gán câu và chấm.</p>}
+      {showManual && workspaceTab === "ocr" && exam && sub && approvedSnapshot && answerSets && <div><AnswerMappingPanel
         exam={exam}
         submission={sub}
         snapshot={approvedSnapshot}
         answerSets={answerSets}
         approved={sub.status === "OCR_APPROVED" && !sub.hasUnpublishedChanges}
+        proposalEnabled={Boolean(flags?.WORKFLOW_MAPPING_PROPOSAL_ENABLED)}
         saving={busy}
         onSave={saveAnswerMapping}
         onDirtyChange={setMappingDirty}

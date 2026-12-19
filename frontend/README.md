@@ -20,6 +20,14 @@ Vite tại http://127.0.0.1:5173 proxy `/api` về backend.
 Khóa OCR/DeepSeek chỉ đặt trong `.env` ở gốc hoặc môi trường backend.
 `.npmrc` chặn install scripts; giữ lockfile khi cài dependency.
 
+## Luồng demo
+
+Mặc định dùng một nút **Tạo rubric nháp**, **Nhận dạng bài làm** (OCR và hiệu
+chỉnh), tự gợi ý gán câu rồi **Duyệt và chấm**, cuối cùng **Lưu và chốt điểm**.
+Công cụ riêng nằm trong **Thao tác thủ công**, **Chỉnh từng câu** và **Chi tiết**.
+Giao diện đọc cờ workflow từ API, giữ luồng thủ công khi automation tắt. Không
+tự duyệt nội dung hoặc chốt điểm.
+
 ## Kiểm tra
 
 ```bash

@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { utf16OffsetToCodePoint } from "../api/examApi";
 import { mappingProposalApi } from "../api/mappingProposals";
 import { workflowApi } from "../api/workflows";
 import type {
+  AnswerSetList,
+  Snapshot,
   AnswerSetQuestionInput,
   Exam,
   MappingProposal,
@@ -27,6 +29,10 @@ interface QuestionDraft {
   overlapConfirmed: boolean;
 }
 
+function emptyDraftFor(questions: Exam["questions"]): QuestionDraft[] {
+  return questions.map((q) => ({ questionId: q.id, spans: [], noAnswer: false, overlapConfirmed: false }));
+}
+
 export default function SubmissionReviewPanel({
   exam,
   submission,
@@ -35,7 +41,13 @@ export default function SubmissionReviewPanel({
   disabled,
   onCommitted,
   onOpenPage,
+  answerSets, snapshot, proposalEnabled = true, onDirtyChange, onSubmittingChange,
 }: {
+  answerSets?: AnswerSetList | null;
+  snapshot?: Snapshot | null;
+  proposalEnabled?: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
+  onSubmittingChange?: (busy: boolean) => void;
   exam: Exam;
   submission: Submission;
   run: Run;
@@ -44,9 +56,7 @@ export default function SubmissionReviewPanel({
   onCommitted: (res: ReviewAndGradeResponse) => void;
   onOpenPage?: (pageNumber: number) => void;
 }) {
-  const [draft, setDraft] = useState<QuestionDraft[]>(() =>
-    exam.questions.map((q) => ({ questionId: q.id, spans: [], noAnswer: false, overlapConfirmed: false })),
-  );
+  const [draft, setDraft] = useState<QuestionDraft[]>(() => emptyDraftFor(exam.questions));
   const [questionId, setQuestionId] = useState(exam.questions[0]?.id ?? "");
   const [selection, setSelection] = useState<DraftSpan | null>(null);
   const [proposal, setProposal] = useState<MappingProposal | null>(null);
@@ -55,6 +65,30 @@ export default function SubmissionReviewPanel({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const contextKey = JSON.stringify([submission.id, run.id, exam.rubricRevision, markdown]);
+  const liveContext = useRef(contextKey);
+  liveContext.current = contextKey;
+  const previousContext = useRef(contextKey);
+  const contextGeneration = useRef(0);
+  const attemptedGeneration = useRef<number | null>(null);
+  const proposalLock = useRef(false);
+  const proposalRequestId = useRef(0);
+  const submitLock = useRef(false);
+  const touchedQuestions = useRef(new Set<string>());
+  const [touchedVersion, setTouchedVersion] = useState(0);
+  const savedDraft = useRef("");
+  const [baseline, setBaseline] = useState(() => JSON.stringify(emptyDraftFor(exam.questions)));
+  const awaitingServerMapping = Boolean(submission.currentDocumentSnapshotId && (!snapshot || !answerSets));
+  const markTouched = (qId: string) => {
+    touchedQuestions.current.add(qId);
+    setTouchedVersion((v) => v + 1);
+  };
+  useEffect(() => {
+    const hasTouchedWhileWaiting = awaitingServerMapping && touchedQuestions.current.size > 0;
+    const isDirty = hasTouchedWhileWaiting || (Boolean(baseline) && baseline !== JSON.stringify(draft));
+    onDirtyChange?.(isDirty);
+    return () => onDirtyChange?.(false);
+  }, [draft, baseline, awaitingServerMapping, touchedVersion, onDirtyChange]);
   const intentRef = useRef<{ payloadHash: string; key: string } | null>(null);
 
   useEffect(() => {
@@ -71,19 +105,25 @@ export default function SubmissionReviewPanel({
 
   const textChangedAfterProposal = Boolean(proposal && proposalMarkdown !== markdown);
 
-  useEffect(() => {
-    // Never silently shift offsets when source text is edited.
-    if (textChangedAfterProposal) {
-      setDraft((items) =>
-        items.map((item) => ({
-          ...item,
-          spans: item.spans.filter(
-            (span) => Array.from(markdown).slice(span.start, span.end).join("") === span.text,
-          ),
-        })),
-      );
-    }
-  }, [markdown, textChangedAfterProposal]);
+  useLayoutEffect(() => {
+    if (previousContext.current === contextKey) return;
+    previousContext.current = contextKey;
+    contextGeneration.current += 1;
+    attemptedGeneration.current = null;
+    touchedQuestions.current.clear();
+    setTouchedVersion(0);
+    const resetDraft = emptyDraftFor(exam.questions);
+    setDraft(resetDraft);
+    setSelection(null);
+    setProposal(null);
+    setProposalMarkdown("");
+    setError("");
+    setNotice("");
+    savedDraft.current = "";
+    setBaseline(JSON.stringify(resetDraft));
+    // A changed source invalidates every offset and every no-answer decision.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contextKey]);
 
   const overlappingIds = useMemo(() => {
     const overlaps = new Set<string>();
@@ -125,11 +165,12 @@ export default function SubmissionReviewPanel({
 
   function addSelection() {
     if (!selection) return;
+    const current = draft.find((item) => item.questionId === questionId);
+    if (!current || current.spans.some((span) => selection.start < span.end && span.start < selection.end)) return;
+    markTouched(questionId);
     setDraft((items) =>
       items.map((item) => {
         if (item.questionId !== questionId) return item;
-        const intersects = item.spans.some((s) => selection.start < s.end && s.start < selection.end);
-        if (intersects) return item;
         return {
           ...item,
           noAnswer: false,
@@ -142,49 +183,81 @@ export default function SubmissionReviewPanel({
   }
 
   async function runProposal() {
-    if (!exam.rubricRevision || !markdown.trim() || proposing) return;
-    const draftAtRequest = new Map(draft.map((item) => [item.questionId, item]));
-    setProposing(true);
-    setError("");
-    setNotice("");
+    if (!proposalEnabled || !exam.rubricRevision || !markdown.trim() || proposalLock.current) return;
+    const requestContext = contextKey;
+    const generation = contextGeneration.current;
+    const reqId = ++proposalRequestId.current;
+    const draftAtRequest = new Map(draft.map(item => [item.questionId, item]));
+    proposalLock.current = true;
+    attemptedGeneration.current = generation;
+    setProposing(true); setError(""); setNotice("");
     try {
-      const res = await mappingProposalApi.propose(
+      const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(markdown));
+      const hash = Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
+      const history = await mappingProposalApi.list(submission.id, hash);
+      const existing = history.data.find(item => !item.stale && item.sourceHash === hash && item.rubricRevisionId === exam.rubricRevision);
+      const res = existing ?? await mappingProposalApi.propose(
         submission.id,
         { markdown, rubricRevisionId: exam.rubricRevision, useLlm: false },
-        crypto.randomUUID(),
+        `auto-map:${exam.rubricRevision}:${hash}`,
       );
-      setProposal(res);
-      setProposalMarkdown(markdown);
-      setDraft((current) =>
-        exam.questions.map((q) => {
-          const currentItem = current.find((item) => item.questionId === q.id);
-          if (currentItem && currentItem !== draftAtRequest.get(q.id)) return currentItem;
-          const found = res.questions.find((item) => item.questionId === q.id);
-          return {
-            questionId: q.id,
-            spans: found?.status === "proposed" ? found.spans : [],
-            noAnswer: false,
-            overlapConfirmed: false,
-          };
-        }),
-      );
-      const unresolved = res.questions.filter((q) => q.status === "unresolved").length;
-      setNotice(
-        unresolved > 0
-          ? `Đã gợi ý ${res.questions.length - unresolved}/${res.questions.length} câu; ${unresolved} câu chưa rõ cần bạn gán hoặc xác nhận.`
-          : `Đã gợi ý đủ ${res.questions.length}/${res.questions.length} câu. Hãy kiểm tra và bấm “Duyệt và chấm”.`,
-      );
+      if (liveContext.current !== requestContext || contextGeneration.current !== generation) return;
+      setProposal(res); setProposalMarkdown(markdown);
+      setDraft(current => exam.questions.map(q => {
+        const item = current.find(d => d.questionId === q.id);
+        if (touchedQuestions.current.has(q.id) && item) return item;
+        if (item !== draftAtRequest.get(q.id) && item) return item;
+        const found = res.questions.find(row => row.questionId === q.id);
+        return { questionId: q.id, spans: found?.status === "proposed" ? found.spans : [], noAnswer: false, overlapConfirmed: false };
+      }));
+      const unresolved = res.questions.filter(q => q.status === "unresolved").length;
+      setNotice(unresolved ? `Đã gợi ý ${res.questions.length - unresolved}/${res.questions.length} câu; ${unresolved} câu chưa rõ cần bạn gán hoặc xác nhận.` : `Đã gợi ý đủ ${res.questions.length}/${res.questions.length} câu. Hãy kiểm tra và bấm “Duyệt và chấm”.`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Không gợi ý được gán câu.");
+      if (liveContext.current === requestContext && contextGeneration.current === generation) {
+        setError(cause instanceof Error ? cause.message : "Không gợi ý được gán câu.");
+      }
     } finally {
-      setProposing(false);
+      if (proposalRequestId.current === reqId) {
+        proposalLock.current = false;
+        setProposing(false);
+      }
     }
   }
+
+  const proposeRef = useRef(runProposal);
+  proposeRef.current = runProposal;
+  useEffect(() => {
+    // Wait for the current mapping fetch before creating a proposal.
+    if (submission.currentDocumentSnapshotId && (!snapshot || !answerSets)) return;
+    const current = answerSets?.data.find(item => item.id === answerSets.currentRevisionId);
+    if (current && snapshot?.markdown === markdown && current.documentSnapshotId === snapshot.id && current.documentContentHash === snapshot.contentHash && current.rubricRevisionId === exam.rubricRevision) {
+      if (savedDraft.current !== current.id) {
+        savedDraft.current = current.id;
+        const restored = exam.questions.map(q => {
+          const item = current.questions.find(row => row.questionId === q.id);
+          return { questionId: q.id, spans: item?.spans ?? [], noAnswer: item?.noAnswer ?? false, overlapConfirmed: item?.overlapConfirmed ?? false };
+        });
+        setDraft(previous => restored.map(item => touchedQuestions.current.has(item.questionId)
+          ? previous.find(draftItem => draftItem.questionId === item.questionId) ?? item
+          : item));
+        setBaseline(JSON.stringify(restored));
+      }
+      return;
+    }
+    if (!baseline) setBaseline(JSON.stringify(exam.questions.map(q => ({ questionId: q.id, spans: [], noAnswer: false, overlapConfirmed: false }))));
+    if (!proposalEnabled || !exam.rubricRevision || !markdown.trim() || attemptedGeneration.current === contextGeneration.current || proposalLock.current) return;
+    const timer = window.setTimeout(() => {
+      void proposeRef.current();
+    }, 500);
+    return () => window.clearTimeout(timer);
+    // Source identity rather than polling object identities controls automatic work.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contextKey, proposalEnabled, snapshot, answerSets, proposing]);
 
   async function submit(startGrading: boolean) {
     if (
       disabled ||
-      submitting ||
+      submitting || submitLock.current ||
       !exam.rubricRevision ||
       !run.restoration.sha256 ||
       !markdown.trim() ||
@@ -214,6 +287,8 @@ export default function SubmissionReviewPanel({
     if (!intentRef.current || intentRef.current.payloadHash !== payloadHash) {
       intentRef.current = { payloadHash, key: crypto.randomUUID() };
     }
+    submitLock.current = true;
+    onSubmittingChange?.(true);
     setSubmitting(true);
     setError("");
     setNotice("");
@@ -225,10 +300,16 @@ export default function SubmissionReviewPanel({
           ? "Đã lưu Bản đã duyệt, Gán câu và khởi tạo Lượt chấm trên máy chủ."
           : "Đã lưu Bản đã duyệt và Gán câu.",
       );
+      touchedQuestions.current.clear();
+      setTouchedVersion(0);
+      setBaseline(JSON.stringify(draft));
+      onDirtyChange?.(false);
       onCommitted(response);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Không thực hiện được lệnh duyệt và chấm.");
     } finally {
+      submitLock.current = false;
+      onSubmittingChange?.(false);
       setSubmitting(false);
     }
   }
@@ -247,14 +328,14 @@ export default function SubmissionReviewPanel({
           <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-slate-800">
             Đã kiểm tra {checkedCount}/{exam.questions.length} câu
           </span>
-          <button
+          {proposalEnabled && <button
             type="button"
             className="btn text-xs"
             disabled={disabled || proposing || !exam.rubricRevision || !markdown.trim()}
             onClick={() => void runProposal()}
           >
-            {proposing ? "Đang gợi ý…" : "Gợi ý gán câu trên văn bản"}
-          </button>
+            {proposing ? "Đang gợi ý…" : "Gợi ý lại gán câu"}
+          </button>}
         </div>
       </div>
 
@@ -266,11 +347,11 @@ export default function SubmissionReviewPanel({
       )}
       {textChangedAfterProposal && (
         <p role="status" className="rounded-lg bg-amber-50 p-3 text-xs text-amber-950">
-          Văn bản vừa thay đổi sau khi gợi ý; hãy bấm “Gợi ý gán câu trên văn bản” lại hoặc chọn đoạn thủ công.
+          Văn bản vừa thay đổi sau khi gợi ý; hãy kiểm tra gợi ý mới hoặc chọn đoạn thủ công.
         </p>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <fieldset disabled={disabled || submitting}><div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="space-y-2">
           <label className="field text-xs">
             Chọn đoạn từ văn bản hiện tại (chỉ đọc để bôi đen)
@@ -318,8 +399,8 @@ export default function SubmissionReviewPanel({
                 </div>
                 {item?.spans.map((span, idx) => (
                   <div key={`${span.start}-${span.end}`} className="flex items-center justify-between gap-2 rounded bg-slate-50 px-2 py-1">
-                    <span className="truncate font-mono">
-                      [{span.start}, {span.end}) {span.text.slice(0, 80)}
+                    <span className="truncate" title={`Vị trí ${span.start}–${span.end}`}>
+                      {span.text.slice(0, 80)}
                     </span>
                     <div className="flex items-center gap-2 shrink-0">
                       {span.page && onOpenPage && (
@@ -330,15 +411,15 @@ export default function SubmissionReviewPanel({
                       <button
                         type="button"
                         className="text-red-700 underline"
-                        onClick={() =>
+                        onClick={() => { markTouched(q.id);
                           setDraft((cur) =>
                             cur.map((d) =>
                               d.questionId === q.id
                                 ? { ...d, spans: d.spans.filter((_, i) => i !== idx) }
                                 : d,
                             ),
-                          )
-                        }
+                          );
+                        }}
                       >
                         Bỏ
                       </button>
@@ -350,13 +431,13 @@ export default function SubmissionReviewPanel({
                     <input
                       type="checkbox"
                       checked={Boolean(item?.overlapConfirmed)}
-                      onChange={(e) =>
+                      onChange={(e) => { markTouched(q.id);
                         setDraft((cur) =>
                           cur.map((d) =>
                             d.questionId === q.id ? { ...d, overlapConfirmed: e.target.checked } : d,
                           ),
-                        )
-                      }
+                        );
+                      }}
                     />
                     <span>Xác nhận dùng chung đoạn chồng lấn</span>
                   </label>
@@ -364,13 +445,13 @@ export default function SubmissionReviewPanel({
                 <button
                   type="button"
                   className="text-xs underline text-slate-700"
-                  onClick={() =>
+                  onClick={() => { markTouched(q.id);
                     setDraft((cur) =>
                       cur.map((d) =>
                         d.questionId === q.id ? { ...d, noAnswer: !d.noAnswer, spans: [] } : d,
                       ),
-                    )
-                  }
+                    );
+                  }}
                 >
                   {item?.noAnswer ? "Hủy đánh dấu bỏ trống" : "Đánh dấu câu bỏ trống"}
                 </button>
@@ -380,6 +461,7 @@ export default function SubmissionReviewPanel({
         </div>
       </div>
 
+      </fieldset>
       {incompleteQuestions.length > 0 && (
         <p role="status" className="text-xs text-amber-900">
           Cần kiểm tra/gán thêm: {incompleteQuestions.map((q) => `Câu ${q.number}`).join(", ")}.
@@ -397,14 +479,14 @@ export default function SubmissionReviewPanel({
       )}
 
       <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-3">
-        <button
+        <details><summary className="btn cursor-pointer">Thao tác khác</summary><button
           type="button"
           className="btn"
           disabled={disabled || submitting || !exam.rubricRevision || incompleteQuestions.length > 0 || unconfirmedOverlap}
           onClick={() => void submit(false)}
         >
           Lưu Bản đã duyệt & Gán câu
-        </button>
+        </button></details>
         <button
           type="button"
           className="btn-primary"

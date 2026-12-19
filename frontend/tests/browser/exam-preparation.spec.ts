@@ -9,7 +9,6 @@ test("paste 5-question exam with missing score, fix structure, chain to rubric d
 
   await page.goto(`/?exam=${exam.id}`);
   await page.getByRole("button", { name: "Hiện", exact: true }).click();
-  await page.getByText("Dán toàn bộ đề và đáp án").click();
 
   await page.getByLabel("Toàn bộ đề", { exact: true }).fill(
     [
@@ -22,16 +21,17 @@ test("paste 5-question exam with missing score, fix structure, chain to rubric d
   );
   await page.getByLabel("Toàn bộ đáp án (tùy chọn)", { exact: true }).fill("Câu 1: x = 2\nCâu 5: Theo AM-GM.");
 
-  await page.getByRole("button", { name: "Phân tích và tạo rubric nháp", exact: true }).click();
+  await page.getByRole("button", { name: "Tạo rubric nháp", exact: true }).click();
   await expect(page.getByText("Cần kiểm tra cấu trúc câu hỏi trước khi tạo rubric nháp")).toBeVisible();
-  await expect(page.getByText(/Câu 5 chưa có điểm rõ ràng/)).toBeVisible();
+  await expect(page.getByText(/Câu 5 chưa có điểm/)).toBeVisible();
 
   // Official rubric must NOT exist yet
   expect((await (await request.get(`/api/v1/exams/${exam.id}`)).json()).rubricRevision).toBeNull();
 
+  await page.getByRole("tab", { name: "Chỉnh từng câu", exact: true }).click();
   // Fix missing score on Question 5 and continue
   await page.getByLabel("Điểm câu 5", { exact: true }).fill("2");
-  await page.getByRole("button", { name: "Tiếp tục tạo rubric nháp", exact: true }).click();
+  await page.getByRole("button", { name: "Tạo rubric nháp", exact: true }).click();
 
   // Generated rubric draft appears automatically and can be approved without JSON
   await expect(page.getByRole("button", { name: "Duyệt và dùng rubric", exact: true })).toBeVisible({ timeout: 15000 });
@@ -48,7 +48,6 @@ test("upload preparation source file previews extracted text and chains to rubri
 
   await page.goto(`/?exam=${exam.id}`);
   await page.getByRole("button", { name: "Hiện", exact: true }).click();
-  await page.getByText("Dán toàn bộ đề và đáp án").click();
   await page.getByRole("tab", { name: /Tải tài liệu/ }).click();
 
   await page.getByLabel(/Chọn tài liệu đề \/ đáp án/).setInputFiles({
@@ -58,6 +57,6 @@ test("upload preparation source file previews extracted text and chains to rubri
   });
   await expect(page.getByText(/de-ly\.md/)).toBeVisible();
 
-  await page.getByRole("button", { name: "Phân tích và tạo rubric nháp", exact: true }).click();
+  await page.getByRole("button", { name: "Tạo rubric nháp", exact: true }).click();
   await expect(page.getByRole("button", { name: "Duyệt và dùng rubric", exact: true })).toBeVisible({ timeout: 15000 });
 });

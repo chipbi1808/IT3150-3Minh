@@ -1,3 +1,4 @@
+import { showManual } from "./ui";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 
 function pdf() {
@@ -49,7 +50,8 @@ async function restored(page: Page, request: APIRequestContext, withRubric = fal
   }
   const sub = await submission(request, value.id, "00123");
   await page.goto(`/exams/${value.id}/submissions/${sub.id}`);
-  await page.getByRole("button", { name: "Chạy OCR", exact: true }).click();
+  await showManual(page);
+  await page.getByRole("button", { name: "Chạy OCR riêng", exact: true }).click();
   await page.getByRole("button", { name: "Hiệu chỉnh văn bản", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Văn bản đã hiệu chỉnh" })).toHaveValue("Bài đã khôi phục $x=2$.");
   return { exam: value, sub };
@@ -90,10 +92,13 @@ test("create exam, upload materials/PDF, run OCR and LLM, approve unchanged text
   await page.getByRole("button", { name: "Tạo 1 bài làm" }).click();
   await page.getByRole("link", { name: "Mở bài và chạy OCR" }).click();
   await expect(page.getByRole("img")).toBeVisible();
-  await page.getByRole("button", { name: "Chạy OCR", exact: true }).click();
+  await showManual(page);
+  await page.getByRole("button", { name: "Chạy OCR riêng", exact: true }).click();
   await page.getByRole("button", { name: "Hiệu chỉnh văn bản" }).click();
   await expect(page.getByRole("textbox", { name: "Văn bản đã hiệu chỉnh" })).toHaveValue("Bài đã khôi phục $x=2$.");
+  await showManual(page);
   await expect(page.getByRole("button", { name: "Duyệt văn bản", exact: true })).toBeEnabled();
+  await showManual(page);
   await page.getByRole("button", { name: "Duyệt văn bản", exact: true }).click();
   await expect(page.getByText("Đã duyệt và lưu văn bản đã hiệu chỉnh.", { exact: true })).toBeVisible();
   await page.reload();
@@ -110,7 +115,9 @@ test("saved draft can be approved without editing again", async ({ page, request
   await page.getByRole("textbox", { name: "Văn bản đã hiệu chỉnh" }).fill("Bản nháp đã sửa $x=3$.");
   await page.getByRole("button", { name: "Lưu nháp", exact: true }).click();
   await expect(page.getByText("Đã lưu bản nháp.", { exact: true })).toBeVisible();
+  await showManual(page);
   await expect(page.getByRole("button", { name: "Duyệt văn bản", exact: true })).toBeEnabled();
+  await showManual(page);
   await page.getByRole("button", { name: "Duyệt văn bản", exact: true }).click();
   await expect(page.getByText("Đã duyệt và lưu văn bản đã hiệu chỉnh.", { exact: true })).toBeVisible();
   await page.reload();
@@ -161,6 +168,7 @@ test("student navigation protects unsaved edits", async ({ page, request }) => {
 
 test("grading tab stays on the selected submission and only reads readiness", async ({ page, request }) => {
   const { exam: value, sub } = await restored(page, request, true);
+  await showManual(page);
   await page.getByRole("button", { name: "Duyệt văn bản", exact: true }).click();
   await expect(page.getByText("Đã duyệt và lưu văn bản đã hiệu chỉnh.", { exact: true })).toBeVisible();
 
@@ -188,6 +196,7 @@ test("keyboard mapping stores emoji selection as Unicode code-point offsets", as
   const { exam: value, sub } = await restored(page, request, true);
   const editor = page.getByRole("textbox", { name: "Văn bản đã hiệu chỉnh" });
   await editor.fill("A 🧮 x = 2.");
+  await showManual(page);
   await page.getByRole("button", { name: "Duyệt văn bản", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Phân đoạn bài làm theo rubric" })).toBeVisible();
 
@@ -296,31 +305,38 @@ test("creating two exams from home still permits selecting older exams", async (
 
 test("switching tabs keeps unsaved question mapping", async ({ page, request }) => {
   await restored(page, request, true);
+  await showManual(page);
   await page.getByRole("button", { name: "Duyệt văn bản", exact: true }).click();
   await page.getByRole("button", { name: "Dùng toàn bộ văn bản", exact: true }).click();
+  await showManual(page);
   await expect(page.getByText("Toàn bộ văn bản", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Chấm bài", exact: true }).click();
   await page.getByRole("link", { name: "OCR và mapping", exact: true }).click();
+  await showManual(page);
   await expect(page.getByText("Toàn bộ văn bản", { exact: true })).toBeVisible();
 });
 
 test("unsaved mapping warns before leaving the submission", async ({ page, request }) => {
   const { sub } = await restored(page, request, true);
+  await showManual(page);
   await page.getByRole("button", { name: "Duyệt văn bản", exact: true }).click();
   await page.getByRole("button", { name: "Dùng toàn bộ văn bản", exact: true }).click();
   page.once("dialog", dialog => dialog.dismiss());
   await page.getByRole("link", { name: "Về kỳ thi", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/submissions/${sub.id}$`));
+  await showManual(page);
   await expect(page.getByText("Toàn bộ văn bản", { exact: true })).toBeVisible();
 });
 
 test("mapping draft survives reload for the same approved snapshot", async ({ page, request }) => {
   await restored(page, request, true);
+  await showManual(page);
   await page.getByRole("button", { name: "Duyệt văn bản", exact: true }).click();
   await page.getByRole("button", { name: "Dùng toàn bộ văn bản", exact: true }).click();
   await expect(page.getByText("Đã tự lưu phân đoạn", { exact: true })).toBeVisible();
   page.once("dialog", dialog => dialog.accept());
   await page.reload();
+  await showManual(page);
   await expect(page.getByText("Toàn bộ văn bản", { exact: true })).toBeVisible();
 });
 
@@ -345,7 +361,8 @@ test("one action runs OCR and restoration without another click", async ({ page,
   const value = await exam(request, `Tự xử lý ${crypto.randomUUID()}`);
   const sub = await submission(request, value.id, 'AUTO001');
   await page.goto(`/exams/${value.id}/submissions/${sub.id}`);
-  await page.getByRole('button', { name: 'Nhận dạng và hiệu chỉnh', exact: true }).click();
+  await page.getByRole('button', { name: 'Nhận dạng bài làm', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Văn bản đã hiệu chỉnh' })).toHaveValue('Bài đã khôi phục $x=2$.');
+  await showManual(page);
   await expect(page.getByRole('button', { name: 'Duyệt văn bản' })).toBeEnabled();
 });

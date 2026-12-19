@@ -2,15 +2,32 @@ import type { GenerationQuestion } from "../types/web";
 
 interface Section { number: number; score: number | null; text: string }
 
+const HEADING_RE = /^[ \t]*(?:câu|bài|question)[ \t]+(\d+)[ \t]*(?:\(([^)\n]*)\)|\[([^\]\n]*)\])?[ \t]*[.:)]?[ \t]*(.*)$/gimu;
+const SCORE_RE = /(\d+(?:[.,]\d+)?)\s*(?:điểm|diem|đ|points?|pts?)(?![\p{L}\p{N}_])/iu;
+
+function parseScore(meta: string): number | null {
+  if (!meta) return null;
+  const match = SCORE_RE.exec(meta);
+  if (!match) return null;
+  const value = Number(match[1].replace(",", "."));
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
 function sections(source: string) {
   const text = source.replace(/\r\n?/g, "\n");
-  const headings = [...text.matchAll(/^[ \t]*(?:Câu|Bài)[ \t]+(\d+)[ \t]*(?:\(([0-9]+(?:[.,][0-9]+)?)\s*điểm\))?[ \t]*[:.][ \t]*/gim)];
+  const headings = [...text.matchAll(HEADING_RE)];
   const prefix = text.slice(0, headings[0]?.index ?? text.length).trim();
-  const values: Section[] = headings.map((heading, index) => ({
-    number: Number(heading[1]),
-    score: heading[2] ? Number(heading[2].replace(",", ".")) : null,
-    text: text.slice(heading.index! + heading[0].length, headings[index + 1]?.index ?? text.length).trim(),
-  }));
+  const values: Section[] = headings.map((heading, index) => {
+    const meta = (heading[2] ?? heading[3] ?? "").trim();
+    const firstLineBody = (heading[4] ?? "").trim();
+    const rest = text.slice(heading.index! + heading[0].length, headings[index + 1]?.index ?? text.length).trim();
+    const body = [firstLineBody, rest].filter(Boolean).join("\n").trim();
+    return {
+      number: Number(heading[1]),
+      score: parseScore(meta) ?? parseScore(firstLineBody),
+      text: body,
+    };
+  });
   return { prefix, values };
 }
 

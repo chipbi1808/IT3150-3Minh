@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Query
 
 from .exams import read_exam
+from .grading_freshness import is_stale as _run_is_stale, result_fingerprint
 from .store import WebError
 
 
@@ -15,12 +16,35 @@ def _latest_by_submission(rows, field="submissionId"):
     return result
 
 
+def _current_finalizations_by_submission(store, db, exam_id: str, subs, runs_by_id: dict) -> dict:
+    fins_by_id = {
+        fin["id"]: fin
+        for fin in store.list(db, "grade-finalization")
+        if fin.get("examId") == exam_id
+    }
+    current = {}
+    for sub in subs:
+        fin_id = sub.get("currentFinalizationId")
+        fin = fins_by_id.get(fin_id) if fin_id else None
+        if fin is None or fin.get("submissionId") != sub["id"]:
+            continue
+        gr = runs_by_id.get(fin.get("gradingRunId"))
+        if (
+            gr is None
+            or result_fingerprint(gr) != fin.get("runOutputFingerprint")
+            or _run_is_stale(store, db, gr)
+        ):
+            continue
+        current[sub["id"]] = fin
+    return current
+
+
 def _is_submission_finalized(sub, finalizations_by_sub):
     fin_id = sub.get("currentFinalizationId")
     if not fin_id:
         return False
     fin = finalizations_by_sub.get(sub["id"])
-    return bool(fin and fin["id"] == fin_id and not fin.get("isStale"))
+    return bool(fin and fin["id"] == fin_id)
 
 
 def _needs_attention(sub, proc_by_sub, grade_wf_by_sub, grading_by_sub):
@@ -81,22 +105,26 @@ def submission_queries_router(store):
     ):
         with store.transaction() as db:
             read_exam(store, db, exam_id)
+            exam_subs = [
+                row
+                for row in store.list(db, "submission")
+                if row.get("examId") == exam_id and row.get("active", True)
+            ]
+            exam_runs = [
+                gr for gr in store.list(db, "grading-run")
+                if gr.get("examId") == exam_id
+            ]
+            runs_by_id = {gr["id"]: gr for gr in exam_runs}
             proc_by_sub = _latest_by_submission(store.list(db, "processing-workflow"))
             grade_wf_by_sub = _latest_by_submission(store.list(db, "grading-workflow"))
-            grading_by_sub = _latest_by_submission(store.list(db, "grading-run"))
-            fin_by_sub = {}
-            for fin in store.list(db, "grade-finalization"):
-                sid = fin.get("submissionId")
-                if sid and fin.get("isCurrent"):
-                    fin_by_sub[sid] = fin
+            grading_by_sub = _latest_by_submission(exam_runs)
+            fin_by_sub = _current_finalizations_by_submission(store, db, exam_id, exam_subs, runs_by_id)
 
             term = search.strip().casefold()
             rows = [
                 row
-                for row in store.list(db, "submission")
-                if row.get("examId") == exam_id
-                and row.get("active", True)
-                and (
+                for row in exam_subs
+                if (
                     not term
                     or term in row.get("studentId", "").casefold()
                     or term in row.get("studentName", "").casefold()
@@ -140,14 +168,15 @@ def submission_queries_router(store):
                 if row.get("examId") == exam_id and row.get("active", True)
             ]
             subs.sort(key=lambda r: (r.get("studentId", ""), r.get("id", "")))
+            exam_runs = [
+                gr for gr in store.list(db, "grading-run")
+                if gr.get("examId") == exam_id
+            ]
+            runs_by_id = {gr["id"]: gr for gr in exam_runs}
             proc_by_sub = _latest_by_submission(store.list(db, "processing-workflow"))
             grade_wf_by_sub = _latest_by_submission(store.list(db, "grading-workflow"))
-            grading_by_sub = _latest_by_submission(store.list(db, "grading-run"))
-            fin_by_sub = {}
-            for fin in store.list(db, "grade-finalization"):
-                sid = fin.get("submissionId")
-                if sid and fin.get("isCurrent"):
-                    fin_by_sub[sid] = fin
+            grading_by_sub = _latest_by_submission(exam_runs)
+            fin_by_sub = _current_finalizations_by_submission(store, db, exam_id, subs, runs_by_id)
 
             active_workflows = sum(
                 1 for item in store.list(db, "processing-workflow")

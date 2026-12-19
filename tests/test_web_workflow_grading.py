@@ -61,6 +61,14 @@ def test_server_grading_workflow_runs_rag_retrieval_then_grading(tmp_path, monke
             time.sleep(0.02)
         sub = client.get(f"/api/v1/submissions/{sub['id']}").json()
         text = "Câu 1: x = 2\nCâu 2: y = 3"
+        # A superseded autosave must not invalidate the newly published text.
+        for revision, draft_text in enumerate(("Bản nháp cũ", text)):
+            saved = client.put(
+                f"/api/v1/submissions/{sub['id']}/review-text-draft",
+                json={"revision": revision, "data": {"markdown": draft_text}, "base": {}},
+                headers={"Idempotency-Key": f"history-draft-{revision}"},
+            )
+            assert saved.status_code == 200
         cmd = client.post(
             f"/api/v1/submissions/{sub['id']}/review-and-grade",
             json={

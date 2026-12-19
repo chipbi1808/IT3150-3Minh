@@ -157,6 +157,31 @@ def test_grading_run_uses_pinned_official_rubric_and_no_answer_without_provider(
         assert history.status_code == 200 and history.json()["pagination"]["totalItems"] == 1
 
 
+def test_new_intent_does_not_reuse_stale_run_with_matching_inputs(tmp_path):
+    with grading_demo(tmp_path) as (client, _provider, submission, answer_set, snapshot, retrievals):
+        url = f"/api/v1/submissions/{submission['id']}/grading-runs"
+        body = grading_body(submission, answer_set, snapshot, retrievals)
+        first = client.post(url, headers={"Idempotency-Key": "stale-first"}, json=body)
+        assert first.status_code == 202
+        old_id = first.json()["gradingRunId"]
+        assert settled_grading(client, submission["id"], old_id)["status"] == "complete"
+        store = client.app.state.store
+        with store.transaction() as db:
+            old_run = store.get(db, old_id, "grading-run")
+            old_run["isStale"] = True
+            store.save(db, "grading-run", old_run)
+
+        # A replay stays idempotent, but a new intent starts a fresh run.
+        replay = client.post(url, headers={"Idempotency-Key": "stale-first"}, json=body)
+        assert replay.json()["gradingRunId"] == old_id
+        fresh = client.post(url, headers={"Idempotency-Key": "stale-second"}, json=body)
+        assert fresh.status_code == 202, fresh.text
+        new_id = fresh.json()["gradingRunId"]
+        assert new_id != old_id
+        new_run = settled_grading(client, submission["id"], new_id)
+        assert new_run["status"] == "complete" and not new_run["isStale"]
+
+
 def test_unknown_outcome_requires_explicit_retry_and_only_retries_selected_question(tmp_path):
     calls = {"grades": 0}
     provider = FakeLLM()

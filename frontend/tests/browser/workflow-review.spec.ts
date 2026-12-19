@@ -1,3 +1,4 @@
+import { showReviewActions } from "./ui";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 
 function pdfBuffer() {
@@ -55,26 +56,30 @@ test("unified review-and-grade and finalize-and-open-next flow without manual ta
   const [first, second] = subs;
 
   await page.goto(`/exams/${exam.id}/submissions/${first.id}`);
-  await page.getByRole("button", { name: "Chạy OCR", exact: true }).click();
-  await page.getByRole("button", { name: "Hiệu chỉnh văn bản", exact: true }).click();
+  await page.getByRole("button", { name: "Nhận dạng bài làm", exact: true }).click();
 
   const editor = page.getByRole("textbox", { name: "Văn bản đã hiệu chỉnh" });
   await editor.fill("Câu 1: x = 2\nCâu 2: y = 3");
 
   // Propose spans directly from live text and approve+grade in one button!
-  await page.getByRole("button", { name: "Gợi ý gán câu trên văn bản", exact: true }).click();
+  await page.getByRole("button", { name: "Gợi ý lại gán câu", exact: true }).click();
   await expect(page.getByText(/Đã gợi ý đủ 2\/2 câu/)).toBeVisible();
   await page.getByRole("button", { name: "Duyệt và chấm", exact: true }).click();
 
   // Switches automatically to grading tab and completes on server (even across reload)
   await expect(page).toHaveURL(new RegExp(`/submissions/${first.id}\\?tab=grading`));
+  await showReviewActions(page);
   await expect(page.getByRole("button", { name: "Lưu review", exact: true })).toBeVisible({ timeout: 15000 });
 
   await page.reload();
+  await showReviewActions(page);
   await expect(page.getByRole("button", { name: "Lưu review", exact: true })).toBeVisible();
 
+  await showReviewActions(page);
   await page.getByRole("button", { name: "Lưu review", exact: true }).click();
+  await showReviewActions(page);
   await expect(page.getByRole("button", { name: "Chốt và mở bài tiếp theo", exact: true })).toBeEnabled();
+  await showReviewActions(page);
   await page.getByRole("button", { name: "Chốt và mở bài tiếp theo", exact: true }).click();
 
   // Navigates cleanly to the second submission on its required stage!

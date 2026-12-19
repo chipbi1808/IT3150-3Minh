@@ -77,6 +77,27 @@ class Store:
             (value["id"], kind, json.dumps(value, ensure_ascii=False, allow_nan=False)),
         )
 
+    def delete(self, db, identity, kind):
+        db.execute("DELETE FROM resources WHERE id=? AND kind=?", (identity, kind))
+
+    def delete_intents_for_scopes(self, db, scopes):
+        if not scopes:
+            return
+        placeholders = ",".join("?" for _ in scopes)
+        db.execute(f"DELETE FROM intents WHERE scope IN ({placeholders})", tuple(scopes))
+
+    def delete_intents_for_resources(self, db, resource_ids):
+        if not resource_ids:
+            return
+        ids = list(resource_ids)
+        for index in range(0, len(ids), 500):
+            batch = ids[index : index + 500]
+            placeholders = ",".join("?" for _ in batch)
+            db.execute(
+                f"DELETE FROM intents WHERE resource IN ({placeholders})",
+                tuple(batch),
+            )
+
     def list(self, db, kind):
         return [
             json.loads(row[0])

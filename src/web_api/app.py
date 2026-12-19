@@ -20,12 +20,23 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from src.ocr_server.uploads import UploadError, validate_image
 from .answer_sets import answer_sets_router
 from .documents import documents_router
+from .drafts import drafts_router
+from .gradebook import gradebook_router
+from .workflows import workflows_router
+from .workflow_batches import workflow_batches_router
+from .workflow_config import workflow_config_router
 from .exams import ensure_seed_exam, exams_router, read_exam
 from .jobs import Jobs
 from .knowledge_index import knowledge_index_router
 from .grading_runs import grading_runs_router
 from .grade_reviews import grade_reviews_router
 from .retrieval import retrieval_router
+from .rubric_generation import rubric_generation_router
+from .mapping_proposals import mapping_proposals_router
+from .preparation_routes import preparation_router
+from .review_commands import review_commands_router
+from .submission_queries import submission_queries_router
+from .workflow_grading import workflow_grading_router
 from .dto import SubmissionInput
 from .pdf_render import MAX_PDF_BYTES, render_pdf
 from .store import Store, WebError, digest, fingerprint, uid
@@ -108,11 +119,19 @@ def create_app(
     frontend_dist=None,
     knowledge_base_factory=None,
     grading_adapter_factory=None,
+    rubric_llm_factory=None,
+    mapping_llm_factory=None,
 ):
     store = Store(root or os.environ.get("WEB_DATA_DIR", "runtime-web"))
     ensure_seed_exam(store)
 
-    jobs = Jobs(store, capture, restore)
+    jobs = Jobs(
+        store,
+        capture,
+        restore,
+        knowledge_base_factory=knowledge_base_factory,
+        grading_adapter_factory=grading_adapter_factory,
+    )
 
     @asynccontextmanager
     async def lifespan(app):
@@ -177,24 +196,6 @@ def create_app(
     def exam(exam_id: str):
         with store.transaction() as db:
             return read_exam(store, db, exam_id)
-
-    @app.get("/api/v1/exams/{exam_id}/submissions")
-    def submissions(
-        exam_id: str,
-        page: int = Query(1, ge=1),
-        pageSize: int = Query(20, ge=1, le=100),
-    ):
-        exam(exam_id)
-        with store.transaction() as db:
-            rows = [
-                row
-                for row in store.list(db, "submission")
-                if row["examId"] == exam_id
-            ]
-        return {
-            "data": rows[(page - 1) * pageSize : page * pageSize],
-            "pagination": {"page": page, "pageSize": pageSize, "totalItems": len(rows)},
-        }
 
     # FastAPI File + Form are multipart, not a JSON body:
     # https://fastapi.tiangolo.com/tutorial/request-forms-and-files/
@@ -417,7 +418,32 @@ def create_app(
         return FileResponse(path, media_type="application/pdf", filename=original["filename"])
 
     app.include_router(exams_router(store))
+    app.include_router(submission_queries_router(store))
+    app.include_router(gradebook_router(store))
+    app.include_router(workflow_config_router())
+    app.include_router(drafts_router(store))
+    app.include_router(workflows_router(store))
+    app.include_router(workflow_batches_router(store))
+    app.include_router(
+        rubric_generation_router(
+            store,
+            jobs,
+            llm_factory=rubric_llm_factory,
+            knowledge_base_factory=knowledge_base_factory,
+        )
+    )
+    app.include_router(
+        preparation_router(
+            store,
+            jobs,
+            llm_factory=rubric_llm_factory,
+            knowledge_base_factory=knowledge_base_factory,
+        )
+    )
     app.include_router(answer_sets_router(store))
+    app.include_router(mapping_proposals_router(store, llm_factory=mapping_llm_factory))
+    app.include_router(review_commands_router(store, jobs))
+    app.include_router(workflow_grading_router(store))
     app.include_router(jobs.router())
     app.include_router(
         knowledge_index_router(store, jobs, knowledge_base_factory=knowledge_base_factory)

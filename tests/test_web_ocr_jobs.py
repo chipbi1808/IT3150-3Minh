@@ -115,3 +115,46 @@ def test_busy_claim_rejects_a_second_run_and_restart_requires_explicit_resume(
             == "complete"
         )
         assert done["job"]["status"] == "complete"
+
+
+def test_opt_in_ocr_continues_to_restoration_without_client_polling(tmp_path, monkeypatch):
+    from tests.test_web_documents import services
+    capture, restore, provider = services(monkeypatch)
+    with TestClient(create_app(tmp_path, capture=capture, restore=restore)) as client:
+        sub = upload(client).json()
+        body = {'revision': sub['revision'], 'autoRestore': True}
+        started = client.post(f"/api/v1/submissions/{sub['id']}/ocr-runs", json=body, headers={'Idempotency-Key': 'auto-one'})
+        assert started.status_code == 202
+        done = settled(client, started.json()['runId'])
+        assert done['captureStatus'] == 'complete'
+        assert done['restoration']['status'] == 'complete'
+        assert provider.calls == 1
+        replay = client.post(f"/api/v1/submissions/{sub['id']}/ocr-runs", json=body, headers={'Idempotency-Key': 'auto-one'})
+        assert replay.json()['runId'] == done['id']
+        assert provider.calls == 1
+
+
+def test_automatic_restoration_waits_for_all_pages_and_runs_after_explicit_retry(tmp_path, monkeypatch):
+    from src.llm_correction.full_document import run_full_correction
+    from tests.test_web_documents import Provider
+    monkeypatch.setenv('HUNYUAN_OCR_API_URL', 'https://example.test/ocr')
+    monkeypatch.setenv('HUNYUAN_OCR_API_TOKEN', 'test')
+    session = ScriptedSession([ocr_response('Một'), error_response(502, 'HUNYUAN_FAILED'), ocr_response('Hai')])
+    provider = Provider()
+    def capture(paths, **kwargs):
+        return capture_local(paths, **kwargs, session=session)
+    def restore(manifest, target, **kwargs):
+        return run_full_correction(manifest, target, **kwargs, client=provider)
+    with TestClient(create_app(tmp_path, capture=capture, restore=restore)) as client:
+        sub = upload(client).json()
+        started = client.post(f"/api/v1/submissions/{sub['id']}/ocr-runs", json={'revision': sub['revision'], 'autoRestore': True}, headers={'Idempotency-Key': 'auto-partial'}).json()
+        partial = settled(client, started['runId'])
+        assert partial['captureStatus'] == 'partial'
+        assert partial['restoration']['status'] == 'not_started'
+        assert provider.calls == 0
+        resumed = client.post(f"/api/v1/ocr-runs/{started['runId']}/resumes", json={'revision': partial['revision'], 'retryFailed': True}, headers={'Idempotency-Key': 'retry-partial'})
+        assert resumed.status_code == 202
+        done = settled(client, started['runId'])
+        assert done['restoration']['status'] == 'complete'
+        assert provider.calls == 1
+        assert len(session.calls) == 3

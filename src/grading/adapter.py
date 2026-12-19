@@ -65,6 +65,8 @@ class GradingAnswerSpan(GradingInputModel):
 
 
 class QuestionGradingInput(GradingInputModel):
+    grading_mode: Literal["rag", "rubric_only"] = "rag"
+    grading_mode_revision: int = Field(default=0, ge=0)
     rubric_source: Literal["official", "generated"] = "official"
     question_id: str = Field(min_length=1, max_length=80)
     prompt: str = Field(min_length=1, max_length=4000)
@@ -89,6 +91,8 @@ class QuestionGradingInput(GradingInputModel):
 
     @model_validator(mode="after")
     def check_contract(self):
+        if self.grading_mode == "rubric_only" and (self.evidence or self.knowledge_snapshot_id or self.knowledge_manifest_hash or self.retrieval_id):
+            raise ValueError("rubric-only inputs must not contain retrieval pins")
         criterion_ids = [criterion.id for criterion in self.criteria]
         if self.rubric_source == "official":
             if not self.rubric_revision_id or not self.rubric_revision_hash:
@@ -133,6 +137,8 @@ class QuestionGradingInput(GradingInputModel):
         input_fingerprint: str | None = None,
         answer_spans: Sequence[dict] = (),
         no_answer: bool = False,
+        grading_mode: Literal["rag", "rubric_only"] = "rag",
+        grading_mode_revision: int = 0,
     ) -> "QuestionGradingInput":
         official_question = next(
             (item for item in rubric_revision["questions"] if item["id"] == question["id"]),
@@ -144,6 +150,8 @@ class QuestionGradingInput(GradingInputModel):
             raise ValueError("question differs from the pinned rubric revision")
         rubric_hash = rubric_revision["hash"]
         return cls(
+            grading_mode=grading_mode,
+            grading_mode_revision=grading_mode_revision,
             rubric_source="official",
             question_id=question["id"],
             prompt=question["prompt"],
@@ -206,6 +214,10 @@ class QuestionGradingInput(GradingInputModel):
     @property
     def fingerprint(self) -> str:
         value = self.model_dump(mode="json")
+        if self.grading_mode == "rag" and self.grading_mode_revision == 0:
+            # Preserve fingerprints for runs created before grading modes existed.
+            value.pop("grading_mode")
+            value.pop("grading_mode_revision")
         encoded = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
         return hashlib.sha256(encoded).hexdigest()
 
@@ -262,7 +274,10 @@ class GradingAdapter:
         ]
         return QuestionGradeExecution(
             inputs,
-            self.grader.grade_with_response(question, rubric, evidence, retry_unknown=retry_unknown),
+            self.grader.grade_with_response(
+                question, rubric, evidence, retry_unknown=retry_unknown,
+                **({"require_evidence": False} if inputs.grading_mode == "rubric_only" else {}),
+            ),
         )
 
 

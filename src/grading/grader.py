@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from src.grading.llm import StructuredLLM
-from src.grading.prompts import GRADER_PROMPT, GRADER_SYSTEM, format_context, format_rubric, sanitize_answer
+from src.grading.prompts import GRADER_PROMPT, GRADER_SYSTEM, RUBRIC_ONLY_SYSTEM, format_context, format_rubric, sanitize_answer
 from src.grading.schemas import Criterion, CriterionScore, GradingResult, Rubric
 from src.grading.validator import ValidatedGrade, validate_grade
 from src.pipeline.exam_parser import QuestionAnswer
@@ -34,6 +34,7 @@ class Grader:
         hits: Sequence[dict],
         *,
         retry_unknown: bool = False,
+        require_evidence: bool = True,
     ) -> GradeExecution:
         """`rubric=None` grades against a single full-score criterion (used by the no-rubric baseline)."""
         effective = rubric or Rubric(
@@ -46,7 +47,7 @@ class Grader:
         result = self.llm.predict(
             GradingResult,
             GRADER_PROMPT,
-            system=GRADER_SYSTEM,
+            system=GRADER_SYSTEM if require_evidence else RUBRIC_ONLY_SYSTEM,
             question=qa.question,
             max_score=f"{qa.max_score:g}",
             rubric=format_rubric(rubric),
@@ -60,6 +61,7 @@ class Grader:
             qa.max_score,
             [h["chunk_id"] for h in hits],
             answer_text=qa.answer,
+            require_evidence=require_evidence,
         )
         return GradeExecution(grade, result.model_dump(mode="json"))
 

@@ -68,6 +68,14 @@ def grade_reviews_router(store, *, grading_adapter_factory=None, knowledge_base_
 
         return KnowledgeBase(config=get_config(chroma_path=store.root / "chroma"))
 
+    def run_context(db, run_id):
+        run = store.get(db, run_id, "grading-run")
+        mode = run.get("gradingMode", "rag")
+        return {
+            "current_prompt_hash": _prompt_hash(mode),
+            "knowledge_base": kb_factory() if mode == "rag" else None,
+        }
+
     def stale(run, *, result_hash=None):
         adapter = adapter_factory()
         current_config = _run_config(adapter) if adapter is not None else None
@@ -77,8 +85,7 @@ def grade_reviews_router(store, *, grading_adapter_factory=None, knowledge_base_
                 db,
                 run,
                 current_grading_config=current_config,
-                current_prompt_hash=_prompt_hash(),
-                knowledge_base=kb_factory(),
+                **run_context(db, run["id"]),
             )
         return bool(changed or (result_hash is not None and result_hash != result_fingerprint(run)))
 
@@ -258,8 +265,7 @@ def grade_reviews_router(store, *, grading_adapter_factory=None, knowledge_base_
             store.get(db, submission_id, "submission")
             sub, run = require_reviewable(
                 store, db, submission_id, run_id, body.submissionRevision,
-                current_grading_config=config, current_prompt_hash=_prompt_hash(),
-                knowledge_base=kb_factory(),
+                current_grading_config=config, **run_context(db, run_id),
             )
             exam = read_exam(store, db, sub["examId"])
             rubric = store.get(db, exam["rubricRevision"], "rubric-revision")
@@ -304,8 +310,7 @@ def grade_reviews_router(store, *, grading_adapter_factory=None, knowledge_base_
                 return {"finalizationId": previous}
             sub, run = require_reviewable(
                 store, db, submission_id, run_id, body.submissionRevision,
-                current_grading_config=config, current_prompt_hash=_prompt_hash(),
-                knowledge_base=kb_factory(),
+                current_grading_config=config, **run_context(db, run_id),
             )
             if body.runOutputFingerprint != result_fingerprint(run):
                 raise WebError("GRADING_RESULT_STALE", 409)
@@ -355,6 +360,8 @@ def grade_reviews_router(store, *, grading_adapter_factory=None, knowledge_base_
                 "answerSetRevisionId": run.get("answerSetRevisionId"),
                 "documentSnapshotId": run["documentSnapshotId"],
                 "documentContentHash": run["documentContentHash"],
+                "gradingMode": run.get("gradingMode", "rag"),
+                "gradingModeRevision": run.get("gradingModeRevision", 0),
                 "knowledgeSnapshotId": run["knowledgeSnapshotId"],
                 "knowledgeManifestHash": run["knowledgeManifestHash"],
                 "aiScore": review["aiScore"],

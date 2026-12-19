@@ -63,6 +63,87 @@ def _unavailable(evidence, reason):
     }
 
 
+def select_supported_chunks(
+    kb,
+    snapshot,
+    source_records,
+    query,
+    *,
+    top_k=TOP_K,
+    max_chars=MAX_CONTEXT_CHARS,
+):
+    """Retrieve and verify chunks matching similarity, lexical support, and source hashes."""
+    if kb._embedding_name() != snapshot["manifest"]["config"]["embeddingModel"]:
+        raise WebError("EMBEDDING_CONFIG_MISMATCH", 409)
+    index_info = kb._collection_info(snapshot["_collectionName"])
+    if index_info["generation_id"] != snapshot["generationId"]:
+        raise WebError("KNOWLEDGE_SNAPSHOT_UNAVAILABLE", 409)
+    hits = kb.retrieve(
+        snapshot["_collectionName"],
+        query,
+        top_k=top_k,
+        doc_type="tai_lieu",
+    )
+    sources_by_hash = {}
+    materials_by_id = {material["id"]: material for _, material in source_records}
+    for source, _material in source_records:
+        sources_by_hash.setdefault(source["sha256"], source["materialId"])
+
+    selected = []
+    context_chars = 0
+    rejected = 0
+    truncated = 0
+    for hit in hits:
+        score = hit.get("score")
+        text = hit.get("text")
+        if (
+            not isinstance(score, (int, float))
+            or not math.isfinite(float(score))
+            or float(score) < MIN_SIMILARITY
+            or not isinstance(text, str)
+            or not _has_lexical_support(query, text)
+        ):
+            rejected += 1
+            continue
+        chunk = kb.get_chunk(snapshot["_collectionName"], hit["chunk_id"])
+        if (
+            chunk is None
+            or chunk["chunk_id"] != hit["chunk_id"]
+            or chunk["text"] != text
+            or digest(chunk["text"].encode("utf-8")) != digest(text.encode("utf-8"))
+            or chunk["doc_type"] != "tai_lieu"
+        ):
+            rejected += 1
+            continue
+        source_hash = chunk["source_sha256"]
+        source_id = sources_by_hash.get(source_hash)
+        if source_id is None:
+            rejected += 1
+            continue
+        material = materials_by_id[source_id]
+        locator = _locator(chunk)
+        header = f"[sourceHash:{source_hash} chunk:{chunk['chunk_id']}]\n"
+        added_chars = len(header) + len(text) + 2
+        if context_chars + added_chars > max_chars:
+            rejected += 1
+            truncated += 1
+            continue
+        selected.append(
+            {
+                "materialId": source_id,
+                "material": material,
+                "sourceHash": source_hash,
+                "chunk": chunk,
+                "score": float(score),
+                "locator": locator,
+                "contextText": header + text,
+                "charCount": added_chars,
+            }
+        )
+        context_chars += added_chars
+    return selected, len(hits), rejected, truncated
+
+
 def retrieval_router(store, jobs, knowledge_base_factory=None):
     router = APIRouter()
 
@@ -203,72 +284,9 @@ def retrieval_router(store, jobs, knowledge_base_factory=None):
                     raise WebError("SOURCE_VERSION_UNAVAILABLE", 409)
 
             kb = kb_factory()
-            if kb._embedding_name() != snapshot["manifest"]["config"]["embeddingModel"]:
-                raise WebError("EMBEDDING_CONFIG_MISMATCH", 409)
-            index_info = kb._collection_info(snapshot["_collectionName"])
-            if index_info["generation_id"] != snapshot["generationId"]:
-                raise WebError("KNOWLEDGE_SNAPSHOT_UNAVAILABLE", 409)
-            hits = kb.retrieve(
-                snapshot["_collectionName"],
-                attempt["_query"],
-                top_k=TOP_K,
-                doc_type="tai_lieu",
+            selected, candidate_count, rejected, _truncated = select_supported_chunks(
+                kb, snapshot, source_records, attempt["_query"]
             )
-            sources_by_hash = {}
-            materials_by_id = {material["id"]: material for _, material in source_records}
-            for source, _material in source_records:
-                sources_by_hash.setdefault(source["sha256"], source["materialId"])
-
-            selected = []
-            context_chars = 0
-            rejected = 0
-            for hit in hits:
-                score = hit.get("score")
-                text = hit.get("text")
-                if (
-                    not isinstance(score, (int, float))
-                    or not math.isfinite(float(score))
-                    or float(score) < MIN_SIMILARITY
-                    or not isinstance(text, str)
-                    or not _has_lexical_support(attempt["_query"], text)
-                ):
-                    rejected += 1
-                    continue
-                chunk = kb.get_chunk(snapshot["_collectionName"], hit["chunk_id"])
-                if (
-                    chunk is None
-                    or chunk["chunk_id"] != hit["chunk_id"]
-                    or chunk["text"] != text
-                    or digest(chunk["text"].encode("utf-8")) != digest(text.encode("utf-8"))
-                    or chunk["doc_type"] != "tai_lieu"
-                ):
-                    rejected += 1
-                    continue
-                source_hash = chunk["source_sha256"]
-                source_id = sources_by_hash.get(source_hash)
-                if source_id is None:
-                    rejected += 1
-                    continue
-                material = materials_by_id[source_id]
-                locator = _locator(chunk)
-                header = f"[sourceHash:{source_hash} chunk:{chunk['chunk_id']}]\n"
-                added_chars = len(header) + len(text) + 2
-                if context_chars + added_chars > MAX_CONTEXT_CHARS:
-                    rejected += 1
-                    continue
-                selected.append(
-                    {
-                        "materialId": source_id,
-                        "material": material,
-                        "sourceHash": source_hash,
-                        "chunk": chunk,
-                        "score": float(score),
-                        "locator": locator,
-                        "contextText": header + text,
-                        "charCount": added_chars,
-                    }
-                )
-                context_chars += added_chars
 
             context = "\n\n".join(item["contextText"] for item in selected)
             now = _now()
@@ -321,7 +339,7 @@ def retrieval_router(store, jobs, knowledge_base_factory=None):
                 attempt.update(
                     status="completed" if selected else "noEvidence",
                     evidenceIds=evidence_ids,
-                    candidateCount=len(hits),
+                    candidateCount=candidate_count,
                     rejectedCandidateCount=rejected,
                     contextCharacters=len(context),
                     contextHash=digest(context.encode("utf-8")) if context else None,

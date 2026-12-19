@@ -4,6 +4,10 @@ Phạm vi của lượt này: tạo/chọn kỳ thi, lưu tài liệu tham chi�
 sinh viên, chạy capture và restoration, sửa/lưu nháp/duyệt văn bản. Không nghiệm thu
 RAG indexing/retrieval, grading hoặc thống kê của kế hoạch tổng thể.
 
+**Cấu trúc hiện tại:** một branch `feature/frontend-ocr-api`, backend ở gốc
+và giao diện trong `frontend/`. Các phần mô tả hai worktree/hai clone bên dưới
+là lịch sử kiểm chứng trước khi gom repo; các lệnh ở mục “Chạy lại” dùng cấu trúc mới.
+
 ## Môi trường và cách cô lập
 
 - Backend `IT3150-3Minh-web-api`, frontend `../IT3150-3Minh-frontend`.
@@ -93,24 +97,25 @@ Các lỗi trên có test thất bại trước sửa và qua sau sửa.
 
 ## Chạy lại
 
-Tại backend:
+Từ gốc repo hiện tại (backend ở gốc, frontend trong `frontend/`):
 
 ```bash
-../IT3150-3Minh-vlm-pipeline/.venv/bin/python -m pytest tests/ -q
+.venv/bin/python -m pip install -r requirements-dev.txt -r requirements-web.txt
+.venv/bin/python -m pytest tests/ -q
 ```
 
-Tại frontend:
+Các lệnh frontend cũng chạy từ gốc repo:
 
 ```bash
-npm ci --ignore-scripts
-npm test
-npm run lint
-npm run test:browser -- --reporter=line
+npm --prefix frontend ci --ignore-scripts
+npm --prefix frontend test
+npm --prefix frontend run lint
+npm --prefix frontend run test:browser -- --reporter=line
 ```
 
 Lệnh browser tự build frontend và khởi động fixture server local tại cổng 8765,
-dùng `tests/browser/demo_server.py`. Cần `pdfinfo`/`pdftoppm`, Chrome, hai worktree
-nằm cạnh nhau, và venv backend có requirements-dev/web. Đặt `WEB_CHROME` nếu
+dùng `frontend/tests/browser/demo_server.py`. Cần `pdfinfo`/`pdftoppm`, Chrome
+và `.venv` ở gốc có requirements-dev/web. Đặt `WEB_CHROME` nếu
 Chrome không nằm ở `/usr/bin/google-chrome`; đặt `WEB_PYTHON` nếu cần venv khác.
 Cổng 8765 phải trống; không tái sử dụng API đang chạy của người dùng.
 
@@ -123,7 +128,7 @@ trắng trong fixture không phải bằng chứng chất lượng nhận dạng
 bộ navigation bằng nút Back/Forward (đã kiểm riêng đổi kỳ thi), performance profiling hay
 đợt hơn 100 sinh viên. Các checkpoint tổng thể D01–D25 vẫn chưa nghiệm thu đầy đủ.
 
-## Bàn giao từ clone sạch — 15/12/2026
+## Lịch sử bàn giao từ hai clone sạch — 15/12/2026
 
 Đã clone riêng hai branch vào thư mục tạm, dùng code backend `3f48534` và
 frontend `b93cfbc`. Không copy `.env`, `runtime-web`, model weights, công cụ
@@ -145,4 +150,26 @@ thử prompt hoặc dependencies từ checkout đang làm việc.
 Kiểm thử Chrome vẫn dùng provider OCR/LLM giả lập và dữ liệu tạm. Lượt bàn giao
 này không chạy lại GPU Colab hoặc gọi DeepSeek thật. Người dùng cần chuẩn bị
 archive SVTR trên Drive, Colab Secrets và `.env` theo runbook để chạy provider
-thật. Hai branch phải được push lên remote trước khi người khác clone từ GitHub.
+thật. Bản bàn giao khi đó còn tách hai branch; hướng dẫn hiện tại chỉ cần
+branch `feature/frontend-ocr-api` theo runbook.
+
+## Bàn giao một branch, một checkout — 15/12/2026
+
+Code `e07e29f` đã được clone bằng `--depth 1 --single-branch` vào thư mục tạm
+có tên khác và có dấu cách. Backend ở gốc, toàn bộ frontend trong `frontend/`.
+Không có checkout nằm cạnh, `.env`, dữ liệu runtime hoặc công cụ thử prompt.
+
+- Tạo `.venv` mới và cài requirements web/dev; `pip check` qua.
+- `npm --prefix frontend ci --ignore-scripts` cài từ lockfile, audit báo 0 lỗ hổng.
+- **1.337 tests backend + 66 subtests** qua trong 115,37 giây, gồm test launcher
+  dùng đường dẫn trong một checkout và test bootstrap notebook chọn cùng branch.
+- **10 unit tests frontend**, TypeScript/Vite build và **8 kịch bản Chrome** qua.
+  Browser dùng mặc định `../.venv/bin/python`, không đặt `WEB_PYTHON` hoặc
+  `WEB_FRONTEND_DIST` để trỏ sang máy phát triển.
+- OpenAPI khớp schema đã commit; contract OCR v2 và cú pháp launcher qua.
+  Lint không lỗi, còn cảnh báo Fast Refresh cũ; Python có cảnh báo Starlette/httpx cũ.
+
+Notebook Run all hiện lấy source `feature/frontend-ocr-api`; installer và các
+smoke gates GPU giữ nguyên. Kiểm tra Colab ở đây là thực thi bootstrap/orchestration
+offline, chưa chạy lại GPU Colab hoặc gọi DeepSeek thật. Hướng dẫn hiện tại chỉ
+cần push/clone `feature/frontend-ocr-api` và chuẩn bị weights/Secrets/`.env`.

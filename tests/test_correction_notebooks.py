@@ -141,15 +141,19 @@ def test_notebook_optional_capture_cells_execute_with_explicit_image_order(tmp_p
             assert not cell["outputs"]
 
 
-def test_gpu_notebook_bootstrap_selects_published_branch_and_imports_from_outside_repo(tmp_path):
+@pytest.mark.parametrize("name,branch", [
+    ("deploy_ocr_colab_svtr_gpu.ipynb", "feature/llm-correction-local"),
+    ("ocr_colab_svtr_gpu_run_all.ipynb", "feature/frontend-ocr-api"),
+])
+def test_gpu_notebook_bootstrap_selects_published_branch_and_imports_from_outside_repo(tmp_path, name, branch):
     repo = Path(__file__).resolve().parents[1]
-    notebook = json.loads((repo / "notebooks/deploy_ocr_colab_svtr_gpu.ipynb").read_text())
+    notebook = json.loads((repo / "notebooks" / name).read_text())
     source = next("".join(c["source"]) for c in notebook["cells"]
                   if "REPO_URL =" in "".join(c["source"]))
     bootstrap = source.split("if not REPO.exists():", 1)[0]
     bootstrap = bootstrap.replace("Path('/content/ocr-pipeline')", f"Path({str(repo)!r})")
     script = bootstrap + "\nfrom src.llm_correction.capture import capture_exam\n"
-    script += "assert BRANCH == 'feature/llm-correction-local'\nassert SOURCE_BUNDLE is None\n"
+    script += f"assert BRANCH == {branch!r}\nassert SOURCE_BUNDLE is None\n"
     result = subprocess.run([sys.executable, "-I", "-c", script], cwd=tmp_path,
                             capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stderr

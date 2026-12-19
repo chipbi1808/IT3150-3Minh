@@ -1,39 +1,29 @@
 # Chạy demo frontend ↔ OCR
 
-Bản demo có hai worktree cạnh checkout OCR ban đầu:
+Demo nằm trong một checkout của branch `feature/frontend-ocr-api`:
 
-- `../IT3150-3Minh-web-api`: branch `feature/frontend-ocr-api`, FastAPI local.
-- `../IT3150-3Minh-frontend`: branch `feature/frontend-ocr-ui`, React frontend.
-
-Source OCR/LLM dùng lại từ branch `feature/llm-correction-local`. Không merge
-root frontend vào root Python. Các thay đổi notebook ở checkout ban đầu được giữ nguyên.
+- `src/`, `requirements-web.txt`: backend Python ở gốc repo.
+- `frontend/`: giao diện React, lockfile và test browser.
+- `notebooks/ocr_colab_svtr_gpu_run_all.ipynb`: OCR GPU trên Colab, lấy source cùng branch.
+- `.env` và `runtime-web/`: cấu hình riêng và dữ liệu local ở gốc repo.
 
 ## Cài từ bản clone mới
 
-Hai branch `feature/frontend-ocr-api` và `feature/frontend-ocr-ui` phải có trên
-remote trước khi người khác clone. Người duy trì công bố bằng
-`git push origin feature/frontend-ocr-api feature/frontend-ocr-ui` sau khi commit.
+Branch phải được push lên remote trước khi người khác clone. Chỉ cần công bố
+`git push origin feature/frontend-ocr-api`.
 
 Môi trường local được kiểm với Ubuntu/Linux, Python **3.12** và Node
 **22.22.3** (yêu cầu Node >=22.12). Máy local không cần GPU; GPU chạy trên Colab.
 
 ```bash
-mkdir it3150-demo
-cd it3150-demo
-git clone --branch feature/frontend-ocr-api https://github.com/chipbi1808/IT3150-3Minh.git IT3150-3Minh-web-api
-git clone --branch feature/frontend-ocr-ui https://github.com/chipbi1808/IT3150-3Minh.git IT3150-3Minh-frontend
-
+git clone --depth 1 --branch feature/frontend-ocr-api https://github.com/chipbi1808/IT3150-3Minh.git IT3150-3Minh-demo
+cd IT3150-3Minh-demo
 sudo apt-get install python3.12-venv poppler-utils util-linux
-
-cd IT3150-3Minh-web-api
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements-web.txt
+npm --prefix frontend ci --ignore-scripts
+npm --prefix frontend run build
 cp .env.example .env
-
-cd ../IT3150-3Minh-frontend
-npm ci --ignore-scripts
-npm run build
-cd ../IT3150-3Minh-web-api
 ```
 
 Tiếp theo, chạy notebook Colab theo mục bên dưới. Cần chuẩn bị **export SVTR
@@ -44,7 +34,7 @@ notebook tải HunyuanOCR Base khi chưa có cache. Cấu trúc ZIP và cách ki
 
 Khi Colab báo **API READY**, điền URL `/ocr`, token OCR và key DeepSeek thật
 vào `.env` vừa tạo. Giữ `HUNYUAN_OCR_API_TIMEOUT=600` và multipart field `image`.
-Sau đó chạy từ thư mục backend:
+Sau đó chạy từ gốc repo:
 
 ```bash
 ./scripts/run_web_demo.sh
@@ -52,20 +42,20 @@ Sau đó chạy từ thư mục backend:
 
 Mở **http://127.0.0.1:8080**. Bản clone mới bắt đầu với kỳ thi demo và chưa có
 bài đã upload; tạo kỳ thi, tải rubric/tài liệu/PDF của mình để dùng cùng luồng
-giao diện. Dữ liệu cũ của máy phát triển được lưu riêng trong `runtime-web/`.
+giao diện. Khi nâng cấp checkout hiện tại, giữ nguyên `.env` và `runtime-web/`.
 
 ## Bật server OCR trên Colab
 
-**[Mở notebook OCR Hunyuan + SVTR GPU trong Google Colab](https://colab.research.google.com/github/chipbi1808/IT3150-3Minh/blob/feature/llm-correction-local/notebooks/ocr_colab_svtr_gpu_run_all.ipynb)**
+**[Mở notebook OCR Hunyuan + SVTR GPU trong Google Colab](https://colab.research.google.com/github/chipbi1808/IT3150-3Minh/blob/feature/frontend-ocr-api/notebooks/ocr_colab_svtr_gpu_run_all.ipynb)**
 
 Notebook: [`ocr_colab_svtr_gpu_run_all.ipynb`](../notebooks/ocr_colab_svtr_gpu_run_all.ipynb),
-branch `feature/llm-correction-local`.
+branch `feature/frontend-ocr-api`.
 
 1. Chọn runtime **GPU**. Thêm `OCR_API_KEY` và `NGROK_AUTHTOKEN` trong
    **Colab Secrets**, bật quyền truy cập cho notebook.
 2. Chuẩn bị weights trên Drive theo notebook, rồi chọn **Runtime → Run all**.
    Chờ dòng **API READY** và giữ phiên Colab kết nối.
-3. Trong `.env` của worktree backend, đặt `HUNYUAN_OCR_API_URL` bằng URL
+3. Trong `.env` ở gốc repo, đặt `HUNYUAN_OCR_API_URL` bằng URL
    HTTPS kết thúc bằng `/ocr` mà notebook in ra; `HUNYUAN_OCR_API_TOKEN`
    phải trùng giá trị `OCR_API_KEY` trên Colab. Thêm `DEEPSEEK_API_KEY` để
    chạy bước khôi phục văn bản bằng LLM trên máy local.
@@ -77,17 +67,16 @@ Chi tiết weights, Secrets và tunnel:
 
 ## Chạy nhanh trên máy hiện tại
 
-Từ checkout OCR ban đầu:
+Từ gốc repo:
 
 ```bash
-../IT3150-3Minh-web-api/scripts/run_web_demo.sh
+./scripts/run_web_demo.sh
 ```
 
-Mở **http://127.0.0.1:8080**. Script dùng frontend `dist/` đã build và Python
-venv ở checkout OCR hiện tại nếu backend chưa có venv riêng. Chỉ một API process
+Mở **http://127.0.0.1:8080**. Script dùng `frontend/dist/` đã build và `.venv/` ở gốc repo. Chỉ một API process
 được sở hữu data directory. Không thêm `--reload` hoặc nhiều workers.
 
-Script đọc `.env` tại root worktree `IT3150-3Minh-web-api` bằng python-dotenv,
+Script đọc `.env` tại gốc repo bằng python-dotenv,
 không copy file này sang frontend. Có thể đổi `WEB_PYTHON`, `WEB_FRONTEND_DIST`, `WEB_ENV_FILE` qua
 biến môi trường. Sau khi đổi URL tunnel trong `.env`, khởi động lại API local.
 Secrets không đi vào biến `VITE_*`, JavaScript bundle, SQLite hoặc download.
@@ -111,24 +100,24 @@ còn bị giới hạn CPU, address space và dung lượng file đầu ra.
 # PDF renderer (Ubuntu/Debian)
 sudo apt-get install poppler-utils util-linux
 
-# Worktree backend
+# Gốc repo
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements-web.txt
 
-# Worktree frontend
-npm ci --ignore-scripts
-npm run build
+# Frontend trong cùng repo
+npm --prefix frontend ci --ignore-scripts
+npm --prefix frontend run build
 ```
 
-Có thể chạy API trực tiếp trong worktree backend:
+Có thể chạy API trực tiếp từ gốc repo:
 
 ```bash
 .venv/bin/python -m src.web_api \
   --env-file .env \
-  --frontend-dist ../IT3150-3Minh-frontend/dist
+  --frontend-dist frontend/dist
 ```
 
-Hoặc không truyền `--frontend-dist`, chạy `npm run dev` trong worktree frontend
+Hoặc không truyền `--frontend-dist`, chạy `npm --prefix frontend run dev` từ gốc repo
 và mở http://127.0.0.1:5173. Vite proxy `/api` về 8080; không cần CORS wildcard.
 Các package install scripts bị chặn bởi `.npmrc`; lockfile là nguồn dependency.
 
@@ -193,12 +182,12 @@ stop API và sao lưu/di chuyển cả data directory, không xóa riêng file l
 .venv/bin/python -m src.contracts examples/pipeline_scenarios.json
 
 # Frontend
-npm test
-npm run build
-npm run lint
-npm audit
+npm --prefix frontend test
+npm --prefix frontend run build
+npm --prefix frontend run lint
+npm --prefix frontend audit
 # Chrome thật + API/Poppler/pipeline local; provider OCR/LLM giả lập, không đọc .env
-npm run test:browser -- --reporter=line
+npm --prefix frontend run test:browser -- --reporter=line
 ```
 
 Automated tests dùng provider giả được inject trong test, chạy HTTP localhost thật;

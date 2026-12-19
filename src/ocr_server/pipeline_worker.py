@@ -7,6 +7,7 @@ import signal
 import socket
 
 from src.contracts.ipc import VERSION, receive, send
+from src.contracts.startup import startup_diagnostics
 from src.ocr_pipeline.errors import PipelineError
 
 
@@ -39,11 +40,16 @@ def serve(channel, *, factory=None):
                 response = {'version':VERSION,'id':identifier,'ok':True,'result':result}
             except PipelineError as error:
                 response = {'version':VERSION,'id':identifier,'ok':False,
-                            'error':{'code':error.code,'diagnostics':error.diagnostics},
-                            'models':pipeline.describe(), 'health':pipeline.health()}
-            except Exception:
+                            'error':{'code':error.code,'diagnostics':dict(error.diagnostics)}}
+                if pipeline is not None:
+                    response.update(models=pipeline.describe(),health=pipeline.health())
+                if request.get('op')=='init':
+                    response['error']['diagnostics']['startup']=startup_diagnostics(error)
+            except Exception as error:
                 response = {'version':VERSION,'id':identifier,'ok':False,
                             'error':{'code':'PIPELINE_FAILED','diagnostics':{}}}
+                if request.get('op')=='init':
+                    response['error']['diagnostics']['startup']=startup_diagnostics(error)
             send(channel,response,120)
             if not response['ok'] and response['error']['code']=='PIPELINE_FAILED': return
     finally:

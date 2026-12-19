@@ -11,6 +11,7 @@ from time import monotonic
 
 from .worker_protocol import VERSION, receive, send
 from src.contracts.process_ownership import register_child
+from src.contracts.startup import format_startup
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -74,9 +75,14 @@ class WorkerRecognizer:
                      'op': operation, **arguments}, self.timeout)
                 response = receive(self._channel, max(0, self.timeout - (monotonic() - start)))
                 if (response.get('version') != VERSION or response.get('id') != self._identifier
-                        or type(response.get('id')) is not int
-                        or response.get('ok') is not True or not isinstance(response.get('result'), dict)):
+                        or type(response.get('id')) is not int):
                     raise ValueError('Invalid or failed worker response')
+                if response.get('ok') is not True:
+                    if operation=='init' and response.get('ok') is False:
+                        raise RuntimeError('SVTR worker initialization failed:\n'+format_startup(response.get('startup')))
+                    raise ValueError('Invalid or failed worker response')
+                if not isinstance(response.get('result'),dict):
+                    raise ValueError('Invalid worker result')
                 result = response['result']
                 if operation == 'recognize':
                     required = {'text','confidence','status','issues','elapsed_seconds','preprocessing','model_input'}

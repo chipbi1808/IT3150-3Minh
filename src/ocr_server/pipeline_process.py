@@ -15,6 +15,7 @@ from uuid import uuid4
 
 from src.contracts.ipc import VERSION, receive, send
 from src.contracts.io import loads_json
+from src.contracts.startup import format_startup
 from src.ocr_pipeline.config import load_config
 from src.ocr_pipeline.errors import PipelineError
 
@@ -68,10 +69,11 @@ class PipelineProcess:
     def _start(self):
         channel, child = socket.socketpair()
         self._channel = channel
-        # Keep CUDA host visibility and normal interpreter paths; do not inherit
-        # kernel package injection, dotenv credentials or tunnel/API secrets.
+        # Same interpreter/foundation as the Hunyuan smoke: keep the loader path
+        # needed by Colab's CUDA driver. SVTR builds its own isolated loader path.
+        # Do not inherit Python package injection, preload hooks or API secrets.
         env = {key:os.environ[key] for key in ('HOME','TMPDIR','LANG','LC_ALL','PATH',
-               'CUDA_VISIBLE_DEVICES','NVIDIA_VISIBLE_DEVICES','NVIDIA_DRIVER_CAPABILITIES') if key in os.environ}
+               'CUDA_VISIBLE_DEVICES','NVIDIA_VISIBLE_DEVICES','NVIDIA_DRIVER_CAPABILITIES','LD_LIBRARY_PATH') if key in os.environ}
         self._registry=self._root/('children-'+uuid4().hex+'.jsonl')
         self._registry.touch()
         env.update(PYTHONNOUSERSITE='1', OCR_PROCESS_REGISTRY_PATH=str(self._registry), OCR_PROCESS_OWNER=self._owner)
@@ -99,7 +101,12 @@ class PipelineProcess:
                 raise ValueError('Invalid OCR error frame')
             if isinstance(response.get('health'),dict): self._model_health=response['health']
             if isinstance(response.get('models'),dict): self._models=response['models']
-            raise PipelineError(error['code'],'OCR pipeline stage failed',diagnostics=error.get('diagnostics'))
+            diagnostics=error.get('diagnostics')
+            message='OCR pipeline stage failed'
+            if operation=='init':
+                details=diagnostics.get('startup') if isinstance(diagnostics,dict) else None
+                message='OCR process initialization failed:\n'+format_startup(details)
+            raise PipelineError(error['code'],message,diagnostics=diagnostics)
         result = response.get('result')
         if not isinstance(result,dict) or not isinstance(result.get('models'),dict) or not isinstance(result.get('health'),dict):
             raise ValueError('Invalid OCR result frame')

@@ -1,6 +1,50 @@
 # Triển khai OCR demo trên Colab
 
+Chương trình local nhiều ảnh → correction → Markdown đã có tại
+[`src.exam_pipeline`](exam_pipeline.md). Notebook Run all chỉ cung cấp OCR API;
+capture/resume/correction/export chạy trên máy local. Giữ key DeepSeek ở local.
+
 Dùng `notebooks/deploy_ocr_colab.ipynb` trong GPU runtime sạch. Notebook chỉ điều phối source; tham chiếu thực nghiệm là luồng INLINE_PROMPT_V2 cuối `Hunyoan.ipynb`. Bản thực nghiệm có cell thử cũ không chạy tuần tự đầy đủ; không dùng nó làm server notebook.
+
+## Run all và gửi ảnh từ local qua API
+
+Dùng [`ocr_colab_svtr_gpu_run_all.ipynb`](../notebooks/ocr_colab_svtr_gpu_run_all.ipynb)
+khi muốn Colab phục vụ chương trình local. Đây là notebook riêng dựa trên
+`deploy_ocr_colab_svtr_gpu.ipynb`; hai notebook triển khai cũ giữ nguyên.
+
+1. Chọn GPU runtime. Trong Colab Secrets, thêm `OCR_API_KEY` và
+   `NGROK_AUTHTOKEN`, cho phép notebook truy cập. Token OCR phải là chuỗi ASCII
+   không có khoảng trắng, trùng `HUNYUAN_OCR_API_TOKEN` ở local.
+2. Giữ ZIP SVTR tại `MyDrive/models/svtr_viethtr.zip` và cache Hunyuan tại
+   `MyDrive/models/hunyuanocr_15.zip` như notebook gốc. Nếu Drive hỏi quyền mount
+   lần đầu, cấp quyền; không cần upload ảnh smoke hay nhập thứ tự trang.
+3. Chọn **Runtime → Run all**. Notebook kiểm Secrets, GPU, source, dependencies,
+   weights; tự tạo ảnh chữ bằng Pillow, chạy Hunyuan smoke và SVTR
+   kernel/library/parity smoke; khởi động Uvicorn và HTTPS tunnel. Request thử
+   qua URL công khai phải trả HTTP 200 và Document Construct trước **API READY**.
+4. Chép `HUNYUAN_OCR_API_URL=.../ocr` vừa in vào `.env` local, giữ token trùng
+   Secrets và timeout 600 giây. Gửi multipart field `image`, Bearer token;
+   ví dụ Python đọc `.env` và lưu nguyên JSON có trong cuối notebook.
+   Không chạy parser Hunyuan API cũ trên response Document Construct.
+5. Giữ phiên Colab kết nối; server/tunnel chạy nền sau Run all. Gửi từng ảnh
+   PNG/JPEG, tối đa 15 MiB / 20 triệu pixel. Khi xong, ngắt runtime hoặc chạy
+   `stop_server()` trong cell mới. Chạy lại Run all sẽ dọn server/tunnel của
+   notebook trước khi load lại model.
+
+Installer base, installer worker và cell weights được giữ nguyên từ notebook
+GPU: không sửa requirements, foundation Torch/CUDA, Transformers 5.13.0, Paddle
+GPU 3.3.0 cu130 hoặc venv worker. Các kiểm tra smoke vẫn chặn lỗi; không fallback
+CPU hoặc hạ tolerance. Benchmark/capture/resume và cell stop tự chạy không nằm
+trong luồng Run all này. DeepSeek/Markdown tiếp tục chạy local như trước.
+
+Tunnel dùng API [pyngrok 7.x](https://github.com/alexdlaird/pyngrok/blob/7.2.0/pyngrok/ngrok.py),
+HTTPS và tắt traffic inspection. Không in key/token; URL tunnel có thể đổi giữa
+các phiên, cần cập nhật URL local. Smoke tổng hợp chỉ chứng minh khả năng
+generate/parse/transport; độ chính xác chữ/công thức vẫn cần ảnh thật và đánh giá.
+Tests local kiểm orchestration/gates/cleanup, không thay thế kiểm chứng Colab
+GPU và request từ máy local qua ngrok thật; các kiểm chứng đó còn pending.
+
+## Luồng chạy từng cell của notebook triển khai cũ
 
 Khi bật `USE_SVTR`, cả notebook này và `notebooks/deploy_ocr_colab_svtr_gpu.ipynb`
 gọi module repo để chạy SVTR trên toàn bộ crop `text`/`mixed`. Dòng có chữ cái
@@ -222,3 +266,9 @@ Sau **Model smoke gates**, chạy cell mở đầu `assert SMOKES_PASSED`, rồi
 4. Chỉ khi complete mới dùng `exam-input.json` với DeepSeek local. Tải ZIP trước **Stop and remove demo input/diagnostics**. Không xóa runtime khi chưa giữ output.
 
 Health giữ status ready/not_ready; activity cho biết idle/busy/recovering/unavailable, degraded/readiness.svtr cho biết countercheck có sẵn. HTTP200 chưa đủ để kết luận GPU idle. 429/503 chỉ retry request đã bị từ chối trước inference; timeout/reset thành unknown_outcome. Tổng budget chờ 600s/ảnh không reset theo poll/retry. Đổi runtime/model/config phải tạo run mới hoặc thực hiện khôi phục có kiểm chứng; notebook chưa tự restore ZIP sang runtime mới.
+
+## Chẩn đoán lỗi startup
+
+Cell `assert SMOKES_PASSED` tự in exit code và tối đa 80 dòng cuối log khi server thoát hoặc chưa ready hết thời gian chờ. Lỗi khởi tạo Hunyuan/SVTR được chuyển từ process con về server, giữ loại lỗi, thông điệp và traceback có giới hạn; credential được che trước khi hiển thị. Lỗi xử lý ảnh vẫn dùng error contract hiện có.
+
+Process Hunyuan dùng cùng interpreter với smoke và kế thừa `LD_LIBRARY_PATH` nền để không mất đường tìm thư viện native khi bật supervisor. SVTR tiếp tục dựng đường thư viện riêng của worker environment. Nếu smoke pass nhưng startup fail, đọc nguyên nhân mới trong output của cell; chưa thể suy ra lỗi driver, weights hay dependency chỉ từ exit code 3.

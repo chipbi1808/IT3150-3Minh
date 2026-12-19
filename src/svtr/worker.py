@@ -6,6 +6,7 @@ import socket
 from time import perf_counter
 
 from .worker_protocol import VERSION, receive, send
+from src.contracts.startup import startup_diagnostics
 
 
 def serve(channel, *, factory=None):
@@ -53,6 +54,8 @@ def serve(channel, *, factory=None):
                 # Do not echo crop bytes, predictions or arbitrary exception messages.
                 response = {'version': VERSION, 'id': identifier, 'ok': False,
                             'error': type(error).__name__}
+                if request.get('op')=='init':
+                    response['startup']=startup_diagnostics(error)
             send(channel, response, 120)
             if not response['ok']:
                 return

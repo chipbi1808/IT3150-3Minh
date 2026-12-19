@@ -228,3 +228,21 @@ def test_gpu_notebook_downloads_partial_zip_and_resume_cell_finishes_same_run(tm
     exec(compile(resume,'resume','exec'),namespace)
     assert namespace['capture_report']['status']=='complete' and len(downloaded)==2
     assert [call[1]['files']['image'][0] for call in session.calls]==['one.png','two.jpg','three.png','two.jpg']
+
+
+def test_gpu_notebook_server_startup_failure_prints_original_log_tail(tmp_path,monkeypatch):
+    notebook=json.loads(Path('notebooks/deploy_ocr_colab_svtr_gpu.ipynb').read_text())
+    source=next(''.join(c['source']) for c in notebook['cells'] if "server = subprocess.Popen" in ''.join(c['source']))
+    monkeypatch.setenv('OCR_API_KEY','private-notebook-key')
+    def popen(*args,**kwargs):
+        kwargs['stdout'].write('ValueError: libcuda.so.1 is unavailable; private-notebook-key\n')
+        kwargs['stdout'].flush()
+        return SimpleNamespace(poll=lambda:3)
+    fake=SimpleNamespace(Popen=popen,STDOUT=subprocess.STDOUT)
+    namespace={'SMOKES_PASSED':True,'subprocess':fake,'sys':sys,'os':os,'REPO':tmp_path,
+               'open':lambda path,mode:(tmp_path/'ocr-server.log').open(mode)}
+    with pytest.raises(RuntimeError) as error:exec(compile(source,'server_cell','exec'),namespace)
+    namespace['server_log'].close()
+    assert 'libcuda.so.1' in str(error.value)
+    assert 'exit code 3' in str(error.value)
+    assert 'private-notebook-key' not in str(error.value)

@@ -322,7 +322,3 @@ Notebook huấn luyện chính thức: [`notebooks/svtr_handwitten.ipynb`](noteb
 | Lỗi `SVTR bundle checksum mismatch` hoặc thiếu `svtr_viethtr.zip` trên Colab | Đảm bảo file `/content/drive/MyDrive/models/svtr_viethtr.zip` là **PIR inference export** nguyên vẹn có `export_manifest.json` tại root của ZIP (không phải training bundle). |
 
 ---
-
-## Giấy phép
-
-> **Trạng thái:** Chưa có tệp `LICENSE` chính thức trong repository. Chủ sở hữu dự án cần xác định và bổ sung điều khoản cấp phép phù hợp trước khi công bố rộng rãi.

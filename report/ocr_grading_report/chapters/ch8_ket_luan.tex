@@ -1,0 +1,31 @@
+\chapter{Kết luận và hướng phát triển}
+
+\section{Kết quả đạt được}
+
+Dự án \textbf{OCR Grading} đã thiết kế và triển khai hệ thống nhận dạng bài thi tự luận viết tay và hỗ trợ chấm điểm có sự kiểm soát của giảng viên, với các kết quả được đối chiếu theo từng mức bằng chứng:
+\begin{itemize}
+    \item \textbf{Kiến trúc và triển khai phần mềm:} hoàn thiện mô hình hai tầng gồm máy chủ OCR GPU trên Google Colab (FastAPI, cách ly tiến trình HunyuanOCR và worker Paddle/SVTR, kiểm tra tính tương đương tensor trước khi mở API) và ứng dụng cục bộ quản lý trọn vòng đời kỳ thi (FastAPI, SQLite, React/TypeScript, hỗ trợ PDF nhiều trang, lưu tự động có kiểm soát xung đột, duyệt trong cùng giao dịch, khóa phiên bản và phát hiện dữ liệu lỗi thời).
+    \item \textbf{Nhận dạng hai nguồn và xử lý LaTeX:} tích hợp HunyuanOCR (khung bao chuẩn hóa $[0, 1000]$, thứ tự đọc và công thức trong dòng hoặc độc lập, có bộ phân tích JSON hỗ trợ sửa escape có kiểm soát), phân loại vùng theo dấu phân cách (v2), mô hình SVTR huấn luyện hai giai đoạn trên VietHTR-Line (micro CER 3,46\%, micro WER 11,70\% trên 1.000 dòng kiểm thử) và cơ chế lưu song song hai nguồn để khôi phục toàn bài bằng DeepSeek.
+    \item \textbf{Hiệu quả thực nghiệm:} trên 10 bài tự luận Lịch sử (34 trang), khôi phục toàn bài từ hai nguồn OCR giảm CER tổng hợp từ 18,65\% xuống 7,33\% và WER từ 46,74\% xuống 15,32\%; chấm điểm chế độ chỉ theo biểu điểm thang 3 điểm đạt MAE 0,275 điểm so với giáo viên. Trên 2 bài Toán có công thức, toàn bộ quy trình OCR--hiệu chỉnh--chấm điểm đã chạy hoàn chỉnh.
+    \item \textbf{RAG và kiểm định dữ liệu:} triển khai trích xuất tài liệu bằng PyMuPDF4LLM và MarkItDown, chia đoạn theo đề mục hoặc cửa sổ, mã hóa bằng BGE-M3 và lưu trong ChromaDB. Bằng chứng được lọc theo ngưỡng tương đồng $\ge 0{,}35$ và trùng từ khóa; kết quả chấm phải qua bộ kiểm định điểm và trích dẫn. Ba bộ kiểm thử hệ thống, RAG và giao diện đạt 1.538/1.539 kiểm thử tự động.
+\end{itemize}
+
+\section{Hạn chế còn tồn tại}
+
+\begin{enumerate}
+    \item \textbf{Bố cục bảng biểu phức tạp:} trên trang 4 bài \texttt{de2\_a} (bảng nhiều cột, nhiều dòng mỗi ô), HunyuanOCR đọc xen cột theo hàng vật lý, làm sai thứ tự đọc và nối nhầm nội dung ô sau hiệu chỉnh (đóng góp 49,76\% tổng phép sửa ký tự còn lại của cả 10 bài Lịch sử).
+    \item \textbf{Thiếu phép đo định lượng ở một số hạng mục:} phép đo \textbf{IoU} đã bao phủ 36 ảnh với 525 khung đối chiếu do AI tạo (IoU trung bình 0,8133), nhưng chưa đánh giá độ đồng thuận nhãn giữa những người gán nhãn; chưa có điểm giáo viên và bản chép chuẩn cho 2 bài Toán; chưa có thực nghiệm đối chứng giữa \textbf{chấm có RAG và chấm chỉ theo biểu điểm} hay đo recall/nDCG của khâu truy xuất; chưa đo riêng độ chính xác gán câu tự động và thời gian duyệt thực tế của giảng viên.
+    \item \textbf{Rủi ro sửa lệch nguyên trạng và lỗi ký hiệu toán:} LLM hiệu chỉnh có thể sửa mốc năm học sinh viết sai theo kiến thức lịch sử (\texttt{de1\_c}), còn lỗi nhận dạng ký hiệu toán (\texttt{toan\_2}) vượt qua bộ kiểm định dữ liệu chấm điểm, nên vẫn cần giảng viên đối chiếu ảnh gốc.
+    \item \textbf{Độ trễ HunyuanOCR và tái lập mô hình SVTR:} HunyuanOCR chiếm phần lớn thời gian xử lý; tổng thời gian OCR trên máy chủ có trung vị 70,32 giây cho một bài nhiều trang. Bộ sản phẩm SVTR lưu cục bộ mới chứa trọng số phục vụ huấn luyện (chưa tích hợp bước xuất gói suy luận kèm dữ liệu chuẩn kiểm tra tính tương đương trong notebook huấn luyện, và còn sai lệch giữa siêu dữ liệu chuẩn bị ban đầu với từ điển 401 ký tự sau khi hợp nhất ký tự ngoài từ điển từ tập xác thực).
+    \item \textbf{Phạm vi triển khai và dữ liệu kiểm thử:} ứng dụng mới phục vụ một giảng viên, chỉ nhận kết nối trên máy cục bộ và xử lý tác vụ tuần tự, chưa có phân quyền đa người dùng. Một kiểm thử tổng hợp tiến độ còn thất bại vì dữ liệu kiểm thử chưa đáp ứng điều kiện kiểm tra tính hiệu lực mới.
+\end{enumerate}
+
+\section{Hướng phát triển và cải tiến}
+
+\begin{itemize}
+    \item \textbf{Xử lý bảng biểu và vùng hỗn hợp:} bổ sung mô-đun phát hiện cấu trúc bảng (bảng--hàng--ô) để gom vùng theo đúng ô trước khi tuyến tính hóa và truyền thông tin ô vào bước hiệu chỉnh LLM; nghiên cứu tách riêng phần chữ khỏi công thức trong các vùng hỗn hợp trước khi gửi SVTR.
+    \item \textbf{Mở rộng đánh giá định lượng:} đánh giá độ đồng thuận nhãn khung và bổ sung dữ liệu ngoài bộ 36 ảnh hiện có để kiểm tra khả năng khái quát của IoU/Recall; bổ sung bản chép chuẩn và điểm giáo viên cho bộ bài Toán; thực nghiệm đối chứng giữa chấm có RAG và chấm chỉ theo biểu điểm (kèm tìm kiếm lai BM25 + vector nhúng đặc và reranker); đo tỷ lệ sửa và thời gian duyệt của giảng viên.
+    \item \textbf{Chuẩn hóa huấn luyện SVTR và tối ưu tốc độ OCR:} hoàn thiện notebook huấn luyện SVTR có thể tái lập từ đầu (tách tập theo người viết/trang, đồng bộ từ điển và đầu ra CTC, tích hợp xuất gói suy luận tĩnh/PIR và kiểm tra tính tương đương); khảo sát tối ưu tốc độ suy luận HunyuanOCR có kiểm chứng độ chính xác.
+    \item \textbf{Giảm rủi ro hiệu chỉnh lệch ý:} nghiên cứu đối chiếu đa phương thức (multimodal verification) hoặc hiển thị so sánh trực quan (visual diff) làm nổi bật mọi thay đổi chữ số, mốc năm và công thức trên giao diện duyệt.
+    \item \textbf{Mở rộng quy mô sử dụng:} nâng cấp lưu trữ và hàng đợi (như PostgreSQL + worker phân tán), bổ sung xác thực/RBAC cho nhiều giảng viên chấm đồng thời và cập nhật dữ liệu kiểm thử tổng hợp tiến độ.
+\end{itemize}

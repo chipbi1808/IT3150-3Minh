@@ -1,0 +1,225 @@
+\chapter{Triển khai nhận dạng chữ viết tay}
+
+Quy trình nhận dạng trên máy chủ OCR gồm tiền xử lý ảnh, suy luận HunyuanOCR, biểu diễn vị trí và nội dung vùng, xử lý công thức trong dòng, nhận dạng đối chiếu bằng SVTR và tổng hợp tài liệu có cấu trúc. Chương này trình bày thuật toán và các lựa chọn triển khai của từng bước.
+
+\section{Tiền xử lý ảnh}
+
+Bước tiền xử lý chuẩn hóa ảnh đầu vào cho OCR, đồng thời lưu lại các phép biến đổi hình học và mã băm của ảnh gốc để đối chiếu về sau. Quy trình gồm sáu bước:
+\begin{enumerate}
+    \item \textbf{Kiểm tra giới hạn và sửa hướng EXIF:} kiểm tra dung lượng và kích thước ảnh (module tiền xử lý cho phép tối đa 50 MiB, 50 triệu điểm ảnh, cạnh tối đa 16.000 px; máy chủ OCR chặn sớm hơn ở 15 MiB và 20 triệu điểm ảnh), sau đó tự động xoay hoặc lật ảnh đúng chiều theo thông tin EXIF.
+    \item \textbf{Xoay theo hướng trang:} áp dụng góc xoay $0^\circ$, $90^\circ$, $180^\circ$ hoặc $270^\circ$ nếu đã có thông tin hướng; nếu chưa có, hệ thống ghi cảnh báo chưa xác nhận hướng (hoặc tạm coi ảnh đã thẳng đứng tùy cấu hình).
+    \item \textbf{Chuyển sang ảnh xám:} nếu ảnh có nền trong suốt (kênh alpha), ghép lên nền trắng rồi chuyển sang ảnh xám 8-bit định dạng PNG.
+    \item \textbf{Khử nhiễu (tùy chọn):} áp dụng lọc trung vị $3\times 3$ rồi lấy giá trị nhỏ hơn giữa ảnh gốc và ảnh đã lọc tại từng điểm ảnh. Cách làm này lấp các đốm nhiễu sáng mà không làm mờ hay mất dấu câu, dấu thanh viết bằng mực tối.
+    \item \textbf{Chỉnh nghiêng (tùy chọn):} hỗ trợ bốn chế độ: tắt, nhập góc thủ công, chỉ đo góc và tự động chỉnh. Ở chế độ tự động, thuật toán thử các góc xoay trên bản thu nhỏ tối đa $768\times 768$ và chọn góc $\theta$ làm các dòng chữ nằm ngang rõ nhất bằng cách cực đại hóa hàm mục tiêu theo hình chiếu ngang:
+    \begin{equation}
+        J(\theta) = \frac{\sum_i r_i(\theta)^2}{\sum_i r_i(\theta)},
+    \end{equation}
+    trong đó $r_i(\theta)$ là tổng lượng mực trên hàng $i$ sau khi xoay góc $\theta$. Nếu mức cải thiện không đủ rõ, thuật toán giữ nguyên góc $0^\circ$ và ghi cảnh báo.
+    \item \textbf{Thay đổi kích thước (tùy chọn):} thu nhỏ ảnh giữ nguyên tỷ lệ bằng phép nội suy Lanczos khi có cấu hình giới hạn kích thước (không phóng to ảnh nhỏ nếu không được phép).
+\end{enumerate}
+
+Ở cấu hình mặc định, hệ thống giữ nguyên kích thước ảnh, tắt khử nhiễu và tắt chỉnh nghiêng để tránh làm biến dạng nét chữ. Toàn bộ phép biến đổi giữa ảnh gốc và ảnh đã chuẩn hóa được lưu dưới dạng ma trận tọa độ $3\times 3$ cùng ma trận nghịch đảo để ánh xạ ngược khung bao về ảnh gốc.
+
+\section{Triển khai HunyuanOCR}
+
+HunyuanOCR được nạp bằng thư viện Transformers, với bộ xử lý ảnh dựa trên PIL. Mô hình chạy ở chế độ đánh giá, tắt tính đạo hàm để phục vụ suy luận và giữ cơ chế chú ý mặc định. Môi trường triển khai cố định phiên bản Transformers 5.13.0. Các tham số mặc định được tổng hợp ở Bảng~\ref{tab:hunyuan_config}.
+
+\begin{table}[H]
+\centering
+\caption{Cấu hình suy luận mặc định của HunyuanOCR trong mã nguồn}\label{tab:hunyuan_config}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule
+\textbf{Tham số} & \textbf{Giá trị mặc định} \\
+\midrule
+Mô hình & HunyuanOCR (chưa khóa phiên bản trọng số mặc định) \\
+\addlinespace[4pt]
+Thiết bị \& độ chính xác & CUDA (BF16 nếu GPU hỗ trợ, ngược lại FP16); CPU dùng FP32 \\
+\addlinespace[4pt]
+Giới hạn ảnh suy luận & Tối đa $1.048.576$ điểm ảnh, cạnh dài $1.600$ px (không phóng to) \\
+\addlinespace[4pt]
+Tham số sinh chuỗi & Tối đa 4.096 token mới; tắt lấy mẫu; phạt lặp 1,08; bật bộ nhớ đệm \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Trước khi đưa vào HunyuanOCR, ảnh chuẩn hóa $(W, H)$ được thu nhỏ theo hệ số:
+\begin{equation}
+    s = \min\!\left(1,\; \sqrt{\frac{1{,}048{,}576}{W \cdot H}},\; \frac{1{,}600}{\max(W, H)}\right).
+\end{equation}
+Các vùng cắt đầu vào cho SVTR vẫn được trích từ ảnh sau tiền xử lý, trước khi thu nhỏ cho HunyuanOCR, không lấy từ ảnh suy luận đã thu nhỏ. Bộ thực thi ghi lại cả hai kích thước, ma trận chuyển đổi, số token sinh ra, thời gian chạy và VRAM cực đại. Nếu chuỗi đầu ra chạm ngưỡng 4.096 token mà chưa kết thúc bằng token EOS, hệ thống đánh dấu đầu ra bị cắt ngắn và bộ phân tích (parser) sẽ từ chối.
+
+\section{Biểu diễn khung bao, văn bản và LaTeX}
+
+\subsection{Cấu trúc đầu ra và ánh xạ tọa độ khung bao}
+Chỉ dẫn gửi tới HunyuanOCR yêu cầu phát hiện và nhận dạng văn bản cùng công thức toán học, trả về mảng JSON theo thứ tự đọc:
+\begin{quote}\small\ttfamily
+[\{"box": [x1, y1, x2, y2], "text": "văn bản"\},\\
+\hspace*{1em}\{"box": [x1, y1, x2, y2], "text": "\$công thức\$"\}]
+\end{quote}
+với tọa độ chuẩn hóa trong $[0, 1000]$.
+
+Bước hậu xử lý kiểm tra và chuyển đổi tọa độ như sau:
+\begin{itemize}
+    \item Mỗi khung bao phải gồm bốn số hữu hạn thỏa $x_1 < x_2$ và $y_1 < y_2$; dung sai trước khi cắt biên là $[-10, 1010]$, tọa độ ngoài khoảng này bị từ chối do khung bao không hợp lệ.
+    \item Tọa độ được cắt về $[0, 1000]$ (kèm cảnh báo nếu có thay đổi), sau đó quy đổi sang tọa độ điểm ảnh trên ảnh chuẩn hóa $(W, H)$ bằng số học hữu tỷ kết hợp làm tròn bao ngoài (làm tròn xuống ở góc trên-trái, làm tròn lên ở góc dưới-phải):
+    \begin{equation}
+        x_1^{\text{px}} = \left\lfloor \frac{x_1 \cdot W}{1000} \right\rfloor,\quad
+        y_1^{\text{px}} = \left\lfloor \frac{y_1 \cdot H}{1000} \right\rfloor,\quad
+        x_2^{\text{px}} = \left\lceil \frac{x_2 \cdot W}{1000} \right\rceil,\quad
+        y_2^{\text{px}} = \left\lceil \frac{y_2 \cdot H}{1000} \right\rceil.
+    \end{equation}
+    \item Hệ thống giữ nguyên thứ tự đọc do mô hình cung cấp, không tự sắp xếp lại bằng tọa độ hình học. Mỗi dòng có mã định danh gắn với trang và thứ tự đọc, đồng thời lưu khung bao theo điểm ảnh, tọa độ chuẩn hóa, tọa độ phản hồi API, ánh xạ về ảnh gốc và nội dung HunyuanOCR.
+\end{itemize}
+
+\subsection{Phân tích JSON và bảo vệ cú pháp LaTeX}
+Khi VLM xuất mã LaTeX trong chuỗi JSON, các lệnh như \texttt{\textbackslash frac}, \texttt{\textbackslash alpha} hoặc \texttt{\textbackslash text} thường thiếu một dấu gạch chéo ngược thoát ký tự (\texttt{\textbackslash}), gây lỗi JSON hoặc làm hỏng ký tự điều khiển (\texttt{\textbackslash f}, \texttt{\textbackslash t}). Bộ phân tích đầu ra có hai chế độ:
+\begin{itemize}
+    \item \texttt{strict}: yêu cầu JSON chuẩn, từ chối mọi trường hợp thiếu escape.
+    \item \texttt{guarded} (được bật trong notebook Colab): bộ quét cấu trúc JSON chỉ xét trường \texttt{text} trực tiếp của từng phần tử và các vùng toán có dấu phân cách rõ ràng để bổ sung escape cho dấu gạch chéo ngược, đồng thời ghi nhận vị trí nguồn và sự kiện sửa. Mọi ranh giới mơ hồ vẫn bị từ chối. Bước này chỉ xử lý mã hóa JSON, không chỉnh sửa nội dung toán học.
+\end{itemize}
+
+\section{Xử lý công thức trong dòng và phân loại vùng}
+
+Bài thi Toán thường có công thức nằm xen trong dòng văn bản viết tay (ví dụ: \emph{``Giải phương trình $x^2 - 7x + 6 = 0$ ta có $\Delta' = 3$''}). Vì từ điển SVTR không hỗ trợ cú pháp LaTeX, đưa thẳng cả dòng vào SVTR sẽ làm hỏng ký hiệu toán. Hệ thống xử lý qua bốn bước:
+
+\begin{enumerate}
+    \item \textbf{Tách khung bao bằng prompt:} yêu cầu HunyuanOCR trả tọa độ riêng cho từng phần văn bản và công thức (kể cả công thức trong dòng) theo đúng thứ tự đọc.
+    \item \textbf{Phân loại vùng:} quét các cặp dấu phân cách toán học hợp lệ (\texttt{\$...\$}, \texttt{\$\$...\$\$}, \texttt{\textbackslash(...\textbackslash)}, \texttt{\textbackslash[...\textbackslash]}) để gán nhãn \texttt{text}, \texttt{formula} hoặc \texttt{mixed} theo Bảng~\ref{tab:line_class}.
+    \item \textbf{Định tuyến tới SVTR:} bỏ qua SVTR với vùng \texttt{formula} để giữ nguyên LaTeX của HunyuanOCR; gửi vùng \texttt{text} và \texttt{mixed} tới SVTR đọc đối chiếu (hiện chưa tách riêng phần chữ khỏi phần công thức bên trong vùng \texttt{mixed}).
+    \item \textbf{Bảo toàn khi hiệu chỉnh và hiển thị:} lưu song song hai nguồn OCR, chỉ dẫn DeepSeek giữ nguyên công thức và cảnh báo nếu đoạn toán thay đổi; giao diện hiển thị bằng Markdown kết hợp KaTeX (chặn các lệnh mở rộng không an toàn).
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{Quy tắc phân loại vùng dựa trên dấu phân cách toán học}\label{tab:line_class}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}lYl@{}}
+\toprule
+\textbf{Nhãn} & \textbf{Điều kiện phân loại} & \textbf{Xử lý với SVTR} \\
+\midrule
+\texttt{text} & Không có dấu phân cách toán học (kể cả dòng rỗng hoặc chuỗi như \texttt{x\textasciicircum 2+2x=0} không bọc dấu). & Chạy SVTR \\
+\addlinespace[4pt]
+\texttt{formula} & Có dấu phân cách hợp lệ và không chứa chữ cái ngoài vùng toán (ví dụ \texttt{1. \$x=1\$}). & Bỏ qua \\
+\addlinespace[4pt]
+\texttt{mixed} & Có dấu phân cách hợp lệ kèm chữ cái bên ngoài (ví dụ \texttt{(II) \$x=1\$}), hoặc dấu phân cách lỗi (chưa đóng, lệch cặp, lồng nhau, rỗng --- kèm cảnh báo). & Chạy SVTR cả vùng \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Triển khai SVTR}
+
+\subsection{Huấn luyện hai giai đoạn trên VietHTR-Line}
+SVTR được huấn luyện và đánh giá trên GPU NVIDIA L4 bằng PaddlePaddle GPU 3.0.0 và PaddleOCR~\cite{paddleocr} với dữ liệu và cấu hình như sau:
+\begin{itemize}
+    \item \textbf{Dữ liệu:} sử dụng tập VietHTR-Line~\cite{viethtr}, gồm 53.269 dòng huấn luyện, 5.978 dòng xác thực (chia tỷ lệ 90/10 theo mã băm ảnh) và 1.000 dòng kiểm thử; nhãn chuẩn hóa Unicode NFC, loại bỏ các mẫu dài hơn 200 ký tự.
+    \item \textbf{Điều chỉnh kiến trúc:} bỏ lớp nắn chữ cong (STN) vì dòng bài thi đã tương đối thẳng; mở rộng đầu vào từ $48\times 160$ lên $48\times 800$ (200 bước thời gian CTC) để đọc được dòng dài mà không làm bẹp chữ; nội suy bảng mã hóa vị trí từ trọng số tiền huấn luyện cho khớp kích thước mới và khởi tạo lại lớp đầu ra CTC theo từ điển tiếng Việt.
+    \item \textbf{Tăng cường dữ liệu (data augmentation):} áp dụng ngẫu nhiên với xác suất 0,5 khi huấn luyện, gồm chỉnh độ sáng/tương phản, làm mờ Gaussian, nghiêng ngang ($\pm 0{,}08$) và che 1--2 vùng nhỏ nhằm mô phỏng ảnh chụp thực tế và hạn chế học vẹt.
+    \item \textbf{Huấn luyện hai giai đoạn (huấn luyện đầu ra $\rightarrow$ tinh chỉnh toàn mạng):}
+    \begin{itemize}
+        \item \emph{Giai đoạn 1 (đóng băng backbone):} chỉ huấn luyện lớp đầu ra CTC (103.571 / 23.071.379 tham số), batch size 16, tốc độ học 0,001 (lượt tiếp 0,000751), dừng sớm sau 7 lần đánh giá không cải thiện chỉ số \texttt{norm\_edit\_dis}.
+        \item \emph{Giai đoạn 2 (mở toàn mạng):} huấn luyện gần như toàn bộ mạng (23.070.995 / 23.071.379 tham số), batch size 8, chạy 15 epoch (tốc độ học $5\times 10^{-5}$, warm-up 2 epoch) đạt \texttt{norm\_edit\_dis} trên tập xác thực là 0,9611130; lượt huấn luyện tiếp (tốc độ học $2\times 10^{-5}$) đạt đỉnh 0,9611554 ở epoch 17 và dừng tại epoch 18.
+    \end{itemize}
+\end{itemize}
+
+Từ điển đầu ra gồm 401 ký tự (tương ứng 403 lớp khi tính thêm ký hiệu \texttt{blank} và khoảng trắng), hợp nhất từ 376 ký tự tập huấn luyện và 25 ký tự ngoài từ điển (OOV) của tập xác thực. Trước khi triển khai lên máy chủ OCR trên Colab, mô hình huấn luyện được xuất sang gói suy luận (inference) gồm cấu trúc mạng, trọng số, từ điển và dữ liệu mẫu để kiểm tra đối chiếu đầu ra tensor.
+
+\subsection{Tiền xử lý vùng cắt suy luận và cách ly tiến trình}
+Khi suy luận trên từng vùng cắt kích thước $(W, H)$, hệ thống đệm thêm nền trắng theo chiều dọc để tránh làm bẹp ngang các dòng dài:
+\begin{enumerate}
+    \item Tính chiều cao sau đệm $H_{\text{pad}} = \max(H, \lceil 48 W / 800 \rceil)$ (giới hạn $W \cdot H_{\text{pad}} \le 40 \times 10^6$ điểm ảnh) và đệm nền trắng đều phía trên và phía dưới.
+    \item Chuyển sang ảnh BGR, thu phóng tuyến tính về chiều cao $48$ và chiều rộng $W' = \lceil 48 W / H_{\text{pad}} \rceil \le 800$.
+    \item Chuyển sang định dạng CHW \texttt{float32}, chuẩn hóa $(x/255 - 0{,}5)/0{,}5$ và đệm giá trị $0$ bên phải đến kích thước $[1, 3, 48, 800]$.
+\end{enumerate}
+
+Để tránh xung đột thư viện giữa PyTorch (HunyuanOCR) và PaddlePaddle (SVTR) trên Colab, SVTR chạy bằng Paddle Inference GPU 3.3.0 trong một môi trường Python và tiến trình riêng biệt, giao tiếp qua IPC và kiểm tra khả năng nạp CUDA cũng như đối chiếu đầu ra tensor trước khi mở API.
+
+\section{Tổng hợp tài liệu và kết hợp hai nguồn OCR}
+
+Sau khi suy luận trên GPU, máy chủ OCR ghép kết quả từng trang thành một tệp JSON thống nhất (không gọi LLM); các dòng lỗi hoặc phần bị thiếu đều được ghi nhận rõ thay vì âm thầm bỏ qua.
+
+Thay vì trộn hai nguồn OCR theo ngưỡng tin cậy cố định ở từng dòng (dễ mất công thức hoặc sai ngữ cảnh), hệ thống tách việc kết hợp thành hai bước (Hình~\ref{fig:fusion_flow}):
+\begin{itemize}
+    \item \textbf{Lưu song song tại máy chủ OCR:} giữ tạm nội dung HunyuanOCR (ở trạng thái chưa duyệt) đồng thời lưu kèm kết quả và độ tin cậy của SVTR trên từng dòng.
+    \item \textbf{Đối chiếu toàn bài tại máy cục bộ:} dựng hai bản văn bản song song từ hai nguồn thô (đánh dấu rõ các vùng không có SVTR) rồi đưa đồng thời vào DeepSeek để khôi phục theo ngữ cảnh toàn bài.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\resizebox{0.74\linewidth}{!}{%
+\begin{tikzpicture}[
+    font=\sffamily\footnotesize,
+    blk/.style={draw=ink, line width=0.7pt, rounded corners=3pt,
+        fill=white, align=center, inner sep=5pt, minimum height=12mm},
+    arr/.style={-{Stealth[length=2.2mm]}, line width=0.8pt, draw=slate},
+    imagearr/.style={arr, dashed, draw=sea},
+    lbl/.style={font=\sffamily\footnotesize, fill=sky!35,
+        inner sep=2pt, align=center},
+    stage/.style={font=\sffamily\small\bfseries, anchor=west}
+]
+% Thu gọn đồng đều để hình nằm cùng trang với phần thuyết minh.
+\node[blk, text width=58mm] (img) at (0,0)
+    {\textbf{Ảnh sau tiền xử lý}\\Trước khi thu nhỏ cho HunyuanOCR};
+\node[blk, text width=58mm] (hy) at (0,-1.65)
+    {\textbf{HunyuanOCR}\\Khung bao + văn bản / LaTeX};
+\node[blk, text width=58mm] (cls) at (0,-3.25)
+    {\textbf{Phân loại vùng}\\Dựa trên dấu phân cách toán học};
+
+\node[blk, text width=49mm, minimum height=23mm] (svtr) at (-3.55,-5.7)
+    {\textbf{Cắt vùng ảnh $\rightarrow$ SVTR}\\
+     Khung bao từ HunyuanOCR\\
+     Cắt ảnh; nhận dạng cả vùng\\
+     Lưu văn bản + độ tin cậy};
+\node[blk, text width=49mm, minimum height=23mm] (skip) at (3.55,-5.7)
+    {\textbf{Giữ công thức HunyuanOCR}\\
+     Bảo toàn nội dung LaTeX\\
+     Bỏ qua SVTR};
+
+\node[blk, draw=sea, fill=mint, text width=106mm, minimum height=16mm]
+    (doc) at (0,-8.0)
+    {\textbf{Tổng hợp tài liệu JSON theo trang và thứ tự đọc}\\
+     Giữ HunyuanOCR cho mọi vùng (chưa duyệt);\\
+     lưu kèm kết quả SVTR nếu có};
+
+\draw[arr] (img) -- (hy);
+\draw[arr] (hy) -- (cls);
+\draw[arr] (cls.south) -- (0,-4.1) -|
+    node[lbl, pos=0.72, above] {\texttt{text} / \texttt{mixed}} (svtr.north);
+\draw[arr] (cls.south) -- (0,-4.1) -|
+    node[lbl, pos=0.72, above] {\texttt{formula}} (skip.north);
+% Nhánh ảnh đi riêng ở mép trái, không xuyên qua các khối xử lý.
+\draw[imagearr] (img.west) -- (-6.7,0) |- (svtr.west);
+\node[font=\sffamily\scriptsize, text=sea, rotate=90, fill=sky!35,
+    inner sep=2pt] at (-6.7,-2.8) {Ảnh dùng để cắt vùng};
+\draw[arr] (svtr.south) -- ([xshift=-35.5mm]doc.north);
+\draw[arr] (skip.south) -- ([xshift=35.5mm]doc.north);
+
+\node[blk, draw=amber, text width=106mm, minimum height=15mm]
+    (pair) at (0,-11.0)
+    {\textbf{Dựng hai bản văn bản toàn bài}\\
+     Một bản từ HunyuanOCR, một bản từ SVTR;\\
+     đánh dấu rõ vùng không có kết quả SVTR};
+\node[blk, draw=amber, fill=sand, text width=106mm, minimum height=15mm]
+    (llm) at (0,-13.1)
+    {\textbf{Hiệu chỉnh bằng DeepSeek}\\
+     Đối chiếu hai nguồn theo ngữ cảnh toàn bài;\\
+     kiểm tra số và cảnh báo thay đổi công thức};
+\draw[arr] (doc.south) -- (pair.north);
+\draw[arr] (pair.south) -- (llm.north);
+
+\begin{scope}[on background layer]
+    \filldraw[fill=sky!35, draw=ink!35, rounded corners=5pt,
+        line width=0.6pt] (-7.15,1.2) rectangle (7.15,-9.0);
+    \filldraw[fill=sand!45, draw=amber!45, rounded corners=5pt,
+        line width=0.6pt] (-7.15,-9.45) rectangle (7.15,-14.1);
+\end{scope}
+\node[stage, text=ink] at (-6.8,0.85) {1. Máy chủ OCR};
+\node[font=\sffamily\scriptsize, text=slate, anchor=east]
+    at (6.8,0.85) {Lưu song song hai nguồn};
+\node[stage, text=amber] at (-6.8,-9.85) {2. Máy cục bộ};
+\end{tikzpicture}%
+}
+\caption{Luồng nhận dạng, lưu song song hai nguồn OCR và hiệu chỉnh văn bản toàn bài. Đường nét đứt biểu diễn ảnh đầu vào dùng để cắt vùng cho SVTR.}\label{fig:fusion_flow}
+\end{figure}

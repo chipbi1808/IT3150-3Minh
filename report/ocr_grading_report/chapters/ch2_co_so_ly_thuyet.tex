@@ -1,0 +1,67 @@
+\chapter{Cơ sở lý thuyết}
+
+\section{Nhận dạng chữ viết tay (HTR / OCR)}
+
+Nhận dạng chữ viết tay (Handwritten Text Recognition -- HTR) chuyển đổi ảnh chứa văn bản viết tay thành chuỗi ký tự số hóa. Với tài liệu bài thi, bài toán gồm hai tác vụ gắn liền nhau:
+\begin{enumerate}
+    \item \textbf{Phát hiện vùng văn bản và bố cục (Text Detection \& Layout Analysis):} xác định vị trí từng dòng hoặc vùng văn bản/công thức qua khung bao và sắp xếp theo thứ tự đọc (reading order).
+    \item \textbf{Nhận dạng nội dung (Text \& Formula Recognition):} giải mã ảnh vùng cắt thành chuỗi Unicode hoặc mã LaTeX.
+\end{enumerate}
+
+Các hệ thống OCR truyền thống tách riêng bộ phát hiện (như DBNet, CRAFT) và bộ nhận dạng dòng (như CRNN, SVTR). Hướng này nhanh nhưng khó xử lý đồng thời chữ viết tay tiếng Việt, bố cục nhiều phần và công thức toán trong dòng. Ngược lại, các mô hình thị giác--ngôn ngữ (Vision--Language Model -- VLM) nhận ảnh toàn trang và sinh trực tiếp đầu ra có cấu trúc gồm tọa độ, văn bản và LaTeX theo thứ tự đọc, nhưng dễ suy giảm độ chính xác dấu tiếng Việt khi gặp nét viết tay đặc thù nếu chưa tinh chỉnh riêng.
+
+\section{HunyuanOCR}
+
+\textbf{HunyuanOCR}~\cite{hunyuanocr} là mô hình VLM chuyên dụng cho OCR tài liệu end-to-end. Không cần bộ phát hiện dòng độc lập đứng trước, mô hình nhận ảnh toàn trang kèm prompt và sinh tự hồi quy (autoregressive) danh sách các vùng văn bản, công thức toán học và tọa độ khung bao chuẩn hóa về thang $[0, 1000]$ theo thứ tự đọc.
+
+Hệ thống khai thác ba đặc tính của HunyuanOCR:
+\begin{itemize}
+    \item \textbf{Định vị và nhận dạng thống nhất:} trả về đồng thời \texttt{[x1, y1, x2, y2]}, thứ tự đọc và nội dung text/LaTeX trong một lượt suy luận.
+    \item \textbf{Hỗ trợ LaTeX:} có thể tách riêng vùng chữ và vùng công thức (gồm cả công thức trong dòng) theo chỉ dẫn trong prompt.
+    \item \textbf{Sinh chuỗi không lấy mẫu ngẫu nhiên:} mô hình tắt lấy mẫu và áp dụng hệ số phạt lặp 1,08 nhằm giữ đầu ra ổn định và giảm hiện tượng lặp chuỗi khi sinh JSON dài.
+\end{itemize}
+
+\section{SVTR và CTC decoder}
+
+\textbf{SVTR} (Single Visual Model for Scene Text Recognition~\cite{du2022svtr}) là kiến trúc nhận dạng văn bản theo dòng dựa hoàn toàn trên Vision Transformer, không dùng bộ giải mã tự hồi quy. Trong cấu hình triển khai của dự án (bộ trích xuất đặc trưng SVTR, bộ mã hóa chuỗi bằng phép đổi hình dạng và đầu ra CTC), ảnh dòng đầu vào kích thước $3 \times 48 \times 800$ được tách thành các vector nhúng của mảnh ảnh và đi qua ba giai đoạn với số chiều nhúng $[128, 256, 384]$, độ sâu $[3, 6, 9]$ và số đầu chú ý $[4, 8, 12]$.
+
+SVTR kết hợp hai loại khối trộn (mixer):
+\begin{itemize}
+    \item \textbf{Local Mixing:} giới hạn chú ý trong cửa sổ cục bộ quanh từng thành phần nét chữ, nắm bắt chi tiết hình thái ký tự và dấu thanh tiếng Việt.
+    \item \textbf{Global Mixing:} thực hiện tự chú ý toàn cục dọc dòng văn bản, tận dụng ngữ cảnh các ký tự lân cận để phân biệt nét mờ hoặc dính nét.
+\end{itemize}
+
+Sau khi gom chiều cao về 1, chuỗi đặc trưng dài $T = 200$ bước thời gian đi qua lớp tuyến tính ở đầu ra CTC để dự đoán phân phối xác suất trên $C = 403$ lớp (gồm ký hiệu \texttt{blank} tại chỉ số 0, 401 ký tự trong từ điển tiếng Việt mở rộng và khoảng trắng tại chỉ số 402). Khi huấn luyện, hàm mất mát \textbf{Connectionist Temporal Classification (CTC)}~\cite{graves2006ctc} căn chỉnh tự động chuỗi bước thời gian với nhãn mà không cần nhãn vị trí từng ký tự. Khi suy luận, giải mã tham lam (greedy CTC decoding) chọn lớp có xác suất cực đại tại mỗi bước:
+\begin{equation}
+    \hat{y}_t = \arg\max_{c \in \{0,\dots,C-1\}} P(c \mid x, t), \quad t = 1,\dots,T,
+\end{equation}
+sau đó gộp các nhãn trùng liên tiếp và loại bỏ \texttt{blank}. Độ tin cậy (confidence) của dòng là trung bình xác suất các token giữ lại sau giải mã (chưa hiệu chuẩn xác suất).
+
+\section{Lý do lựa chọn kết hợp HunyuanOCR và SVTR}
+
+Hệ thống không dùng đơn lẻ một mô hình OCR mà kết hợp HunyuanOCR và SVTR theo thiết kế hai nguồn bổ trợ vì bốn lý do kỹ thuật và thực nghiệm:
+\begin{enumerate}
+    \item \textbf{Phân tích bố cục và nhận dạng LaTeX bằng HunyuanOCR:} bài thi thực tế chứa đồng thời văn bản, bảng biểu và công thức toán. HunyuanOCR cung cấp khung bao, thứ tự đọc và mã LaTeX mà không cần ghép thêm bộ phát hiện dòng hay mô hình nhận dạng công thức (MFR) riêng. Tuy vậy, trên chữ viết tay tiếng Việt thực tế, bản HunyuanOCR gốc còn nhiều lỗi dấu và lỗi từ (bộ Lịch sử ghi nhận CER thô 18,65\%, WER 46,74\%).
+    \item \textbf{Cải thiện chữ viết tay tiếng Việt bằng SVTR chuyên biệt:} SVTR gọn nhẹ, kiến trúc Local/Global Mixing phù hợp với dấu thanh tiếng Việt và có thể tinh chỉnh trên một GPU đơn (NVIDIA L4 trên Colab) với tập VietHTR-Line (53.269 dòng huấn luyện)~\cite{viethtr}. Trên cùng bộ Lịch sử, nguồn SVTR (có dự phòng Hunyuan ở vùng không chạy SVTR) hạ CER xuống 13,72\% và WER xuống 32,84\%.
+    \item \textbf{Tạo hai nguồn nhận dạng để đối chiếu trong bước hiệu chỉnh LLM:} SVTR không tự phát hiện khung bao và không xuất LaTeX; HunyuanOCR mạnh về ngữ cảnh toàn trang và LaTeX nhưng yếu hơn về dấu tiếng Việt. Khi dùng HunyuanOCR lấy khung bao, thứ tự đọc và công thức, dùng SVTR đọc lại các vùng văn bản thuần hoặc kết hợp văn bản và công thức, rồi giữ song song cả hai nguồn cho LLM đối chiếu toàn bài, CER trên bộ Lịch sử giảm tiếp xuống 7,33\% và WER xuống 15,32\%.
+    \item \textbf{Chi phí độ trễ bổ sung thấp:} HunyuanOCR chạy một lượt trên cả trang (chiếm phần lớn thời gian suy luận), trong khi SVTR nhận dạng các vùng cắt theo lô qua Paddle Inference trên GPU chỉ tốn 0,92--3,29 giây mỗi bài 2--5 trang.
+\end{enumerate}
+
+\section{Mô hình ngôn ngữ lớn (LLM) cho hiệu chỉnh và chấm bài}
+
+Hệ thống sử dụng API LLM (mặc định \textbf{DeepSeek}, mô hình \texttt{deepseek-flash}) với đầu ra JSON được kiểm tra theo lược đồ dữ liệu cho ba tác vụ tách biệt:
+\begin{itemize}
+    \item \textbf{Khôi phục văn bản toàn bài:} đối chiếu hai nguồn OCR thô (HunyuanOCR và SVTR) trên toàn bộ các trang để sửa lỗi dấu, từ dính/tách và nối câu qua dòng/trang theo ngữ cảnh toàn bài, kèm ràng buộc không sửa lỗi kiến thức và không giải hộ bài.
+    \item \textbf{Hỗ trợ chuẩn bị biểu điểm và gán câu:} sinh biểu điểm nháp từ đề/đáp án và gợi ý đoạn bài làm cho các câu chưa tách được bằng quy tắc tiêu đề.
+    \item \textbf{Chấm điểm theo tiêu chí:} chạy với \texttt{temperature=0} cho từng câu hỏi, đánh giá dựa trên biểu điểm, đáp án và bằng chứng truy xuất (khi bật RAG), xuất điểm từng tiêu chí, nhận xét, mã bằng chứng và trích dẫn nguyên văn.
+\end{itemize}
+
+\section{Retrieval-Augmented Generation (RAG)}
+
+\textbf{Retrieval-Augmented Generation (RAG)}~\cite{lewis2020rag} kết hợp truy xuất thông tin từ kho tài liệu ngoài với khả năng suy luận của LLM nhằm giảm ảo giác và tạo căn cứ đối chiếu cho kết quả sinh ra. Quy trình RAG chuẩn gồm hai pha:
+\begin{enumerate}
+    \item \textbf{Lập chỉ mục (Indexing / Ingestion):} trích xuất văn bản từ tài liệu tham khảo (PDF, DOCX, Markdown, TXT, v.v.), chia đoạn (chunking) theo đề mục hoặc cửa sổ trượt có chồng lấn (overlap), mã hóa thành vector đặc bằng mô hình nhúng đa ngôn ngữ (BGE-M3~\cite{chen2024bgem3}) và lưu vào kho vector (ChromaDB với chỉ mục HNSW, độ đo cosine).
+    \item \textbf{Truy xuất và tăng cường (Retrieval \& Generation):} mã hóa truy vấn, tìm top-$k$ đoạn gần nhất theo độ tương đồng cosine, lọc theo ngưỡng tương đồng và trùng khớp từ khóa, rồi đưa các đoạn đạt chuẩn kèm mã định danh nguồn vào ngữ cảnh chấm điểm của LLM.
+\end{enumerate}
+
+Trong chấm thi tự luận, RAG cho phép xử lý tài liệu tham khảo dài mà không đưa toàn bộ tài liệu vào ngữ cảnh của từng câu, đồng thời gắn mã bằng chứng cụ thể cho từng nhận xét chấm điểm.

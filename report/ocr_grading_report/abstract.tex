@@ -1,0 +1,5 @@
+Dự án này được thực hiện trong khuôn khổ học phần Project 1 (IT3150), với mục tiêu xây dựng hệ thống \textbf{OCR Grading} hỗ trợ nhận dạng và chấm bài thi tự luận viết tay tiếng Việt, bao gồm cả văn bản và công thức toán học. Hệ thống cho phép giảng viên nhập bài làm, rà soát nội dung nhận dạng, chấm điểm theo biểu điểm và quản lý kết quả chấm.
+
+Về kiến trúc, hệ thống gồm máy chủ xử lý OCR chạy trên Google Colab và ứng dụng quản lý chạy cục bộ. Máy chủ kết hợp \textbf{HunyuanOCR} và \textbf{SVTR} để nhận dạng nội dung bài làm; mô hình ngôn ngữ \textbf{DeepSeek} được sử dụng để hiệu chỉnh văn bản và hỗ trợ chấm điểm, có thể kết hợp truy xuất tài liệu tham khảo (RAG). Ứng dụng cung cấp giao diện để giảng viên đối chiếu với ảnh gốc, kiểm tra nội dung và duyệt điểm trước khi xuất bảng điểm.
+
+Trong báo cáo này, chúng em trình bày bài toán, cơ sở lý thuyết, thiết kế kiến trúc và quá trình triển khai các thành phần của hệ thống. Báo cáo cũng mô tả quy trình huấn luyện mô hình nhận dạng chữ viết tay, thực nghiệm trên bài làm Lịch sử và Toán, cùng những hạn chế và hướng phát triển của dự án.

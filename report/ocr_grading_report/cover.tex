@@ -1,0 +1,40 @@
+% Bìa báo cáo dựa trên mẫu HUST / SoICT. Chỉnh sửa thông tin tại metadata.tex.
+\newcommand{\coverfont}[2]{\fontsize{#1pt}{#2pt}\selectfont}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\newgeometry{left=22mm,right=22mm,top=22mm,bottom=22mm}
+\thispagestyle{empty}
+\centering
+\setlength{\parskip}{0pt}
+\setlength{\parindent}{0pt}
+{\coverfont{16}{20}\bfseries \UniversityName\par}
+\vspace{4pt}
+{\coverfont{14}{18}\SchoolName\par}
+\vspace{3pt}
+\rule{.78\linewidth}{.5pt}\par
+\vspace{10mm plus 1fill}
+\includegraphics[width=.60\linewidth]{logo-soict-hust-1-1.png}\par
+\vspace{10mm plus 1fill}
+{\coverfont{26}{31}\bfseries \ReportKind\par}
+\ifx\CourseName\empty\else
+  \vspace{5pt}
+  {\coverfont{17}{21}\CourseName\par}
+\fi
+\vspace{10mm plus .6fill}
+{\coverfont{22}{29}\bfseries \ProjectTitle\par}
+\ifx\ProjectSubtitle\empty\else
+  \vspace{6pt}
+  {\coverfont{14}{19}\ProjectSubtitle\par}
+\fi
+\vspace{14mm plus 1.6fill}
+{\coverfont{14}{21}%
+\begin{tabular}{@{}l@{\hspace{1.2em}}l@{\hspace{1.8em}}l@{}}
+\textbf{Giảng viên hướng dẫn:} & \textbf{\LecturerName} & \\[8pt]
+\textbf{Sinh viên thực hiện:}  & Nguyễn Chính Minh  & 202416293 \\[3pt]
+                               & Phạm An Bình Minh  & 202416286 \\[3pt]
+                               & Hoàng Thế Minh     & 202416287 \\
+\end{tabular}\par}
+\vspace{14mm plus 1.8fill}
+{\coverfont{14}{18}\PlaceDate\par}
+\end{titlepage}
+\restoregeometry

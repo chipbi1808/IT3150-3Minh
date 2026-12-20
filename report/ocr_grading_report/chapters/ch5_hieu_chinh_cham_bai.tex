@@ -1,0 +1,81 @@
+\chapter{Hiệu chỉnh và chấm bài}
+
+\section{Khôi phục văn bản toàn bài bằng LLM (LLM Correction)}
+
+Sau khi thu thập đủ kết quả OCR có cấu trúc của tất cả các trang và lập danh mục đầu vào, máy cục bộ khôi phục văn bản theo ngữ cảnh toàn bài. Bước này đối chiếu hai nguồn nhận dạng thay vì hiệu chỉnh riêng lẻ từng dòng.
+
+\subsection{Đối chiếu hai nguồn theo ngữ cảnh toàn bài}
+Đây là chế độ mặc định của cả CLI và ứng dụng web cho các lượt chạy mới:
+\begin{itemize}
+    \item \textbf{Đầu vào:} hai bản văn bản thô của HunyuanOCR và SVTR được dựng trực tiếp từ JSON OCR theo thứ tự trang và vùng, kèm mốc đối chiếu trang và mã vùng. Vùng thiếu SVTR (công thức hoặc vùng cắt lỗi) được ghi \texttt{[KHÔNG CÓ SVTR]} thay vì tự lấy Hunyuan điền thay. Hệ thống không dùng lại Markdown đã hiệu chỉnh làm đầu vào cho vòng hiệu chỉnh sau.
+    \item \textbf{Mô hình và giới hạn an toàn:} gọi API Chat Completions dạng JSON (không truyền phản hồi dạng luồng), mặc định \texttt{deepseek-flash}, thời gian chờ kết nối/đọc 10/180 giây, giới hạn đầu ra 8.192 token và đầu vào tối đa 120.000 ký tự. Khi vượt ngưỡng, hệ thống báo lỗi thay vì cắt bỏ phần cuối bài làm.
+    \item \textbf{Ràng buộc trong chỉ dẫn cho mô hình:} cho phép LLM đối chiếu hai nguồn và ngữ cảnh toàn bài (gồm câu nối qua dòng/trang) để sửa lỗi dấu tiếng Việt, từ dính/tách và nối câu; đồng thời cấm viết lại cho hay hơn, cấm sửa lỗi kiến thức, cấm giải đề, thêm đáp án hoặc xóa nội dung khi chưa có bằng chứng, và coi dữ liệu OCR thuần túy là dữ liệu (chống prompt injection).
+    \item \textbf{Đầu ra:} JSON gồm bản chép khôi phục ở định dạng Markdown và danh sách các đoạn nghi ngờ theo số trang để giảng viên đối chiếu ảnh gốc.
+\end{itemize}
+
+\subsection{Hậu kiểm tự động và chế độ sửa theo khoảng từ}
+Bộ hậu kiểm so sánh bản khôi phục với nguồn HunyuanOCR thô để phát sinh cảnh báo cho bước duyệt:
+\begin{itemize}
+    \item \textbf{Thay đổi chữ số:} chuỗi các nhóm chữ số liên tiếp trong bản khôi phục khác nguồn Hunyuan thô.
+    \item \textbf{Thay đổi công thức:} chuỗi các đoạn công thức toán được xác định theo dấu phân cách bị thay đổi.
+    \item \textbf{Lỗi cú pháp toán học:} phát hiện dấu phân cách toán học lỗi trong đầu ra.
+\end{itemize}
+Các cờ này chỉ cảnh báo cho giảng viên, không tự động hoàn tác văn bản. Văn bản khôi phục toàn bài luôn được đánh dấu cần duyệt, kể cả khi mọi kiểm tra đều đạt.
+
+Hệ thống vẫn hỗ trợ sửa theo khoảng từ khi được chọn rõ ràng hoặc khi tiếp tục phiên xử lý cũ: chế độ này bảo vệ số/công thức/ký hiệu và chỉ cho phép thay thế từ nằm trong danh sách ứng viên đã căn chỉnh từ hai nguồn OCR.
+
+\section{Chuẩn bị đề, đáp án, biểu điểm và gán câu hỏi}
+
+Hệ thống tách biệt khâu chuẩn bị kỳ thi với khâu xử lý bài làm sinh viên:
+\begin{itemize}
+    \item \textbf{Phân tích đề và đáp án:} trích xuất văn bản từ TXT, MD, PDF (có lớp văn bản, không tự chạy OCR cho PDF ảnh quét) và DOCX (giới hạn 100 trang cho tài liệu đề/đáp án), lưu vị trí ký tự, số trang và cảnh báo nếu thiếu điểm, trùng số câu hoặc lệch tổng điểm.
+    \item \textbf{Sinh biểu điểm nháp:} dùng LLM đề xuất tiêu chí và điểm thành phần từ đề/đáp án (có thể kèm ngữ cảnh tài liệu tham khảo). Biểu điểm nháp phải qua kiểm tra cấu trúc, tổng điểm và được giảng viên duyệt thành phiên bản chính thức.
+    \item \textbf{Phân đoạn và gán câu bài làm:} tách văn bản bài làm đã duyệt theo tiêu đề \texttt{Câu}/\texttt{Bài}/\texttt{Question} (xử lý cả tiêu đề tiếp câu; tự động bỏ qua gán -- \emph{abstain} -- khi tiêu đề trùng hoặc mơ hồ). Với câu chưa tách được, hệ thống dùng LLM gợi ý nhưng yêu cầu trích dẫn phải khớp duy nhất với văn bản nguồn. Mọi vị trí đoạn tính theo chỉ số \textbf{Unicode code point} (có kiểm thử tương đương giữa Python và TypeScript) và phát hành thành phiên bản tập câu trả lời có kiểm tra chồng lấn cùng trạng thái bỏ trống đã được xác nhận.
+\end{itemize}
+
+\section{Kiến trúc truy xuất tăng cường (RAG)}
+
+Phân hệ RAG quản lý tài liệu tham khảo theo từng kỳ thi và cung cấp bằng chứng truy vết được cho bộ chấm điểm khi kỳ thi bật truy xuất tài liệu tham khảo.
+
+\subsection{Trích xuất, chia đoạn và lập chỉ mục vector}
+\begin{enumerate}
+    \item \textbf{Trích xuất tài liệu:} dùng PyMuPDF4LLM cho PDF và tắt chức năng OCR, dùng MarkItDown cho DOCX/PPTX/XLSX/HTML, đọc trực tiếp MD/TXT. Tài liệu được phân loại thành tài liệu tham khảo, đáp án và biểu điểm.
+    \item \textbf{Chiến lược chia đoạn:} hỗ trợ tách theo đề mục Markdown rồi chia tiếp các mục dài theo câu, hoặc chia trực tiếp bằng cửa sổ văn bản dựa trên câu. Cấu hình mặc định dùng kích thước 512 token, chồng lấn (overlap) 64 token và giữ siêu dữ liệu trang/đề mục.
+    \item \textbf{Mã hóa vector và lưu trữ:} dùng LlamaIndex kết hợp ChromaDB với lưu trữ bền vững, chỉ mục HNSW và độ đo cosine. Mô hình nhúng cục bộ mặc định là BGE-M3, được nạp khi cần và chạy trên CPU; hệ thống cũng hỗ trợ tiền tố chỉ dẫn cho dòng mô hình E5. Tệp trùng mã băm SHA-256 được bỏ qua; mỗi đoạn được định danh bằng mã tài liệu và chỉ số đoạn.
+\end{enumerate}
+
+\subsection{Bản chụp trạng thái kho tri thức và bộ lọc bằng chứng}
+Ở tầng web, việc truy xuất được khóa theo \textbf{bản chụp trạng thái kho tri thức}, trong đó cố định mã băm tập tài liệu nguồn, cấu hình chia đoạn và định danh mô hình nhúng. Khi chấm một câu hỏi ở chế độ có RAG:
+\begin{itemize}
+    \item \textbf{Tạo truy vấn:} ghép \emph{đề bài của câu hỏi} với \emph{các đoạn bài làm sinh viên đã gán và duyệt} (tối đa 20.000 ký tự). Vì truy vấn chứa nội dung bài làm, trường hợp sinh viên viết sai kiến thức nghiêm trọng có thể ảnh hưởng đến kết quả truy xuất và cần được đánh giá thực nghiệm riêng.
+    \item \textbf{Lọc bằng chứng:} truy xuất 5 đoạn gần nhất thuộc nhóm tài liệu tham khảo, sau đó áp dụng bốn điều kiện lọc:
+    \begin{enumerate}
+        \item Độ tương đồng cosine tối thiểu $0{,}35$.
+        \item Có ít nhất 1 từ khóa trùng khớp giữa truy vấn và nội dung đoạn sau khi chuẩn hóa NFD, bỏ dấu tiếng Việt (\texttt{đ $\to$ d}, bỏ dấu thanh) và lọc từ dừng (stopwords).
+        \item Khớp toàn vẹn nội dung đoạn, mã băm tài liệu nguồn, phiên bản lập chỉ mục và định danh mô hình nhúng với bản chụp trạng thái đã khóa.
+        \item Tổng độ dài ngữ cảnh không vượt quá 12.000 ký tự (đoạn vượt ngân sách bị loại hoàn toàn, không cắt ngang làm sai trích dẫn).
+    \end{enumerate}
+    \item \textbf{Thiếu bằng chứng:} khi không có đoạn nào đạt điều kiện, ứng dụng web không chấm câu có bài làm đó mà báo thiếu bằng chứng để giảng viên rà soát. Đường truy xuất hiện tại chưa sử dụng tìm kiếm lai BM25 hoặc reranker.
+\end{itemize}
+
+\section{Chấm điểm theo biểu điểm và kiểm định dữ liệu}
+
+\subsection{Điều phối chấm điểm}
+Tầng điều phối chuẩn hóa dữ liệu đã khóa phiên bản thành đầu vào cho từng câu hỏi, gồm đề bài, điểm tối đa, câu trả lời đã gán, tiêu chí của biểu điểm, đáp án tham khảo và bằng chứng truy xuất nếu bật RAG. Ở chế độ chỉ theo biểu điểm, hợp đồng dữ liệu từ chối mọi thông tin RAG được truyền kèm.
+
+Với mỗi câu hỏi:
+\begin{itemize}
+    \item Nếu bài làm trống đã được xác nhận, bộ chấm điểm trả ngay 0 điểm không gọi API LLM (phân biệt rõ với lỗi gán câu rỗng chưa hợp lệ).
+    \item Ngược lại, bộ chấm điểm gọi LLM qua giao diện phản hồi có cấu trúc một lần cho từng câu (mặc định DeepSeek \texttt{deepseek-flash}, \texttt{temperature=0}), lưu bộ nhớ đệm theo tổ hợp mô hình, lược đồ đầu ra, chỉ dẫn và cấu hình, kiểm soát ngân sách lời gọi và ghi nhật ký gọi API (attempt ledger). Cơ chế thử lại tự động chỉ áp dụng cho lỗi tạm thời xác định (như HTTP 429); lỗi hết thời gian chờ hoặc 5xx sau khi đã gửi yêu cầu được ghi nhận là kết quả chưa xác định.
+\end{itemize}
+
+\subsection{Kiểm định kết quả và chốt điểm}
+Mọi phản hồi từ LLM đều phải qua bộ kiểm định với các ràng buộc sau:
+\begin{enumerate}
+    \item Kiểm tra cấu trúc biểu điểm (không trùng mã tiêu chí, tổng điểm hợp lệ) và kiểm tra phản hồi đủ mã tiêu chí, không thừa/thiếu/trùng.
+    \item Kiểm tra điểm từng tiêu chí nằm trong biên và dùng số học thập phân chính xác để \textbf{tự tính lại tổng điểm} thay vì tin tổng điểm do LLM tự cộng. Điểm ngoài biên được giữ nguyên kèm cờ cảnh báo thay vì tự cắt biên (clamp).
+    \item Kiểm tra mọi mã bằng chứng phải thuộc tập đã truy xuất (bắt buộc có ít nhất một bằng chứng ở chế độ có RAG).
+    \item Kiểm tra mọi trích dẫn bài làm phải là chuỗi con chính xác (\emph{exact substring}) của bài làm đã khóa; thiếu hoặc không khớp sẽ đánh dấu cần rà soát.
+\end{enumerate}
+
+Các sửa đổi điểm của giảng viên được lưu riêng với điểm AI gốc. Bảng điểm chính thức chỉ được cập nhật sau khi giảng viên chốt điểm và hệ thống xác nhận các đầu vào liên quan vẫn còn hiệu lực.

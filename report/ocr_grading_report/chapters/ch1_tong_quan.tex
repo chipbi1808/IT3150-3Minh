@@ -1,0 +1,32 @@
+\chapter{Tổng quan bài toán}
+
+\section{Bối cảnh và đặt vấn đề}
+
+Trong đánh giá học phần ở bậc phổ thông và đại học, bài thi tự luận viết tay cho phép kiểm tra lập luận, trình bày và năng lực giải quyết vấn đề. Tuy nhiên, chấm thủ công số lượng lớn bài viết tay tốn thời gian, dễ phát sinh sai sót khi cộng điểm hoặc đối chiếu biểu điểm (rubric), đồng thời khó lưu vết minh chứng chấm cho từng câu hỏi.
+
+Bài toán nhận dạng chữ viết tay tiếng Việt trên bài thi thực tế đặt ra bốn thách thức kỹ thuật chính:
+\begin{itemize}
+    \item \textbf{Biến thiên nét chữ và bố cục:} nét chữ cá nhân, mực nhạt, chữ viết chen lề, gạch xóa, câu trả lời nối qua nhiều trang hoặc trình bày dạng bảng so sánh nhiều cột.
+    \item \textbf{Dấu thanh tiếng Việt và công thức toán học:} tiếng Việt có hệ thống dấu phụ và dấu thanh dễ nhầm khi ảnh mờ hoặc dính nét; các môn tự nhiên còn chứa công thức toán học (kể cả công thức trong dòng) đòi hỏi xuất mã LaTeX thay vì văn bản thuần.
+    \item \textbf{Bảo toàn nguyên trạng bài làm:} khác với bài toán sửa lỗi chính tả thông thường, hệ thống chấm thi \emph{không được tự sửa lỗi kiến thức, hoàn thiện câu bỏ dở hay giải hộ bài} cho sinh viên, vì điều đó làm sai lệch căn cứ chấm điểm.
+    \item \textbf{Trách nhiệm giải trình khi chấm điểm:} điểm đề xuất bởi mô hình ngôn ngữ lớn (LLM) phải bám sát tiêu chí của biểu điểm, kèm trích dẫn nguyên văn từ bài làm và tài liệu tham khảo (nếu bật RAG), qua bước kiểm định tự động và luôn do giảng viên rà soát, chốt điểm cuối cùng.
+\end{itemize}
+
+\section{Mục tiêu dự án}
+
+Dự án \textbf{OCR Grading} (học phần IT3150) xây dựng một hệ thống ứng dụng cục bộ kết hợp máy chủ suy luận GPU từ xa với bốn mục tiêu cụ thể:
+\begin{enumerate}
+    \item \textbf{Nhận dạng hai nguồn cho chữ viết tay tiếng Việt và công thức toán:} kết hợp mô hình thị giác--ngôn ngữ (HunyuanOCR) với mô hình nhận dạng dòng chữ viết tay tiếng Việt (SVTR) để thu được đồng thời khung bao (bounding box), thứ tự đọc, văn bản tiếng Việt và công thức LaTeX.
+    \item \textbf{Khôi phục văn bản toàn bài có kiểm soát:} dùng LLM (DeepSeek) đối chiếu hai nguồn OCR thô theo ngữ cảnh toàn bài nhiều trang, kèm kiểm tra tự động thay đổi chữ số và công thức để cảnh báo giảng viên.
+    \item \textbf{Chấm điểm theo biểu điểm có tùy chọn RAG:} chuẩn bị đề, đáp án và biểu điểm; gán đoạn bài làm vào từng câu hỏi; chấm từng tiêu chí kèm kiểm định các ràng buộc dữ liệu và tùy chọn truy xuất tài liệu tham khảo (RAG).
+    \item \textbf{Truy vết dữ liệu và kiểm soát của giảng viên:} gắn phiên bản và mã băm SHA-256 cho ảnh gốc, văn bản đã duyệt, tập câu trả lời đã gán, biểu điểm, kho tri thức RAG và kết quả chấm; khi đầu vào thay đổi, hệ thống phát hiện sai lệch mã băm để chặn giảng viên chốt điểm trên kết quả cũ.
+\end{enumerate}
+
+\section{Yêu cầu hệ thống}
+
+\begin{itemize}
+    \item \textbf{Quản lý kỳ thi và biểu điểm:} tạo kỳ thi, chọn chế độ chấm chỉ theo biểu điểm hoặc có bổ sung RAG, tải đề/đáp án (TXT, MD, PDF, DOCX), phân tích cấu trúc câu hỏi, sinh biểu điểm nháp và duyệt phiên bản biểu điểm chính thức.
+    \item \textbf{Nhập liệu và OCR nhiều trang:} tiếp nhận ảnh PNG/JPEG hoặc PDF (tối đa 30 MiB, 20 trang/bài), chuyển PDF sang ảnh bằng Poppler, gửi từng trang tới OCR API và tổng hợp theo đúng thứ tự trang.
+    \item \textbf{Hiệu chỉnh, duyệt văn bản và gán câu:} khôi phục toàn bài từ hai nguồn HunyuanOCR và SVTR, hiển thị cảnh báo thay đổi số/công thức, hỗ trợ chỉnh sửa có lưu tự động, phát hiện xung đột phiên bản và gán đoạn văn bản đã duyệt vào từng câu hỏi.
+    \item \textbf{Quản lý tri thức và chấm điểm:} lập chỉ mục tài liệu tham khảo cho chế độ RAG, chấm từng câu theo tiêu chí của biểu điểm, kiểm định hợp lệ điểm số và trích dẫn, tách biệt điểm AI với điểm chốt của giảng viên và xuất bảng điểm CSV.
+\end{itemize}

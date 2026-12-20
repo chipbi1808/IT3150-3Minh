@@ -1,0 +1,83 @@
+\documentclass[a4paper,12pt]{extreport}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage[vietnamese]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,left=25mm,right=20mm,top=25mm,bottom=25mm]{geometry}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{booktabs,tabularx,array,longtable,multirow}
+\usepackage{graphicx}
+\usepackage[justification=centering,font=small]{caption}
+\usepackage{float}
+\usepackage[chapter]{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc}
+\usepackage{xcolor}
+\definecolor{ink}{HTML}{184863}
+\definecolor{sea}{HTML}{147569}
+\definecolor{amber}{HTML}{D55E00}
+\definecolor{sky}{HTML}{E6F2F8}
+\definecolor{mint}{HTML}{E6F5F2}
+\definecolor{sand}{HTML}{FFF4E5}
+\definecolor{slate}{HTML}{4A5568}
+\usepackage{titlesec}
+\usepackage{indentfirst}
+\usepackage[skip=7pt plus 1pt,indent=20pt]{parskip}
+\usepackage[nottoc]{tocbibind}
+\usepackage{xurl}
+\usepackage[unicode]{hyperref}
+
+\input{metadata}
+\hypersetup{
+    colorlinks=true,
+    citecolor=ink,
+    urlcolor=ink,
+    linkcolor=black,
+    pdftitle={Bao cao ky thuat du an OCR Grading},
+    pdfauthor={\ProjectAuthors},
+    pdfsubject={IT3150}
+}
+\graphicspath{{report_assets/}}
+\setcounter{tocdepth}{2}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+
+\titleformat{\chapter}[display]{\normalfont\bfseries\color{ink}}
+    {\large Chương\ \thechapter}{4pt}{\huge}
+\titlespacing*{\chapter}{0pt}{0pt}{16pt}
+\renewcommand{\bibname}{Tài liệu tham khảo}
+\setlength{\emergencystretch}{1.6em}
+\urlstyle{same}
+
+\begin{document}
+\input{cover}
+\pagenumbering{roman}
+\hypersetup{pageanchor=true}
+
+\chapter*{Tóm tắt}
+\addcontentsline{toc}{chapter}{Tóm tắt}
+\input{abstract}
+\clearpage
+
+\begingroup
+\setlength{\parskip}{0pt}
+\tableofcontents
+\clearpage
+\listoffigures
+\listoftables
+\endgroup
+\clearpage
+
+\pagenumbering{arabic}
+\input{chapters/ch1_tong_quan}
+\input{chapters/ch2_co_so_ly_thuyet}
+\input{chapters/ch3_thiet_ke_he_thong}
+\input{chapters/ch4_trien_khai_ocr}
+\input{chapters/ch5_hieu_chinh_cham_bai}
+\input{chapters/ch6_thuc_nghiem_danh_gia}
+\input{chapters/ch7_demo_trien_khai}
+\input{chapters/ch8_ket_luan}
+\input{references}
+\end{document}

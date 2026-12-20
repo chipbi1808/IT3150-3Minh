@@ -1,0 +1,191 @@
+\chapter{Phân tích và thiết kế hệ thống}
+
+\section{Kiến trúc tổng thể}
+
+Hệ thống \textbf{OCR Grading} phân tách hai tầng triển khai: máy chủ Google Colab đảm nhiệm suy luận trên GPU, còn máy cục bộ của giảng viên quản lý dữ liệu kỳ thi và các bước rà soát, chấm điểm.
+\begin{itemize}
+    \item \textbf{Máy chủ OCR trên Google Colab:} dịch vụ FastAPI nhận từng trang ảnh, điều phối tiến trình HunyuanOCR và tiến trình Paddle Inference riêng cho SVTR. Quy trình gồm tiếp nhận ảnh, tiền xử lý, phân tích bố cục và nhận dạng bằng HunyuanOCR, phân loại vùng, nhận dạng đối chiếu bằng SVTR và tổng hợp kết quả có cấu trúc.
+    \item \textbf{Ứng dụng cục bộ:} máy chủ FastAPI và cơ sở dữ liệu SQLite quản lý kỳ thi, dữ liệu bài làm và hàng đợi tác vụ tuần tự. Ứng dụng điều phối OCR nhiều trang, hiệu chỉnh bằng LLM, truy xuất tài liệu và chấm điểm; giao diện React 18/TypeScript hỗ trợ giảng viên duyệt và chốt kết quả.
+\end{itemize}
+
+Các khối chức năng trao đổi dữ liệu theo lược đồ thống nhất, kèm thông tin nguồn gốc và phiên bản để kiểm tra tính nhất quán (Bảng~\ref{tab:repo_map}).
+
+\begin{table}[H]
+\centering
+\caption{Các khối chức năng và trách nhiệm trong kiến trúc hệ thống}\label{tab:repo_map}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}p{0.27\linewidth}Y@{}}
+\toprule
+\textbf{Khối chức năng} & \textbf{Trách nhiệm chính} \\
+\midrule
+Chuẩn hóa và kiểm tra dữ liệu & Tiền xử lý ảnh, lưu ma trận tọa độ $3\times 3$ cùng thông tin truy vết; kiểm tra lược đồ dữ liệu và gói tin IPC. \\
+\addlinespace[4pt]
+Nhận dạng hai nguồn & Nhận dạng bố cục, văn bản và LaTeX bằng HunyuanOCR; tách vùng chữ/công thức và đọc đối chiếu bằng SVTR. \\
+\addlinespace[4pt]
+Tổng hợp tài liệu & Ghép kết quả theo trang và thứ tự đọc, giữ song song hai nguồn OCR và cung cấp API suy luận trên GPU. \\
+\addlinespace[4pt]
+Khôi phục toàn bài & Gom kết quả nhiều trang, hiệu chỉnh văn bản bằng DeepSeek, xuất Markdown và hỗ trợ chạy tiếp khi gián đoạn. \\
+\addlinespace[4pt]
+Truy xuất và chấm điểm & Chia đoạn, lập chỉ mục tài liệu RAG (BGE-M3, ChromaDB); chấm theo biểu điểm và kiểm tra hợp lệ điểm số, trích dẫn. \\
+\addlinespace[4pt]
+Quản lý và rà soát & Quản lý kỳ thi, duyệt văn bản, gán câu, điều phối hàng đợi tác vụ, rà soát và xuất bảng điểm. \\
+\addlinespace[4pt]
+Triển khai và thực nghiệm & Thiết lập môi trường Colab, huấn luyện SVTR, quản lý cấu hình và lưu kết quả thực nghiệm. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Luồng xử lý tổng thể}
+
+Hình~\ref{fig:pipeline_e2e} mô tả luồng xử lý từ bài làm đầu vào đến bảng điểm. Sơ đồ thể hiện ranh giới giữa máy cục bộ và Google Colab, cách định tuyến vùng ảnh tới SVTR, cơ chế lưu song song hai nguồn OCR và hai chế độ chấm: chỉ theo biểu điểm hoặc bổ sung bằng chứng truy xuất bằng RAG.
+
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+    font=\sffamily\small,
+    node distance=6mm and 7mm,
+    box/.style={draw=ink, thick, rounded corners=3pt, fill=white, align=center, minimum height=9mm, inner sep=4pt},
+    colabbox/.style={box, fill=sky, draw=ink},
+    localbox/.style={box, fill=mint, draw=sea},
+    llmbox/.style={box, fill=sand, draw=amber},
+    decision/.style={diamond, aspect=2.2, draw=ink, thick, fill=white, align=center, inner sep=2pt, font=\sffamily\footnotesize},
+    arr/.style={-{Stealth[length=2.3mm]}, thick, color=slate},
+    lbl/.style={font=\sffamily\scriptsize, fill=white, inner sep=1.5pt}
+]
+
+% --- Row 1: Input & Local prep ---
+\node[localbox, minimum width=30mm] (input) {Ảnh (PNG/JPEG)\\hoặc PDF bài làm};
+\node[localbox, right=8mm of input, minimum width=34mm] (upload) {Tải bài \& sắp trang\\(giao diện / dòng lệnh)};
+\node[localbox, right=8mm of upload, minimum width=34mm] (pdf) {PDF $\rightarrow$ JPEG\\(Poppler \texttt{pdftoppm})};
+\node[localbox, right=8mm of pdf, minimum width=32mm] (capture) {Gửi từng trang\\(\texttt{POST /ocr})};
+
+% --- Row 2: Colab OCR Server ---
+\node[colabbox, below=13mm of capture, minimum width=32mm] (preproc) {Tiếp nhận \&\\tiền xử lý ảnh};
+\node[colabbox, left=8mm of preproc, minimum width=34mm] (hunyuan) {HunyuanOCR (VLM)\\Khung bao, thứ tự, chữ/LaTeX};
+\node[colabbox, left=8mm of hunyuan, minimum width=34mm] (parser) {Phân tích JSON\\\& phân loại vùng};
+
+% --- Row 3: Branching & Document Construct ---
+\node[colabbox, below=10mm of parser, xshift=-18mm, minimum width=32mm] (svtr) {SVTR Worker (GPU)\\Đọc lại từng dòng};
+\node[colabbox, below=10mm of parser, xshift=20mm, minimum width=32mm] (keephy) {Vùng chỉ có công thức\\Bỏ qua SVTR};
+\node[colabbox, below=10mm of hunyuan, xshift=20mm, minimum width=42mm] (construct) {Tài liệu có cấu trúc\\Giữ hai nguồn OCR};
+
+% --- Row 4: Local Correction & Review ---
+\node[localbox, below=13mm of construct, xshift=16mm, minimum width=38mm] (manifest) {Lưu kết quả từng trang\\\& danh mục toàn bài};
+\node[llmbox, left=8mm of manifest, minimum width=40mm] (correct) {DeepSeek\\Khôi phục từ hai nguồn};
+\node[localbox, left=8mm of correct, minimum width=36mm] (reviewdoc) {Văn bản + hậu kiểm\\Giảng viên duyệt \& gán câu};
+
+% --- Row 5: Grading & RAG ---
+\node[decision, below=10mm of reviewdoc] (mode) {Chế độ\\chấm?};
+\node[localbox, right=18mm of mode, yshift=7mm, minimum width=40mm] (rag) {Truy xuất RAG\\BGE-M3 + ChromaDB};
+\node[localbox, right=18mm of mode, yshift=-8mm, minimum width=40mm] (rubric) {Chấm theo biểu điểm\\Biểu điểm \& đáp án đã duyệt};
+\node[llmbox, right=10mm of rag, yshift=-7.5mm, minimum width=36mm] (grader) {Chấm theo tiêu chí\\\& kiểm định kết quả};
+
+% --- Row 6: Finalization ---
+\node[localbox, below=11mm of grader, minimum width=42mm] (final) {Rà soát, chốt điểm\\\& xuất bảng điểm CSV};
+
+% --- Frame titles ---
+\node[above=5.5mm of input.north west, anchor=south west, font=\sffamily\footnotesize\bfseries, text=sea] (intitle) {Tiếp nhận dữ liệu (cục bộ)};
+\node[above=2mm of parser.north west, anchor=south west, font=\sffamily\footnotesize\bfseries, text=ink] (colabtitle) {Máy chủ OCR trên Google Colab (GPU)};
+\node[below=2mm of final.south west, anchor=north west, xshift=-92mm, font=\sffamily\footnotesize\bfseries, text=sea] (outtitle) {Hiệu chỉnh, duyệt, RAG \& chấm điểm (cục bộ)};
+
+% --- Background containers ---
+\begin{scope}[on background layer]
+    \node[draw=ink, dashed, thick, rounded corners=5pt, fill=sky!35,
+          fit=(colabtitle)(preproc)(hunyuan)(parser)(svtr)(keephy)(construct),
+          inner sep=6pt] (colabframe) {};
+    \node[draw=sea, dashed, thick, rounded corners=5pt, fill=mint!25,
+          fit=(intitle)(input)(upload)(pdf)(capture),
+          inner sep=6pt] (inframe) {};
+    \node[draw=sea, dashed, thick, rounded corners=5pt, fill=mint!20,
+          fit=(outtitle)(manifest)(correct)(reviewdoc)(mode)(rag)(rubric)(grader)(final),
+          inner sep=6pt] (outframe) {};
+\end{scope}
+
+% --- Arrows ---
+\draw[arr] (input) -- (upload);
+\draw[arr] (upload) -- node[lbl, above] {PDF} (pdf);
+\draw[arr] (pdf) -- (capture);
+\draw[arr] (upload.north) -- ++(0,4.5mm) -| node[lbl, pos=0.25, above] {Ảnh trực tiếp} (capture.north);
+\draw[arr] (capture) -- node[lbl, right] {HTTPS + Bearer} (preproc);
+\draw[arr] (preproc) -- (hunyuan);
+\draw[arr] (hunyuan) -- (parser);
+\draw[arr] (parser.south) -- ++(0,-3.5mm) -| node[lbl, pos=0.25, above] {\texttt{text}/\texttt{mixed}} (svtr.north);
+\draw[arr] (parser.south) -- ++(0,-3.5mm) -| node[lbl, pos=0.25, above] {\texttt{formula}} (keephy.north);
+\draw[arr] (svtr.south) -- ++(0,-3.5mm) -| (construct.south west);
+\draw[arr] (keephy.east) -- (construct.west);
+\draw[arr] (construct.south) -- ++(0,-3.5mm) -| node[lbl, pos=0.75, right] {JSON/trang} (manifest.north);
+\draw[arr] (manifest) -- (correct);
+\draw[arr] (correct) -- (reviewdoc);
+\draw[arr] (reviewdoc) -- (mode);
+\draw[arr] (mode.east) -- ++(3.5mm,0) |- node[lbl, pos=0.72, above] {\texttt{rag}} (rag.west);
+\draw[arr] (mode.east) -- ++(3.5mm,0) |- node[lbl, pos=0.72, below] {\texttt{rubric\_only}} (rubric.west);
+\draw[arr] (rag.east) -- ++(4mm,0) |- (grader.165);
+\draw[arr] (rubric.east) -- ++(4mm,0) |- (grader.195);
+\draw[arr] (grader) -- (final);
+\end{tikzpicture}%
+}
+\caption{Luồng xử lý tổng thể của hệ thống OCR Grading.}\label{fig:pipeline_e2e}
+\end{figure}
+
+Đề thi, đáp án và tài liệu tham khảo đi theo luồng chuẩn bị riêng: nhập tài liệu $\rightarrow$ trích xuất văn bản $\rightarrow$ phân tích cấu trúc câu hỏi $\rightarrow$ sinh biểu điểm nháp (nếu cần) $\rightarrow$ giảng viên rà soát và chốt biểu điểm chính thức. Bài làm sinh viên không được dùng làm nguồn sinh biểu điểm.
+
+\section{Thiết kế giao diện lập trình ứng dụng (API)}
+
+Hệ thống gồm hai tập API tách biệt theo hai tầng triển khai:
+
+\subsection{OCR API trên máy chủ Colab}
+Dịch vụ cung cấp hai điểm cuối chính:
+\begin{itemize}
+    \item \texttt{GET /health}: trả về trạng thái sẵn sàng, hoạt động hiện tại và siêu dữ liệu các mô hình đang nạp (HunyuanOCR, SVTR).
+    \item \texttt{POST /ocr}: nhận tệp ảnh qua trường multipart \texttt{image}, xác thực bằng \texttt{Bearer} token; giới hạn đầu vào tối đa 15 MiB và 20 triệu điểm ảnh. Phản hồi là JSON \texttt{Document Construct} (HTTP 200 có thể đi kèm trạng thái \texttt{review\_required}) hoặc lỗi có cấu trúc: \texttt{429} khi máy chủ bận, \texttt{503} khi tiến trình OCR chưa sẵn sàng và \texttt{504} khi quá thời gian chờ.
+\end{itemize}
+
+Máy chủ HTTP được tách khỏi tiến trình con sở hữu GPU để quản lý vòng đời suy luận và khôi phục khi có lỗi. Giao tiếp liên tiến trình (IPC) kiểm tra phiên bản, mã định danh và kích thước gói tin; các timeout mặc định là 360 giây khởi động/khôi phục, 480 giây mỗi trang và 5 giây dọn dẹp. Vùng làm việc tạm của từng trang được xóa sau khi trả kết quả theo cấu hình không lưu sản phẩm trung gian.
+
+\subsection{Web API cục bộ}
+Máy chủ ứng dụng cục bộ cung cấp REST API dưới tiền tố \texttt{/api/v1} hỗ trợ khóa chống tạo yêu cầu trùng lặp, kiểm soát phiên bản và địa chỉ truy vấn tiến độ của tác vụ dài (Bảng~\ref{tab:web_api_routes}).
+
+\begin{table}[H]
+\centering
+\caption{Các nhóm chức năng của Web API cục bộ (dưới tiền tố \texttt{/api/v1})}\label{tab:web_api_routes}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}p{0.28\linewidth}Y@{}}
+\toprule
+\textbf{Nhóm chức năng API} & \textbf{Phạm vi xử lý} \\
+\midrule
+Kỳ thi và bài làm & Tạo kỳ thi, quản lý bài làm và tải lên ảnh/PDF nhiều trang. \\
+\addlinespace[4pt]
+OCR và khôi phục văn bản & Chạy, theo dõi và tiếp tục tác vụ OCR, khôi phục toàn bài. \\
+\addlinespace[4pt]
+Chuẩn bị đề và biểu điểm & Nhập đề, đáp án; tách câu hỏi; sinh và duyệt biểu điểm. \\
+\addlinespace[4pt]
+Gán câu trả lời & Gợi ý phân đoạn và lưu tập câu trả lời đã duyệt. \\
+\addlinespace[4pt]
+Tri thức và bằng chứng & Lập chỉ mục RAG, cố định phiên bản và xem chi tiết bằng chứng. \\
+\addlinespace[4pt]
+Chấm và chốt điểm & Chấm bằng AI, lưu chỉnh sửa của giảng viên và chốt điểm. \\
+\addlinespace[4pt]
+Điều phối tác vụ & Chạy từng bài hoặc theo lô (tối đa 200 luồng hoạt động, 500 bài/lô). \\
+\addlinespace[4pt]
+Duyệt và chấm & Lưu văn bản và gán câu trong một giao dịch rồi kích hoạt chấm. \\
+\addlinespace[4pt]
+Bảng điểm và tiến độ & Tổng hợp bảng điểm, xuất CSV và theo dõi tiến độ kỳ thi. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Luồng dữ liệu, lưu trữ và cơ chế kiểm soát nhất quán}
+
+Hệ thống tách lưu trữ thành hai phần: siêu dữ liệu (kỳ thi, bài làm, phiên bản, trạng thái xử lý) được lưu trong SQLite, còn ảnh, PDF và kết quả JSON lưu trong thư mục dữ liệu riêng của ứng dụng.
+
+Tính nhất quán dữ liệu được đảm bảo qua ba cơ chế chính:
+\begin{enumerate}
+    \item \textbf{Chạy tuần tự và khôi phục an toàn sau khởi động:} hệ thống chỉ chạy một tác vụ tại một thời điểm và khóa thư mục dữ liệu để tránh hai tiến trình cùng ghi. Khi khởi động lại, các tác vụ dở dang được đối chiếu lại từ dữ liệu đã lưu trên đĩa; yêu cầu quá thời gian chờ hoặc mất kết nối được đánh dấu chưa rõ kết quả thay vì tự động gọi lại API bên ngoài.
+    \item \textbf{Duyệt và chấm trong cùng một giao dịch:} khi giảng viên chọn \emph{Duyệt và chấm}, hệ thống kiểm tra phiên bản, mã băm và tính hợp lệ của gán câu, rồi ghi đồng thời văn bản đã duyệt, tập câu trả lời và yêu cầu chấm vào một giao dịch SQLite. Nhờ đó, nếu bước gọi LLM chấm điểm sau đó gặp lỗi, nội dung giảng viên vừa duyệt vẫn được giữ nguyên.
+    \item \textbf{Phát hiện kết quả chấm lỗi thời:} mỗi lượt chấm gắn chặt mã băm và phiên bản của toàn bộ đầu vào (văn bản đã duyệt, biểu điểm, tập câu trả lời, chế độ chấm và kho tri thức RAG nếu bật). Khi bất kỳ đầu vào nào thay đổi sau đó, kết quả chấm cũ bị đánh dấu lỗi thời và bị chặn chốt điểm.
+\end{enumerate}
+
+Các tiện ích như hàng đợi theo lô, \emph{Duyệt và chấm}, tự động lưu nháp và nhập bài hàng loạt có thể bật hoặc tắt qua cấu hình ứng dụng.

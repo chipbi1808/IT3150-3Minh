@@ -1,4 +1,4 @@
-"""Loopback-only web API. See docs/frontend_ocr_runbook.md."""
+"""Loopback-only web API. See README.md."""
 
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone

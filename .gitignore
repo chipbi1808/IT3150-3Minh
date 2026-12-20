@@ -8,15 +8,10 @@ __pycache__/
 .ruff_cache/
 
 # Local input images, inference weights, and generated outputs.
-/data/*
-!/data/mock/
-/data/mock/*
-!/data/mock/exam_01.md
-!/data/mock/exam_02.md
+/data/
 /outputs/
 /output/
-/models/inference/
-/models/mfr/
+/models/
 /runtime-web/
 
 # Local credentials, indexes, model caches, and provider responses.

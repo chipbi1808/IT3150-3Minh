@@ -1,0 +1,7 @@
+-r requirements.txt
+
+# Optional local SVTR runtime; no CUDA or PaddleOCR checkout required.
+paddlepaddle==3.0.0
+opencv-python-headless==4.11.0.86
+# Paddle 3.0 imports setuptools at runtime (not installed by Python 3.12 venv).
+setuptools==75.8.0

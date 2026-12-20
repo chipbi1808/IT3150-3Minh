@@ -1,0 +1,4 @@
+# Thin HTTP layer, independently installable for CPU/mock API tests.
+fastapi==0.167.0
+uvicorn==0.56.0
+python-multipart==0.0.34

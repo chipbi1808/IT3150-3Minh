@@ -1,0 +1,35 @@
+.venv/
+.venv-ocr/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+
+# Local input images, inference weights, and generated outputs.
+/data/*
+!/data/mock/
+/data/mock/*
+!/data/mock/exam_01.md
+!/data/mock/exam_02.md
+/outputs/
+/output/
+/models/inference/
+/models/mfr/
+/runtime-web/
+
+# Local credentials, indexes, model caches, and provider responses.
+.env
+.env.*
+!.env.example
+storage/
+.cache/
+huggingface/
+sentence_transformers/
+
+# OS/editor state.
+.DS_Store
+.idea/
+.vscode/
+*.swp

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HunyuanOCR remote response (normalized xyxy, scale 1000)",
+  "type": "object",
+  "required": ["raw_output", "lines"],
+  "properties": {
+    "raw_output": {"type": "string"},
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["box", "text"],
+        "properties": {
+          "box": {"$ref": "#/$defs/box"},
+          "text": {"type": "string"},
+          "original_box": {"$ref": "#/$defs/box"},
+          "warnings": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "box": {
+      "type": "array", "minItems": 4, "maxItems": 4,
+      "items": {"type": "number"}
+    }
+  }
+}

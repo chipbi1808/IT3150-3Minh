@@ -1,90 +1,39 @@
-\chapter{Demo và triển khai hệ thống}
+\chapter{Triển khai và minh họa hệ thống}
 
-\section{Triển khai máy chủ OCR trên Google Colab}
+\section{Triển khai}
 
-Máy chủ suy luận OCR được đóng gói trong notebook \nolinkurl{notebooks/ocr_colab_svtr_gpu_run_all.ipynb} (15 cell) nhằm tự động hóa triển khai trên GPU Google Colab và tách biệt môi trường giữa PyTorch với PaddlePaddle. Quy trình \emph{Run all} gồm 9 bước:
+Hệ thống được triển khai ở hai nơi. Máy chủ trên Google Colab dùng GPU để nhận dạng ảnh bài làm. Ứng dụng web chạy trên máy của giảng viên, phụ trách quản lý kỳ thi, điều phối các bước xử lý và lưu kết quả. Cách bố trí này cho phép máy của giảng viên chạy ứng dụng trên CPU trong khi các mô hình OCR chạy trên GPU của Colab.
+
+Khi giảng viên tải lên một bài làm, ứng dụng chuẩn bị ảnh theo đúng thứ tự trang rồi gửi từng ảnh tới Colab qua kết nối HTTPS. HunyuanOCR xác định thứ tự đọc và nhận dạng văn bản, công thức trên trang. SVTR đọc lại các vùng chữ viết tay tiếng Việt. Máy chủ trả về vị trí từng vùng và kết quả từ hai nguồn để ứng dụng có thể đối chiếu khi hiệu chỉnh.
+
+Giao diện dùng React và TypeScript để hiển thị ảnh bài làm, văn bản và kết quả chấm. Ở phía máy chủ, FastAPI tiếp nhận yêu cầu từ giao diện và điều phối các bước xử lý. Ứng dụng ghép kết quả theo thứ tự trang rồi dùng DeepSeek để hiệu chỉnh văn bản toàn bài. Ảnh gốc được giữ lại để giảng viên kiểm tra những chỗ nhận dạng chưa chắc chắn. Thông tin kỳ thi và trạng thái xử lý được lưu trong SQLite. Tệp bài làm và kết quả xử lý nằm trong thư mục dữ liệu của ứng dụng, giúp giảng viên mở lại bài đang xử lý hoặc xem lại kết quả đã lưu.
+
+Khi chấm chỉ theo biểu điểm, hệ thống dựa vào phần trả lời đã duyệt và các tiêu chí của từng câu. Khi bật RAG, BGE-M3 mã hóa nội dung tài liệu tham khảo, sau đó ChromaDB lưu các biểu diễn này để ứng dụng tìm những đoạn liên quan đến câu hỏi. Giảng viên xem điểm đề xuất cùng căn cứ chấm trước khi xác nhận điểm cuối.
+
+\section{Quy trình chấm bài trên giao diện web}
+
 \begin{enumerate}
-    \item Dọn dẹp các tiến trình server và tunnel cũ do notebook sở hữu.
-    \item Đọc khóa bảo mật từ Colab Secrets (\texttt{OCR\_API\_KEY}, \texttt{NGROK\_AUTHTOKEN}), kiểm tra GPU, hỗ trợ BF16 native và gắn Google Drive.
-    \item Sao chép hoặc cập nhật mã nguồn nhánh \texttt{develop}, in mã commit và từ chối chạy nếu cây làm việc có thay đổi chưa được ghi nhận.
-    \item Cài môi trường HunyuanOCR (\texttt{transformers==5.13.0}) theo tệp ràng buộc bảo toàn nền tảng Colab, đồng thời tạo môi trường ảo Python riêng cho worker SVTR (Paddle Inference GPU 3.3.0 cu130) bằng công cụ chuẩn bị môi trường.
-    \item Chuẩn bị trọng số từ Google Drive bằng công cụ chuẩn bị mô hình: gói cache HunyuanOCR (\nolinkurl{MyDrive/models/hunyuanocr_15.zip} hoặc tải mặc định từ Hugging Face) và gói \emph{inference export} bắt buộc của SVTR (\nolinkurl{MyDrive/models/svtr_viethtr.zip} gồm \texttt{export\_manifest.json}, \texttt{inference.json}, \texttt{inference.pdiparams}, từ điển, kiến trúc và 2 tệp dữ liệu chuẩn kiểm tra tính tương đương).
-    \item Sinh tệp cấu hình thực thi: chọn SVTR trên \texttt{gpu:0}, độ chính xác Hunyuan theo GPU (FP16/BF16), bật parser \texttt{guarded} và lưu dữ liệu trung gian ở thư mục tạm.
-    \item Chạy hai bước kiểm tra nhanh (smoke gate): suy luận/phân tích HunyuanOCR và kiểm tra nạp thư viện CUDA cùng tensor parity của SVTR worker.
-    \item Khởi chạy Uvicorn (1 worker), chờ \texttt{GET /health} sẵn sàng, mở đường hầm HTTPS \texttt{ngrok} và gửi ảnh kiểm thử qua URL công khai.
-    \item Chỉ in \textbf{\texttt{API READY}} kèm địa chỉ \texttt{/ocr} khi đầu ra đúng hợp đồng \texttt{Document Construct} và giữ song song hai nguồn nhận dạng.
+    \item Tạo kỳ thi, nhập đề và đáp án rồi duyệt biểu điểm. Nếu chọn RAG, tải tài liệu tham khảo và lập chỉ mục.
+    \item Tải bài làm dưới dạng ảnh hoặc PDF tối đa 20 trang mỗi tệp. Hệ thống gửi từng trang đến máy chủ OCR và dùng DeepSeek để hiệu chỉnh văn bản toàn bài.
+    \item Đối chiếu văn bản với ảnh gốc, kiểm tra cảnh báo về chữ số và công thức, rồi xác nhận đoạn trả lời của từng câu. Chọn \emph{Duyệt và chấm} để lưu nội dung đã duyệt và gửi yêu cầu chấm.
+    \item Xem điểm theo từng tiêu chí và trích dẫn từ bài làm. Với chế độ RAG, giảng viên có thể xem thêm phần tài liệu được dùng làm căn cứ. Sau khi rà soát, giảng viên chốt điểm và xuất bảng điểm CSV.
 \end{enumerate}
 
-\section{Cài đặt và triển khai ứng dụng cục bộ}
+\newpage
+\section{Minh họa trên bộ bài Lịch sử}
 
-Ứng dụng web và CLI chạy trên CPU máy cục bộ (yêu cầu Python 3.12, Node.js $\ge 22{,}12$ và \texttt{poppler-utils}). Tùy chế độ chấm, người dùng cài một trong hai cấu hình phụ thuộc:
-\begin{itemize}
-    \item \textbf{Đầy đủ Web + RAG (\texttt{requirements-rag-local-embedding-cpu.txt}):} gồm FastAPI, SQLite, LlamaIndex, ChromaDB và mô hình nhúng cục bộ \texttt{BAAI/bge-m3} chạy CPU.
-    \item \textbf{Chỉ chấm \texttt{rubric\_only} (\texttt{requirements-rag.txt}):} không cần tải gói nhúng cục bộ.
-\end{itemize}
-
-Cấu hình kết nối (URL \texttt{/ocr} từ Colab, \texttt{OCR\_API\_KEY}, khóa API DeepSeek và cờ \texttt{WORKFLOW\_AUTOMATION\_ENABLED=1} để bật hàng đợi batch cùng luồng \emph{Duyệt và chấm}) đặt trong tệp \texttt{.env} nằm ngoài Git. Lệnh \texttt{./scripts/run\_web\_demo.sh} khởi chạy máy chủ cục bộ chỉ lắng nghe trên \texttt{127.0.0.1:8080} kèm kiểm tra TrustedHost, origin và giới hạn kích thước body.
-
-Ngoài giao diện web, hệ thống hỗ trợ chạy dòng lệnh cho một bài thi nhiều trang:
-\begin{quote}\small\ttfamily
-.venv/bin/python -m src.exam\_pipeline \textbackslash\\
-\hspace*{1em}--images data/bai-001/1.png data/bai-001/2.png \textbackslash\\
-\hspace*{1em}--document-id bai-001 --output-dir outputs/bai-001
-\end{quote}
-CLI trả mã thoát \texttt{0} khi hoàn tất, \texttt{2} khi xuất đủ tài liệu nhưng cần giảng viên rà soát (\texttt{review\_required}) và \texttt{1} khi lỗi.
-
-\section{Giao diện web dành cho giảng viên}
-
-Giao diện web dùng React 18, TypeScript, Vite, React Router và Tailwind CSS, hiển thị Markdown và LaTeX qua \texttt{react-markdown} + \texttt{remark-math} + \texttt{rehype-katex} (tắt HTML thô, tắt ảnh nhúng từ văn bản OCR và đặt KaTeX \texttt{trust=false} để phòng chống XSS). Bảng~\ref{tab:frontend_components} tóm tắt các thành phần chính.
-
-\begin{table}[H]
-\centering
-\caption{Các trang và thành phần chính của giao diện web quản lý chấm thi}\label{tab:frontend_components}
-\small
-\begin{tabularx}{\linewidth}{@{}p{0.27\linewidth}Y@{}}
-\toprule
-\textbf{Thành phần / Trang} & \textbf{Chức năng chính} \\
-\midrule
-Quản lý kỳ thi và tiến độ & Tạo/chọn kỳ thi, quản lý bài làm, theo dõi tiến độ và điều khiển hàng đợi xử lý theo lô. \\
-Nhập bài làm & Tải bài thi PDF hoặc sắp thứ tự trang ảnh (chỉ sắp thứ tự trang, không cắt hoặc xoay thủ công). \\
-Chuẩn bị đề và biểu điểm & Nhập đề/đáp án, sinh biểu điểm nháp bằng LLM, chỉnh sửa và duyệt phiên bản biểu điểm chính thức. \\
-Duyệt văn bản và gán câu & Xem ảnh gốc song song văn bản hiệu chỉnh, cảnh báo số/công thức, lưu tự động, phát hiện xung đột phiên bản và gán đoạn bài làm vào từng câu. \\
-Tài liệu và kết quả chấm & Lập chỉ mục tài liệu RAG, chạy chấm điểm, xem trích dẫn/bằng chứng, sửa/chốt điểm giảng viên và xuất bảng điểm CSV. \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\subsection{Đối chiếu ảnh bài làm và văn bản khôi phục}
-
-Hình~\ref{fig:ui_desktop} minh họa bước giảng viên kiểm tra văn bản khôi phục trên bài tự luận Lịch sử. Ảnh bài làm được đặt cạnh trình soạn thảo để đối chiếu nội dung; các đoạn nghi ngờ được liệt kê theo trang. Cảnh báo thay đổi chữ số giúp giảng viên nhận biết nội dung cần kiểm tra trước khi duyệt văn bản và chuyển sang bước gán câu, chấm điểm.
+Giảng viên xem ảnh bài làm cạnh văn bản đã hiệu chỉnh và rà soát các cảnh báo theo từng trang (Hình~\ref{fig:ui_desktop}).
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.96\linewidth,height=0.62\textheight,keepaspectratio]{demo/demo_01_doi_chieu_ocr.png}
-\caption{Giao diện đối chiếu ảnh bài làm Lịch sử với văn bản khôi phục và các cảnh báo cần giảng viên kiểm tra.}\label{fig:ui_desktop}
+\includegraphics[width=\linewidth,height=0.44\textheight,keepaspectratio]{demo/demo_01_doi_chieu_ocr.png}
+\caption{Đối chiếu ảnh bài làm với văn bản đã hiệu chỉnh.}\label{fig:ui_desktop}
 \end{figure}
 
-\subsection{Bảng điểm sau khi giảng viên chốt kết quả}
-
-Sau khi rà soát kết quả chấm theo tiêu chí, giảng viên chốt điểm để cập nhật bảng điểm kỳ thi. Hình~\ref{fig:ui_gradebook} cho thấy điểm AI đề xuất và điểm cuối được hiển thị riêng, kèm trạng thái chốt điểm và chức năng xuất CSV. Bài chưa chốt hoặc cần chấm lại không được tính thành điểm 0 trong bảng tổng hợp.
+Bảng điểm hiển thị riêng điểm AI đề xuất và điểm giảng viên đã chốt (Hình~\ref{fig:ui_gradebook}). Bài đang chờ chốt hoặc cần chấm lại được ghi theo trạng thái tương ứng.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\linewidth]{demo/demo_02_bang_diem.png}
-\caption{Bảng điểm kỳ thi Lịch sử sau khi giảng viên rà soát và chốt điểm, hỗ trợ xuất kết quả CSV.}\label{fig:ui_gradebook}
+\includegraphics[width=\linewidth,height=0.30\textheight,keepaspectratio]{demo/demo_02_bang_diem.png}
+\caption{Bảng điểm trong phiên minh họa.}\label{fig:ui_gradebook}
 \end{figure}
-
-Hai ảnh được chụp trong phiên vận hành minh họa với dữ liệu bài thi Lịch sử. Kết quả hiển thị thuộc phiên này, không thay thế các số liệu thực nghiệm đã trình bày ở Chương~6.
-
-\section{Quy trình demo thực tế}
-
-Một phiên vận hành đầy đủ từ chuẩn bị đến xuất bảng điểm gồm 7 bước:
-\begin{enumerate}
-    \item \textbf{Khởi động OCR API:} chạy \emph{Run all} trên notebook Colab tới khi hiện \texttt{API READY}, điền URL \texttt{/ocr} vào \texttt{.env} và chạy \texttt{./scripts/run\_web\_demo.sh}.
-    \item \textbf{Tạo kỳ thi và duyệt biểu điểm:} mở \texttt{http://127.0.0.1:8080}, tạo kỳ thi, chọn \texttt{rubric\_only} hoặc \texttt{rag}, tải đề/đáp án, sinh hoặc nhập biểu điểm rồi duyệt phiên bản biểu điểm.
-    \item \textbf{Lập chỉ mục RAG (nếu bật):} tải tài liệu tại khu vực tài liệu tham khảo và tạo bản chụp trạng thái kho tri thức.
-    \item \textbf{Tải bài làm sinh viên:} tải tệp PDF hoặc ảnh bài làm (tối đa 20 trang/PDF bài làm); máy chủ ứng dụng chuyển PDF sang JPEG bằng Poppler.
-    \item \textbf{Chạy OCR và khôi phục toàn bài:} chạy đơn lẻ hoặc theo lô; hệ thống gửi từng trang tới Colab (HunyuanOCR + SVTR) rồi gọi DeepSeek khôi phục toàn bài.
-    \item \textbf{Duyệt văn bản, gán câu và chấm điểm:} giảng viên đối chiếu ảnh gốc với các cảnh báo số/công thức, kiểm tra gợi ý gán câu (hỗ trợ đánh dấu câu bỏ trống) và nhấn \emph{Duyệt và chấm} để lưu đồng thời bản văn bản đã duyệt và tập câu trả lời trong cùng giao dịch rồi kích hoạt chấm AI.
-    \item \textbf{Rà soát điểm, chốt điểm và xuất CSV:} xem điểm từng tiêu chí, trích dẫn bài làm và bằng chứng RAG, chỉnh sửa nếu cần, bấm chốt điểm (\emph{finalize}) và tải bảng điểm CSV.
-\end{enumerate}

@@ -30,7 +30,7 @@ Hệ thống tách biệt khâu chuẩn bị kỳ thi với khâu xử lý bài 
 \begin{itemize}
     \item \textbf{Phân tích đề và đáp án:} trích xuất văn bản từ TXT, MD, PDF (có lớp văn bản, không tự chạy OCR cho PDF ảnh quét) và DOCX (giới hạn 100 trang cho tài liệu đề/đáp án), lưu vị trí ký tự, số trang và cảnh báo nếu thiếu điểm, trùng số câu hoặc lệch tổng điểm.
     \item \textbf{Sinh biểu điểm nháp:} dùng LLM đề xuất tiêu chí và điểm thành phần từ đề/đáp án (có thể kèm ngữ cảnh tài liệu tham khảo). Biểu điểm nháp phải qua kiểm tra cấu trúc, tổng điểm và được giảng viên duyệt thành phiên bản chính thức.
-    \item \textbf{Phân đoạn và gán câu bài làm:} tách văn bản bài làm đã duyệt theo tiêu đề \texttt{Câu}/\texttt{Bài}/\texttt{Question} (xử lý cả tiêu đề tiếp câu; tự động bỏ qua gán -- \emph{abstain} -- khi tiêu đề trùng hoặc mơ hồ). Với câu chưa tách được, hệ thống dùng LLM gợi ý nhưng yêu cầu trích dẫn phải khớp duy nhất với văn bản nguồn. Mọi vị trí đoạn tính theo chỉ số \textbf{Unicode code point} (có kiểm thử tương đương giữa Python và TypeScript) và phát hành thành phiên bản tập câu trả lời có kiểm tra chồng lấn cùng trạng thái bỏ trống đã được xác nhận.
+    \item \textbf{Phân đoạn và gán câu bài làm:} tách văn bản bài làm đã duyệt theo tiêu đề \texttt{Câu}/\texttt{Bài}/\texttt{Question} (xử lý cả tiêu đề tiếp câu; tự động bỏ qua gán -- \emph{abstain} -- khi tiêu đề trùng hoặc mơ hồ). Với câu chưa tách được, hệ thống dùng LLM gợi ý nhưng yêu cầu trích dẫn phải khớp duy nhất với văn bản nguồn.
 \end{itemize}
 
 \section{Kiến trúc truy xuất tăng cường (RAG)}

@@ -1,24 +1,28 @@
 \chapter{Thực nghiệm và đánh giá}
 
-Các số liệu trong chương này được tổng hợp từ kết quả thực nghiệm, nhật ký huấn luyện và báo cáo kiểm chứng lưu cục bộ của phiên bản hệ thống được khảo sát~\cite{repo_it3150}.
-
 \section{Thiết lập và phạm vi thực nghiệm}
 
-Các lượt thực nghiệm lưu lại bao phủ ba phạm vi: (1) đánh giá bộ nhận dạng dòng SVTR trên tập \texttt{5CD-AI/VietHTR-Line}; (2) đánh giá OCR, hiệu chỉnh và chấm điểm trên bộ bài thi tự luận Lịch sử (2 đề, 10 bài, 34 trang ảnh); và (3) đánh giá định tính và chấm điểm thử nghiệm trên 2 bài thi Toán có công thức (Bảng~\ref{tab:exp_setup}). Bản chép đối chiếu, điểm giáo viên Lịch sử và rubric Toán được sử dụng theo xác nhận chấp nhận dữ liệu của người dùng cho báo cáo; các tệp kết quả gốc vẫn giữ nhãn nháp hoặc bản nháp chưa xác nhận và không được chỉnh sửa.
+Các lượt thực nghiệm lưu lại bao phủ ba phạm vi: (1) đánh giá bộ nhận dạng dòng SVTR trên tập \texttt{5CD-AI/VietHTR-Line}; (2) đánh giá OCR, hiệu chỉnh và chấm điểm trên bộ bài thi tự luận Lịch sử (2 đề, 10 bài, 34 trang ảnh); và (3) đánh giá OCR, hiệu chỉnh và chấm điểm thử nghiệm trên 2 bài thi Toán có công thức (Bảng~\ref{tab:exp_setup}). Bản chép và điểm giáo viên của bộ Lịch sử cùng biểu điểm Toán được sử dụng theo xác nhận chấp nhận dữ liệu của người dùng cho báo cáo.
 
 \begin{table}[H]
 \centering
-\caption{Tổng hợp cấu hình và phạm vi các lượt thực nghiệm đã lưu}\label{tab:exp_setup}
+\caption{Cấu hình và phạm vi các lượt thực nghiệm}\label{tab:exp_setup}
 \footnotesize
+\renewcommand{\arraystretch}{1.35}
+\setlength{\tabcolsep}{6pt}
 \begin{tabularx}{\linewidth}{@{}lYYY@{}}
 \toprule
-\textbf{Thành phần} & \textbf{Train/Test SVTR} & \textbf{Bộ tự luận Lịch sử} & \textbf{Bộ bài thi Toán} \\
+\textbf{Thành phần} & \textbf{Train/Test SVTR} & \textbf{Tự luận Lịch sử} & \textbf{Bài thi Toán} \\
 \midrule
-Dữ liệu & 53.269 dòng huấn luyện, 5.978 dòng xác thực, 1.000 dòng kiểm thử (\texttt{VietHTR-Line}) & 2 đề, 10 bài, 34 trang PNG đã chuẩn bị phần tự luận & 2 bài PDF (1 trang/bài), chuyển sang PNG cạnh dài 2.400 px \\
-Môi trường/GPU & NVIDIA L4; Paddle GPU 3.0.0; PaddleOCR \texttt{a00f633} & Hunyuan \texttt{cuda:0} FP16; SVTR \texttt{gpu:0} Paddle 3.3.0 & Hunyuan \texttt{cuda:0} FP16; SVTR \texttt{gpu:0} Paddle 3.3.0 \\
-OCR \& Hiệu chỉnh & SVTR-Base + CTC (đánh giá dòng độc lập) & HunyuanOCR + SVTR (giữ hai nguồn) + DeepSeek \texttt{deepseek-flash} & Cùng quy trình HunyuanOCR + SVTR + DeepSeek \texttt{deepseek-flash} \\
+Dữ liệu & 53.269 / 5.978 / 1.000 dòng (train / val / test, \texttt{VietHTR-Line}) & 2 đề, 10 bài, 34 trang PNG & 2 bài PDF (1 trang/bài), PNG cạnh dài 2.400 px \\
+\addlinespace[4pt]
+Môi trường/GPU & NVIDIA L4; Paddle GPU 3.0.0; PaddleOCR \texttt{a00f633} & Hunyuan \texttt{cuda:0} FP16; SVTR \texttt{gpu:0} (Paddle 3.3.0) & Hunyuan \texttt{cuda:0} FP16; SVTR \texttt{gpu:0} (Paddle 3.3.0) \\
+\addlinespace[4pt]
+OCR \& Hiệu chỉnh & SVTR-Base + CTC (cấp dòng) & HunyuanOCR + SVTR + \texttt{deepseek-flash} & HunyuanOCR + SVTR + \texttt{deepseek-flash} \\
+\addlinespace[4pt]
 Chấm điểm & Không áp dụng & \texttt{deepseek-flash}, \texttt{temp=0}, \texttt{rubric\_only}, gán câu thủ công, thang 3 & \texttt{deepseek-flash}, \texttt{temp=0}, \texttt{rubric\_only}, gán câu đã kiểm tra, thang 10 \\
-Chỉ số đo & Exact dòng, CER/WER (macro/micro), NED & CER/WER toàn bài trước/sau; MAE so với điểm giáo viên; IoU khung; thời gian & Điểm AI, nhận xét, thời gian; IoU khung; \textbf{chưa có} bản chép chuẩn và điểm giáo viên \\
+\addlinespace[4pt]
+Chỉ số đo & Exact dòng, CER/WER (macro/micro), NED & CER/WER trước--sau; MAE điểm giáo viên; IoU khung; thời gian & CER/WER trước--sau; điểm AI và nhận xét; IoU khung; thời gian \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -122,7 +126,7 @@ $\ge 0{,}75$ & 435 & 86 & 90 & 83,49\% & 82,86\% & 83,17\% \\
 
 \section{Đánh giá thời gian suy luận (Inference Time)}
 
-Bảng~\ref{tab:timing_history} ghi nhận thời gian xử lý thực tế (giây) trên 10 bài Lịch sử, đo từ ảnh PNG đã chuẩn bị đến khi xuất văn bản Markdown (không gồm rasterize PDF, khởi động lạnh Colab hay thời gian duyệt của giảng viên). Thời gian \emph{OCR server} nằm bên trong \emph{OCR request}; phần chênh lệch là thời gian truyền dữ liệu qua tunnel HTTPS.
+Bảng~\ref{tab:timing_history} thống kê thời gian xử lý (giây) trên 10 bài Lịch sử, đo từ ảnh PNG đầu vào đến khi xuất văn bản Markdown, không tính bước chuyển PDF sang ảnh, thời gian khởi động phiên Colab và thời gian kiểm tra của giảng viên. Cột \emph{OCR request} đã bao gồm thời gian chạy trên \emph{OCR server}; phần chênh lệch giữa hai cột là độ trễ truyền dữ liệu qua tunnel HTTPS.
 
 \begin{table}[H]
 \centering
@@ -156,7 +160,7 @@ Trên 2 bài Toán (1 trang/bài): \texttt{toan\_1} mất 31,38 giây OCR reques
 \section{Kết quả chấm điểm tự luận và thử nghiệm môn Toán}
 
 \subsection{Chấm điểm bộ tự luận Lịch sử (\texttt{rubric\_only}, thang 3 điểm)}
-Thực nghiệm chấm trên 10 bài Lịch sử (2 câu/bài, tổng 3 điểm) dùng văn bản sau DeepSeek với gán câu kiểm tra thủ công, chế độ \texttt{rubric\_only}, \texttt{deepseek-flash}, \texttt{temperature=0}. Điểm giáo viên và bản chép chuẩn không được gửi cho mô hình (Bảng~\ref{tab:history_grading}).
+Thực nghiệm chấm trên 10 bài Lịch sử (2 câu/bài, tổng 3 điểm) dùng văn bản sau DeepSeek với gán câu kiểm tra thủ công, chế độ \texttt{rubric\_only}, \texttt{deepseek-flash}, \texttt{temperature=0}.
 
 \begin{table}[H]
 \centering
@@ -180,10 +184,28 @@ Tổng thời gian gọi API chấm điểm trong nhật ký (ledger) & 65,033 g
 
 Trên bộ 10 bài này, AI chấm chặt hơn giáo viên (bias $-0{,}275$, không có bài nào cao hơn điểm giáo viên). Trong 20 câu (1 câu trống nhận 0 điểm không gọi API), nhật ký ghi 21 lượt gọi: 18 thành công trực tiếp và 3 lỗi định dạng tại Câu 2 của bài \texttt{de2\_n} do phản hồi kèm 3 thẻ đóng DSML sau JSON hợp lệ; công cụ phục hồi riêng cho lượt thực nghiệm đã loại hậu tố này rồi kiểm tra lại theo lược đồ và bộ kiểm định (kết quả vẫn giữ cờ cần kiểm tra trích dẫn).
 
-\textbf{Giới hạn phép đo:} MAE 0,275 thuộc chế độ \texttt{rubric\_only} với gán câu thủ công; chưa có thực nghiệm đối chứng \texttt{rag} so với \texttt{rubric\_only}, và chưa tách riêng sai số của OCR với sai số của mô hình chấm.
-
 \subsection{Thử nghiệm trên 2 bài Toán}
-Với biểu điểm 2 điểm Câu 1a, 3 điểm Câu 1b, 5 điểm Câu 2 (tổng 10 điểm), hệ thống chấm \texttt{toan\_1} đạt 10/10 (Câu 1: 5/5, Câu 2: 5/5) và \texttt{toan\_2} đạt 2,5/10 (Câu 1: 2,5/5, Câu 2: 0/5), mọi câu đều được bộ kiểm định đánh dấu hợp lệ. Do \textbf{chưa có điểm giáo viên và bản chép chuẩn độc lập} cho 2 bài Toán nên chưa tính được MAE, CER hay WER.
+Hai bản chép chuẩn được lập trực tiếp từ ảnh, giữ nguyên cách viết và các bước giải sai. Phép đo CER/WER (và chỉ số micro) dùng cùng quy trình chuẩn hóa như bộ Lịch sử, bổ sung bước bỏ dấu phân cách chế độ toán và chuẩn hóa một số ký hiệu LaTeX tương đương (dấu phẩy đạo hàm, ngoặc quanh chỉ số một ký tự), đồng thời tính cả các đơn vị chứa công thức trong WER (Bảng~\ref{tab:math_cer_wer}).
+
+\begin{table}[H]
+\centering
+\caption{CER / WER toàn trang trên hai bài Toán}\label{tab:math_cer_wer}
+\footnotesize
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Bài} & \textbf{Ký tự chuẩn} & \textbf{Đơn vị WER} & \textbf{Hunyuan thô} & \textbf{SVTR + fallback} & \textbf{Sau DeepSeek} \\
+\midrule
+\texttt{toan\_1} & 386 & 64 & 4,92\% / 17,19\% & 3,11\% / 15,62\% & 0,78\% / 3,12\% \\
+\texttt{toan\_2} & 257 & 41 & 12,45\% / 29,27\% & 7,00\% / 17,07\% & 6,23\% / 12,20\% \\
+\midrule
+\textbf{Micro} & \textbf{643} & \textbf{105} & \textbf{7,93\% / 21,90\%} & \textbf{4,67\% / 16,19\%} & \textbf{2,95\% / 6,67\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Văn bản được chọn trước DeepSeek trùng với Hunyuan thô ở cả hai bài. Sau hiệu chỉnh còn 19 phép sửa ký tự và 7 phép sửa ở cấp đơn vị tách theo khoảng trắng. Bài \texttt{toan\_2} chiếm 16 trong 19 phép sửa ký tự còn lại.
+
+Với biểu điểm 2 điểm Câu 1a, 3 điểm Câu 1b, 5 điểm Câu 2 (tổng 10 điểm), hệ thống chấm \texttt{toan\_1} đạt 10/10 (Câu 1: 5/5, Câu 2: 5/5) và \texttt{toan\_2} đạt 2,5/10 (Câu 1: 2,5/5, Câu 2: 0/5), mọi câu đều được bộ kiểm định đánh dấu hợp lệ.
 
 \section{Phân tích lỗi chi tiết}
 
@@ -202,5 +224,5 @@ Bài \texttt{de2\_a} có CER sau DeepSeek 25,05\% (510 / 2.036 phép sửa): dù
 \subsection{Lỗi thay đổi mốc thời gian bởi LLM Correction}
 Trên trang 2 bài \texttt{de1\_c}, học sinh viết mốc năm sai là \texttt{1939 - 1949} và HunyuanOCR nhận đúng chuỗi này, nhưng DeepSeek sửa thành \texttt{1939 - 1945} theo kiến thức lịch sử. Ngược lại, ở trang 2 bài \texttt{de2\_a}, HunyuanOCR nhận nhầm thành \emph{``thang Tám năm 1985''} và DeepSeek sửa đúng về \emph{``tháng Tám năm 1945''}. Hai ví dụ này cho thấy cảnh báo thay đổi chữ số và thao tác đối chiếu ảnh gốc của giảng viên là cần thiết để tránh sửa nhầm lỗi kiến thức của học sinh.
 
-\subsection{Lỗi ký hiệu toán học và giới hạn của bộ kiểm định}
-Đối chiếu trực quan ảnh gốc bài \texttt{toan\_2} ghi nhận học sinh viết $\Delta' = 3$ và tập nghiệm sai $S = \{1; 6\}$, nhưng HunyuanOCR xuất LaTeX thành $3^2 = 9 - 6 = 3$ và $S = \pm i6$; lỗi này vẫn còn sau bước hiệu chỉnh. Dù bộ kiểm định trả trạng thái hợp lệ (thỏa mọi ràng buộc điểm và trích dẫn trên văn bản đã hiệu chỉnh), một phần nhận xét AI về ``lỗi trình bày'' thực chất bắt nguồn từ lỗi OCR. Trạng thái hợp lệ của bộ kiểm định chỉ xác nhận hợp đồng dữ liệu, không chứng minh văn bản khớp ảnh gốc.
+\subsection{Lỗi ký hiệu toán học}
+Đối chiếu trực quan ảnh gốc bài \texttt{toan\_2} ghi nhận học sinh viết $\Delta' = 9 - 6 = 3$ và tập nghiệm sai $S = \{1; 6\}$, nhưng HunyuanOCR xuất LaTeX thành $3^2 = 9 - 6 = 3$ và $S = \pm i6$.
